@@ -1,0 +1,34 @@
+local Runtime = require('./runtime')
+local fs, luau = require('@lune/fs'), require('@lune/luau')
+local rt = Runtime.new()
+local downloads = {}
+rt.Env.getfenv = function() return rt.Env end
+rt.Env.loadstring = function(source, name)
+    return luau.load(source, {debugName = name, environment = rt.Env})
+end
+rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
+rt.Env.game.HttpGet = function(_, url)
+    local path = assert(url:match('/ae4a62bee7daedccbe335353050c1380992f8f52/(.+)$'))
+    downloads[path] = (downloads[path] or 0) + 1
+    return fs.readFile(path)
+end
+local source = fs.readFile('Loader.lua')
+local w = rt:Run(source)
+assert(#w.Pages == 19 and w:GetDiagnostics().BuiltPages == 1)
+for path in pairs(downloads) do
+    assert(not path:match('^modules/') and not path:match('^factories/'), 'Feature downloaded eagerly')
+end
+for _, file in ipairs({'rain.png', 'room.png', 'night.png'}) do assert(downloads['assets/' .. file] == 1) end
+w:Destroy()
+w = rt:Run(source)
+for _, file in ipairs({'rain.png', 'room.png', 'night.png'}) do assert(downloads['assets/' .. file] == 1, 'Image cache missed') end
+w:Destroy()
+assert(rt:CountInputListeners() == 0)
+-- Supplying Roblox asset IDs removes the local image/filesystem requirement.
+rt.Env.getcustomasset = nil
+rt.Env.writefile = nil
+rt.Env._G.WinterSoulConfig = {Images = {Rain = 'rbxassetid://1', Room = 'rbxassetid://2', Night = 'rbxassetid://3'}}
+w = rt:Run(source)
+assert(#w.Pages == 19)
+w:Destroy()
+print('PASS remote loader startup, lazy sources, cached images, asset-ID fallback and cleanup')

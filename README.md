@@ -18,6 +18,14 @@ Set `LUNE` to the executable path if it is not in `PATH`.
 
 The preview uses `Monody.lua` and `MonodyCatalog.lua`; game actions are disabled in preview mode. It serializes the real Luau-created GUI through a headless Roblox mock, then displays that tree in HTML. It approximates animation, fonts, blur, clipping, and input; it is not Roblox's renderer. The localhost home values are fixtures. Actual Roblox stats come from the local player's `Data` and `leaderstats` values.
 
+## Load from GitHub
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/wintersoul002x/justme/main/Loader.lua"))()
+```
+
+The loader pins runtime sources to one release, keeps source downloads in memory, and fetches feature modules on demand. Supplied PNGs are cached locally once per release. It requires HTTP access, `loadstring`, and local image/filesystem support. Alternatively, supply all three Roblox image asset IDs through `WinterSoulConfig.Images` to avoid the image filesystem requirement. `Run.lua` remains the local entrypoint.
+
 ## Run with local image support
 
 Extract the folder as `WinterSoul` in your Lua runtime's filesystem workspace, including `assets/rain.png`, `room.png`, and `night.png`.
