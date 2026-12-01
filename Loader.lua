@@ -1,5 +1,5 @@
 -- Winter Soul — by Darling. Runtime sources are pinned to one reviewed release.
-local release = "d334460d8280b4aa174e184858c9744c6561c068"
+local release = "667b255e1c19b87482c86f9c70e5eb3cf956a88f"
 local base = "https://raw.githubusercontent.com/wintersoul002x/justme/" .. release .. "/"
 local config = (getgenv and getgenv().WinterSoulConfig) or {}
 assert(type(loadstring) == "function", "Winter Soul requires loadstring support.")
@@ -39,6 +39,11 @@ local function image(file)
 end
 for key, file in pairs({Rain = "rain.png", Room = "room.png", Night = "night.png"}) do
     if not images[key] then images[key] = image(file) end
+end
+if not images.HomePortrait then
+    if type(getAsset)=="function" and type(writefile)=="function" and type(isfile)=="function" and type(makefolder)=="function" and type(isfolder)=="function" then
+        images.HomePortrait=image("home-portrait.png")
+    else images.HomePortrait=images.Room end
 end
 local Soul = load("WinterSoul.lua")
 local catalog = load("MonodyCatalog.lua")
