@@ -13,7 +13,7 @@ local function choice(n,f,k,values,index)return item('Dropdown',n,f,k,nil,{Optio
 local function input(n,f,k,d)return item('Input',n,f,k,d or '',{Placeholder='Enter a value'})end
 local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Dragon pose','dragon_pose','enabled'),
- input('Dragon target','dragon','target'),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
+ item('Dropdown','Dragon target','dragon','target',nil,{Options={'None'},DefaultIndex=1,LivePlayers=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
  toggle('Gravity TP','gravity','enabled'),
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
@@ -44,7 +44,7 @@ for _,tab in ipairs(catalog)do
  end
  tab.Controls=kept
  if tab.Id=='Dungeon'then tab.Controls={toggle('Auto Dungeon','dungeon','enabled'),choice('Dungeon weapon','dungeon','weapon',{'Sword','Melee','Blox Fruit'}),slider('Attack height','dungeon','height',40,10,100,5),toggle('Dungeon V4','dungeon','v4'),toggle('Dungeon fruit M1','dungeon','void'),toggle('Boss rooms only','dungeon','boss',true),slider('Dungeon M1 interval','dungeon','interval',.08,.05,.5,.01)}end
- if tab.Id=='Soru'then table.insert(tab.Controls,1,button('Flashstep','soru','step'));table.insert(tab.Controls,2,toggle('Flashstep button','soru','widget'))end
+ if tab.Id=='Soru'then table.insert(tab.Controls,1,button('Flashstep','soru','step'));table.insert(tab.Controls,2,toggle('Flashstep button','soru','widget'));table.insert(tab.Controls,3,button('Flashstep status','soru','status'))end
  if tab.Id=='Skins'then table.insert(tab.Controls,1,toggle('Buddha rainbow','buddha','enabled'))end
  if tab.Id=='WaifuAI'then tab.Name='Companion';for _,entry in ipairs(tab.Controls)do entry.DisplayName=(entry.DisplayName or entry.Name):gsub('Waifu','companion'):gsub('Cheer Up / Kawaii Quote','Encourage'):gsub('Combat / Danger Alert','Danger alert')end end
  if tab.Id=='FFlags'then

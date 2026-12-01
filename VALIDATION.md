@@ -64,3 +64,7 @@ See CHANGES.md. New tests cover shared widgets, real keybind dispatch, Script Hu
 The browser preview connection was unavailable during this update; native phone/landscape render and geometry checks were used. This does not claim live Roblox or device testing.
 
 `tests/revision.luau` covers fitted 853×393 touch landscape, fixed timing controls, Auto Bounty placement, untranslated labels, the external Dragon list, explicit configuration persistence, and native Soru handler dispatch. Native game behavior still requires live validation.
+
+`tests/preferences.luau` covers automatic save, immediate rerun flush, callback-driven enabled-state restoration, lazy pages, live Dragon players and teleport-resume ordering. `tests/soru_action.luau` covers native action dispatch, immediate movement observation and exactly-once release. These mocked tests do not establish live phone compatibility.
+
+`tests/desktop_tabs.luau` verifies desktop direct input when global cursor coordinates are unavailable, wheel deduplication, last-tab selection through All tabs, native scrollbar enablement and unchanged touch controls. The preferences and keybind tests also cover fresh-runtime restoration.

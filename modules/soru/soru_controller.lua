@@ -262,8 +262,9 @@ end
 Scope:Connect(LocalPlayer.CharacterAdded,setupCharacter)
 
 local nextStep=0
-local stepHeld=false
-local nativeCharacter,nativeHandlers
+local activeStepRelease
+local nativeCharacter,nativeHandlers,nativeActions
+local last={Path='Not used',MovementObserved=false}
 local function sourceIsFlashstep(fn)
  if type(getfenv)~='function'then return false end
  local ok,env=pcall(getfenv,fn);local owner=ok and env and env.script
@@ -273,7 +274,7 @@ local function sourceIsFlashstep(fn)
 end
 local function nativeInputHandlers(character)
  if nativeCharacter==character and nativeHandlers and #nativeHandlers>0 then return nativeHandlers end
- nativeCharacter=character;nativeHandlers={}
+ nativeCharacter=character;nativeHandlers={};nativeActions=nil
  if type(getconnections)=='function'then
   local ok,connections=pcall(getconnections,UserInputService.InputBegan)
   if ok then for _,connection in ipairs(connections)do
@@ -282,6 +283,48 @@ local function nativeInputHandlers(character)
   end end
  end
  return nativeHandlers
+end
+local function nativeActionHandlers()
+ if nativeActions then return nativeActions end
+ nativeActions={}
+ if type(getgc)~='function'or not debug or type(debug.info)~='function'then return nativeActions end
+ local ok,closures=pcall(getgc,false);if not ok then return nativeActions end
+ for _,fn in ipairs(closures)do
+  if type(fn)=='function'and sourceIsFlashstep(fn)then
+   local named,name=pcall(debug.info,fn,'n');name=named and tostring(name):lower()or ''
+   if name=='casfunc'or name=='onaction'or name=='actionhandler'then nativeActions[#nativeActions+1]={Call=fn,Mode='Action'}
+   elseif name=='oninputbegan'or name=='inputbeganhandler'then nativeActions[#nativeActions+1]={Call=fn,Mode='Input'}
+   elseif name=='soru'or name=='performsoru'or name=='flashstep'then
+    local sized,count=pcall(debug.info,fn,'a')
+    if sized and count==0 then nativeActions[#nativeActions+1]={Call=fn,Mode='Ability'}end
+   end
+  end
+ end
+ return nativeActions
+end
+local function actionName()
+ local ok,names=pcall(function()return game:GetService('ContextActionService'):GetAllBoundActionInfo()end)
+ if ok and type(names)=='table'then for name in pairs(names)do
+  local lower=tostring(name):lower():gsub('[%s_%-]','')
+  if lower:find('soru',1,true)or lower:find('flashstep',1,true)then return name end
+ end end
+ return 'Soru'
+end
+local function inputObject()
+ local changed=Scope:New('BindableEvent');local mouse=UserInputService:GetMouseLocation()
+ local input={KeyCode=Enum.KeyCode.R,UserInputType=Enum.UserInputType.Keyboard,UserInputState=Enum.UserInputState.Begin,Position=Vector3.new(mouse.X,mouse.Y,0),Delta=Vector3.zero,Changed=changed.Event}
+ input.GetPropertyChangedSignal=function()return changed.Event end;input.IsModifierKeyDown=function()return false end
+ local released=false
+ local function release(after)
+  if released then return end;released=true;input.UserInputState=Enum.UserInputState.End
+  pcall(function()changed:Fire('UserInputState')end);if after then pcall(after,input)end;changed:Destroy()
+ end
+ return input,release
+end
+local function scheduleRelease(release)
+ if activeStepRelease then pcall(activeStepRelease)end
+ activeStepRelease=release
+ Scope.Task.delay(.04,function()if activeStepRelease==release then activeStepRelease=nil end;release()end)
 end
 local function activateNativeMobileButton()
  if type(firesignal)~='function'then return false end
@@ -296,36 +339,56 @@ local function activateNativeMobileButton()
     local ok,list=pcall(getconnections,candidate);if ok and #list>0 then signal=candidate;break end
    end
   end
-  local ok=pcall(firesignal,signal)
-  if ok then Scope.Task.delay(.04,function()pcall(firesignal,object.MouseButton1Up)end);return true end
+  local mouse=UserInputService:GetMouseLocation()
+  local ok,err=pcall(firesignal,signal,mouse.X,mouse.Y)
+  if ok then scheduleRelease(function()pcall(firesignal,object.MouseButton1Up,mouse.X,mouse.Y)end);return true end
+  last.Error=tostring(err)
  end
  return false
+end
+local function observe(root,path,origin)
+ last.Path=path;last.MovementObserved=false
+ if not root then return end
+ local before=origin or root.Position
+ Scope.Task.delay(.25,function()
+  if root.Parent then last.MovementObserved=(root.Position-before).Magnitude>1 end
+ end)
 end
 function SoruController.Step()
  if os.clock()<nextStep then return false end
  local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
- if not hum or hum.Health<=0 then return false end
- nextStep=os.clock()+.15
- -- Call only the game's own Soru input handler, preserving its effects/cooldown.
+ if not hum or hum.Health<=0 then last.Error='Wait for your character to spawn.';return false end
+ nextStep=os.clock()+.15;last.Error=nil
+ local root=char:FindFirstChild('HumanoidRootPart');local origin=root and root.Position
  local handlers=nativeInputHandlers(char)
- if #handlers>0 then
-  local changed=Scope:New('BindableEvent')
-  local input={KeyCode=Enum.KeyCode.R,UserInputType=Enum.UserInputType.Keyboard,UserInputState=Enum.UserInputState.Begin,Position=UserInputService:GetMouseLocation(),Delta=Vector3.zero,Changed=changed.Event}
-  input.GetPropertyChangedSignal=function()return changed.Event end
-  input.IsModifierKeyDown=function()return false end
-  local accepted=false
-  for _,fn in ipairs(handlers)do local ok=pcall(fn,input,false);accepted=accepted or ok end
-  Scope.Task.delay(.04,function()input.UserInputState=Enum.UserInputState.End;changed:Fire('UserInputState');changed:Destroy()end)
-  if accepted then SoruController.LastStepPath='Native input handler';return true end
+ for _,fn in ipairs(handlers)do
+  local input,release=inputObject();local ok,err=pcall(fn,input,false)
+  if ok then scheduleRelease(function()release()end);SoruController.LastStepPath='Native input handler';observe(root,SoruController.LastStepPath,origin);return true end
+  release();last.Error=tostring(err)
  end
- if activateNativeMobileButton()then SoruController.LastStepPath='Native mobile button';return true end
+ if activateNativeMobileButton()then SoruController.LastStepPath='Native mobile button';observe(root,SoruController.LastStepPath,origin);return true end
+ for _,handler in ipairs(nativeActionHandlers())do
+  local input,release=inputObject();local name=actionName()
+  local ok,err=pcall(function()
+   if handler.Mode=='Action'then handler.Call(name,Enum.UserInputState.Begin,input)
+   elseif handler.Mode=='Input'then handler.Call(input,false)else handler.Call()end
+  end)
+  if ok then
+   scheduleRelease(function()release(handler.Mode=='Action'and function(ended)handler.Call(name,Enum.UserInputState.End,ended)end or nil)end)
+   SoruController.LastStepPath='Native Soru action';observe(root,SoruController.LastStepPath,origin);return true
+  end
+  release();last.Error=tostring(err)
+ end
  local vim=game:GetService('VirtualInputManager')
- local ok,err=pcall(function()vim:SendKeyEvent(true,Enum.KeyCode.R,false,game);stepHeld=true end)
- Scope.Task.delay(.04,function()pcall(function()vim:SendKeyEvent(false,Enum.KeyCode.R,false,game);stepHeld=false end)end)
- assert(ok,'Native Flashstep input is unavailable: '..tostring(err));SoruController.LastStepPath='Keyboard fallback';return true
+ local ok,err=pcall(function()vim:SendKeyEvent(true,Enum.KeyCode.R,false,game)end)
+ scheduleRelease(function()pcall(function()vim:SendKeyEvent(false,Enum.KeyCode.R,false,game)end)end)
+ assert(ok,'Native Flashstep input is unavailable: '..tostring(err));SoruController.LastStepPath='Keyboard fallback';observe(root,SoruController.LastStepPath,origin);return true
+end
+function SoruController.GetDiagnostics()
+ return {Path=last.Path,MovementObserved=last.MovementObserved,Error=last.Error,NativeInputHandlers=nativeHandlers and #nativeHandlers or 0,NativeActions=nativeActions and #nativeActions or 0,ConnectionAccess=type(getconnections)=='function',ClosureAccess=type(getgc)=='function'}
 end
 function SoruController.Destroy()
  SoruController.InfiniteEnabled=false;SoruController.AimbotEnabled=false;SoruController.SkillComboEnabled=false
- if stepHeld then pcall(function()game:GetService('VirtualInputManager'):SendKeyEvent(false,Enum.KeyCode.R,false,game)end);stepHeld=false end
+ if activeStepRelease then pcall(activeStepRelease);activeStepRelease=nil end
 end
 return SoruController

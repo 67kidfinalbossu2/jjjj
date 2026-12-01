@@ -37,10 +37,10 @@ nextWindow:CreateTab({Name='Main',Content=function(page)
  loadedToggle=page:CreateToggle({Name='Remember',Flag='Remember',Callback=function()calls+=1 end})
  loadedSlider=page:CreateSlider({Name='Distance',Flag='Distance',Min=1,Max=100,CurrentValue=5})
 end})
-assert(not loadedToggle:Get(),'Saved attacks must never auto-start on UI launch')
+assert(not loadedToggle:Get(),'The library does not restore until its configuration mode is initialized')
 assert(nextWindow:LoadConfig());assert(loadedToggle:Get()and loadedSlider:Get()==42 and nextWindow.Theme=='Light')
 nextWindow:Destroy()
-print('PASS manual per-account configuration save/load and no automatic toggle activation')
+print('PASS manual configuration APIs remain usable independently of automatic mode')
 -- The Soru action should call the game's handler rather than relying only on key simulation.
 local rt2=Runtime.new();local f=rt2.Env;local pl=rt2.Services.Players.LocalPlayer
 local ch=f.Instance.new('Model',rt2.Services.Workspace);pl.Character=ch

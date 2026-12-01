@@ -42,7 +42,12 @@ return function(Soul,images,catalog,runtimeFactory,options)
             base.Increment=math.max(.001,item.Increment or 1);base.StepOrigin=0;base.CurrentValue=tonumber(current) or base.Min
             control=page:CreateSlider(base)
         elseif item.Kind=='Dropdown' then
-            base.Options=item.Options;base.CurrentOption=table.find(base.Options,current) and current or base.Options[math.clamp(item.DefaultIndex or 1,1,#base.Options)]
+            base.Options=item.Options
+            if item.LivePlayers then
+                base.Options={'None'};for _,player in ipairs(game:GetService('Players'):GetPlayers())do if player~=game:GetService('Players').LocalPlayer then base.Options[#base.Options+1]=player.Name end end
+                table.sort(base.Options,function(a,b)if a=='None'then return true elseif b=='None'then return false end;return a:lower()<b:lower()end)
+            end
+            base.CurrentOption=table.find(base.Options,current) and current or base.Options[math.clamp(item.DefaultIndex or 1,1,#base.Options)]
             control=page:CreateDropdown(base)
         elseif item.Kind=='Input' then base.CurrentValue=tostring(current or '');base.PlaceholderText=item.Placeholder or '';control=page:CreateInput(base)
         elseif item.Kind=='Button' then
@@ -50,6 +55,16 @@ return function(Soul,images,catalog,runtimeFactory,options)
             control=page:CreateButton(base) end
         if control then
             control.SourceItem=item
+            if item.LivePlayers then
+                local function refresh(excluded)
+                    local values={'None'}
+                    for _,player in ipairs(game:GetService('Players'):GetPlayers())do if player~=game:GetService('Players').LocalPlayer and player~=excluded then values[#values+1]=player.Name end end
+                    table.sort(values,function(a,b)if a=='None'then return true elseif b=='None'then return false end;return a:lower()<b:lower()end)
+                    local current=control:Get();control:SetOptions(values,table.find(values,current)and current or 'None',false)
+                end
+                w:_connect(game:GetService('Players').PlayerAdded,function()refresh()end)
+                w:_connect(game:GetService('Players').PlayerRemoving,refresh)
+            end
             control.Kind=control.Kind or item.Kind
             controlsByName[item.Name]=controlsByName[item.Name] or {};table.insert(controlsByName[item.Name],control)
             if control.Get and featureValues[item.Name]==nil then featureValues[item.Name]=control:Get() end

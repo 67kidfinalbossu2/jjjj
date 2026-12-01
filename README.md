@@ -124,7 +124,7 @@ Tabs build once on demand, dropdown choices build on first expansion, and hidden
 
 The main window and small toast use CanvasGroup for fading. Individual pages use ordinary Frames to avoid a separate offscreen texture for every tab. The original photos, glass compositing, and game blur still consume GPU/memory. Disable `BackgroundBlur` and enable `ReducedMotion` when needed. Roblox device profiling is required before making FPS claims.
 
-Use Config → Save configuration and Load configuration for a local account/game profile. Loading is manual and can restore saved toggles. No saved feature automatically starts when opening the interface. Only one Winter Soul window is active at a time.
+Settings save automatically to your local account/game profile after changes. Rerunning restores your last enabled toggles and settings once your character is ready. Config also retains manual Save and Load buttons. Only one Winter Soul window is active at a time.
 
 ## Credits
 
@@ -152,6 +152,9 @@ lune run tests/feature_controls.luau
 lune run tests/supplied.luau
 lune run tests/automation.luau
 lune run tests/responsive.luau
+lune run tests/preferences.luau
+lune run tests/soru_action.luau
+lune run tests/desktop_tabs.luau
 python tests/source_parity.py
 ```
 
@@ -164,3 +167,7 @@ Op Stuff contains the supplied Dragon, Gravity and Pain features. Auto Bounty is
 ## Phone and quick controls update
 
 Short landscape screens fit the complete desktop composition below Roblox controls. Narrow portrait screens retain vertical scrolling. Dragon pose opens a separate draggable pose list. Op Stuff exposes no cooldown, charge-duration, pose-speed or Kitsune interval control. Auto Bounty sits immediately after PvP. Text objects disable Roblox automatic translation. Soru first tries the native game handler or mobile button, with keyboard input as a fallback; live support depends on executor capabilities.
+
+Dragon target uses a live player dropdown. Flashstep status reports the native input route and whether movement was observed; device-specific acceptance still needs in-game validation. Saved keybinds reconnect to their controls on launch.
+
+On PC the tab strip supports native horizontal scrolling plus direct wheel/drag input. The menu button to its left opens All tabs, providing direct access to every page. Touch layout and navigation are unchanged.

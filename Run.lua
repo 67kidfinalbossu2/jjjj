@@ -21,4 +21,5 @@ local createRuntime=loadstring(readfile(folder.."/MonodyRuntime.lua"),"WinterSou
 local window=create(Soul,images,catalog,function(w)
     return createRuntime(w,{Folder=folder,Asset=function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end;assert(getAsset,"Supply WinterSoulConfig.Images.Companion or enable local image support.");return getAsset(folder.."/assets/"..file)end})
 end,{Preview=false})
+window:EnableAutoConfig(function()if window.MonodyRuntime then window.MonodyRuntime:RestoreKeybinds()end end)
 return window

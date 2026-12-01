@@ -29,4 +29,16 @@ Local runtime tests validate construction, callbacks, packet arguments/order, sc
 - Short landscape screens now fit a full desktop composition below the Roblox top controls.
 - Disabled automatic localization on native and imported UI objects.
 - Flashstep tries the game’s Soru input handler or native mobile button before keyboard fallback. This still needs live phone testing.
-- Config now has explicit per-account/game Save and Load buttons. Loading settings is manual; saved attack toggles never auto-start on ordinary UI launch.
+- Config now has explicit per-account/game Save and Load buttons. Autosave and startup restoration are now enabled, including saved active toggles.
+
+## Automatic preferences update
+
+- Window dimensions remain unchanged as requested.
+- Dragon target is a live player dropdown, updated on join/leave.
+- Settings now autosave with a short debounce, flush before re-execution, and automatically restore parameters and last enabled states after character readiness. Saves are read back to detect failed writes. Explicit teleport resume is applied after saved settings.
+- Saved keybinds reconnect to their controls at startup.
+- Flashstep also checks named native Soru action handlers, releases inputs on unload, and provides a status report. It still requires live testing on the affected phone.
+
+## Desktop navigation
+
+Desktop tabs now have native horizontal scrolling, direct tab input handling and an All tabs menu. Touch navigation and window dimensions are unchanged.

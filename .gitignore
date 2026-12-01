@@ -6,3 +6,5 @@ tests/text-bounds.json
 tests/text-audit.json
 
 work/
+
+WinterSoul/config-*.json

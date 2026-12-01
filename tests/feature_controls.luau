@@ -22,3 +22,14 @@ local target=w:ResolveControl('Dragon M1');local widget=w:CreateWidget({Id='Drag
 print('PASS Op Stuff ordering, Kitsune relocation, feature dispatch, display-name resolution, real keybinds, Script Hub and English-only catalog')
 w:Destroy();e.advance(1);assert(rt:CountInputListeners()==0)
 print('PASS new native feature UI teardown')
+local restoredBridge
+local again=create(Soul,{Rain='rain',Room='room',Night='night'},catalog,function(window)
+ restoredBridge=rt:Run(fs.readFile('MonodyRuntime.lua'))(window,{Folder='.',Read=fs.readFile,BaseEnvironment=e,Scope=rt:Run(fs.readFile('Scope.lua')),Capture=rt:Run(fs.readFile('Capture.lua')),ModuleInfo=rt:Run(fs.readFile('ModuleInfo.lua')),Compile=function(source,name,env)local merged=table.clone(e);for k,v in pairs(env)do merged[k]=v end;return luau.load(source,{debugName=name,environment=merged})end})
+ return restoredBridge
+end)
+restoredBridge:RestoreKeybinds()
+local restoredPain=again:ResolveControl('Pain sequence');assert(not restoredPain:Get())
+rt.Services.UserInputService.InputBegan:Fire({KeyCode=e.Enum.KeyCode.Q,UserInputType=e.Enum.UserInputType.Keyboard},false)
+assert(restoredPain:Get(),'Saved keybind must reconnect after a fresh UI/runtime')
+again:Destroy();assert(rt:CountInputListeners()==0)
+print('PASS saved keybind definitions reconnect to newly constructed controls')

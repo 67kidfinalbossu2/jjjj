@@ -31,6 +31,7 @@ return function(runtime,window,config)
   local f,key=item.Feature,item.Key
   if f=='soru'then
    if key=='step'then return runtime:Load('modules/soru/soru_controller.lua').Step()end
+   if key=='status'then local d=runtime:Load('modules/soru/soru_controller.lua').GetDiagnostics();window:Notify('Flashstep',d.Path..' · '..(d.MovementObserved and 'movement observed'or 'movement not observed')..(d.Error and(' · '..d.Error)or ''));return end
    if key=='widget'then
     if not self.SoruWidget then self.SoruWidget=window:CreateWidget({Id='Flashstep',Label='Flashstep',Type='Action',Callback=function()runtime:Load('modules/soru/soru_controller.lua').Step()end})end
     self.SoruWidget:SetVisible(value);return

@@ -163,9 +163,8 @@ return function(window,config)
         assert(humanoid and camera,'Player character is unavailable')
         camera.CameraSubject=humanoid;self.SpectatedSubject=humanoid
     end
-    function runtime:AddKeybind(name,key,mode)
+    function runtime:RegisterKeybindControl(name)
         local control=assert(window:ResolveControl(name),'This control is unavailable')
-        assert(Enum.KeyCode[key] and key~='RightControl','Choose a valid key')
         local module=self:Load('modules/ui/keybinds_system.lua')
         module.RegisterBindable(name,control.Kind=='Button' and 'Button' or 'Toggle',{
             get=function() return control.Get and control:Get() end,
@@ -173,7 +172,19 @@ return function(window,config)
             toggle=function() if control.Set then control:Set(not control:Get()) end end,
             trigger=function() if control.Click then control.Click() end end,
         })
+        return module
+    end
+    function runtime:AddKeybind(name,key,mode)
+        assert(Enum.KeyCode[key] and key~='RightControl','Choose a valid key')
+        local module=self:RegisterKeybindControl(name)
         module.Init();module.AddKeybind(name,key,mode)
+    end
+    function runtime:RestoreKeybinds()
+        local exists=base.isfile or base.is_file
+        if type(exists)~='function'then return end
+        local ok,found=pcall(exists,'WinterSoul_Keybinds.json');if not ok or not found then return end
+        local module=self:Load('modules/ui/keybinds_system.lua');module.Init()
+        for _,entry in ipairs(module.List)do pcall(function()self:RegisterKeybindControl(entry.target)end)end
     end
     function runtime:ClearKeybinds() self:Load('modules/ui/keybinds_system.lua').ClearAll() end
     function runtime:KeybindSummary()

@@ -138,6 +138,15 @@ function Window:_button(parent,name,x,y,w,h,onClick,style)
     local key=style=="primary" and "white" or "field"
     if style~="clear" then self:_bind(o,"BackgroundColor3",key);o.BackgroundTransparency=style=="primary" and 0 or .4 end
     if onClick then self:_connect(o.Activated,function() if self.DragConsumed or (parent==self.Nav and self.NavConsumed) then return end;safe(onClick) end) end
+    if parent==self.Nav and not UIS.TouchEnabled then
+        self:_connect(o.InputBegan,function(input)
+            if input.UserInputType~=Enum.UserInputType.MouseButton1 then return end
+            self.NavConsumed=false
+            self.NavDrag={Input=input,Touch=false,Start=input.Position.X,Origin=self.Nav.CanvasPosition.X}
+            self:_scrollNav(self.Nav.CanvasPosition.X,false)
+        end)
+        self:_connect(o.InputChanged,function(input)if input.UserInputType==Enum.UserInputType.MouseWheel then self:_navWheel(input)end end)
+    end
     if style~="clear" then self:_connect(o.MouseEnter,function() if style~="clear" and not o:GetAttribute("KeepOpacity") then self:_tween(o,{BackgroundTransparency=style=="primary" and .13 or .16},.16) end end)
     self:_connect(o.MouseLeave,function() if style~="clear" and not o:GetAttribute("KeepOpacity") then self:_tween(o,{BackgroundTransparency=style=="primary" and 0 or .4},.2) end end) end
     return o
@@ -161,8 +170,10 @@ function Window:SetTheme(theme)
     self:_refreshTabs();self:_refreshControls()
     for _,widget in pairs(self.Widgets or {})do widget:Refresh()end
     safe(self.Options.OnThemeChanged,theme)
+    self:_queueConfigSave()
 end
 function Window:SetReducedMotion(enabled)
+    self:_queueConfigSave()
     self.ReducedMotion=enabled==true
     local selector=self.FlagMap.Motion;if selector and selector:Get()==self.ReducedMotion then selector:Set(not self.ReducedMotion,true)end
     if self.ReducedMotion then for o,t in pairs(self.Tweens) do t:Cancel();for k,v in pairs(self.TweenGoals[o] or {}) do o[k]=v end;self.Tweens[o]=nil;self.TweenGoals[o]=nil end end
@@ -184,6 +195,24 @@ function Window:_overNav(position)
     if self.Minimized or not self.Main.Visible then return false end
     local origin,size=self.Nav.AbsolutePosition,self.Nav.AbsoluteSize
     return position.X>=origin.X and position.X<=origin.X+size.X and position.Y>=origin.Y and position.Y<=origin.Y+size.Y
+end
+function Window:_navWheel(input)
+    local now=os.clock()
+    if self.LastNavWheel==input and now-(self.LastNavWheelAt or -1)<.01 then return end
+    self.LastNavWheel=input;self.LastNavWheelAt=now
+    local origin=self.Tweens[self.Nav]and self.NavScrollTarget or self.Nav.CanvasPosition.X
+    self:_scrollNav((origin or 0)-input.Position.Z*130,true)
+end
+function Window:ShowTabsMenu()
+    if not self.TabsList then
+        local names={};for _,page in ipairs(self.Pages)do names[#names+1]=page.Name end
+        self.TabsList=self:CreateFloatingList({Id='AllTabs',Name='All tabs',Items=names,Current=self.ActivePage and self.ActivePage.Name,Callback=function(name)
+            self:SelectPage(name);self.TabsList:SetVisible(false)
+        end})
+    end
+    self.TabsList:Select(self.ActivePage and self.ActivePage.Name)
+    self.TabsList:SetVisible(not self.TabsList.Root.Visible or not self.TabsList.Opened)
+    self.TabsList.Opened=true
 end
 function Window:_refreshTabs()
     for _,page in ipairs(self.Pages) do
@@ -379,7 +408,9 @@ function Window:SaveConfig()
     local ok,err=pcall(function()
         if type(isfolder)~='function'or not isfolder('WinterSoul')then makefolder('WinterSoul')end
         local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,ReducedMotion=self.ReducedMotion,Blur=self.Options.BackgroundBlur or 8}
-        writefile(configPath(self),game:GetService('HttpService'):JSONEncode(data))
+        local encoded=game:GetService('HttpService'):JSONEncode(data)
+        writefile(configPath(self),encoded)
+        if type(readfile)=='function'then assert(readfile(configPath(self))==encoded,'The saved file could not be read back.')end
     end)
     if not ok then return false,'Could not save settings: '..tostring(err)end
     return true,'Settings saved on this device.'
@@ -392,6 +423,7 @@ function Window:LoadConfig()
     end)
     if not ok then return false,'No readable saved configuration was found.'end
     if type(saved)~='table'or saved.Version~=1 or saved.UserId~=Players.LocalPlayer.UserId or saved.GameId~=game.GameId or type(saved.Flags)~='table'then return false,'This configuration does not match your account and game.'end
+    self.ConfigLoading=true
     for flag,value in pairs(saved.Flags)do
         if type(flag)=='string'and #flag<=256 and(type(value)=='boolean'or type(value)=='string'or(type(value)=='number'and value==value and math.abs(value)<1e15))then
             local page=type(saved.Pages)=='table'and saved.Pages[flag]
@@ -412,7 +444,43 @@ function Window:LoadConfig()
     if saved.Theme=='Dark'or saved.Theme=='Light'then self:SetTheme(saved.Theme)end
     if type(saved.ReducedMotion)=='boolean'then self:SetReducedMotion(saved.ReducedMotion)end
     if type(saved.Blur)=='number'and saved.Blur==saved.Blur then self.Options.BackgroundBlur=clamp(saved.Blur,0,16);if self.Blur then self:_tween(self.Blur,{Size=self.Minimized and 0 or self.Options.BackgroundBlur})end end
+    self.ConfigLoading=false;self:_queueConfigSave()
     return true,string.format('Restored %d settings%s.',applied,skipped>0 and(' · '..skipped..' unavailable')or'')
+end
+
+function Window:_queueConfigSave()
+    if not self.AutoConfig or not self.ConfigReady or self.ConfigLoading or self.Destroyed then return end
+    if self.ConfigSaveDelay then
+        local old=self.ConfigSaveDelay
+        if old.thread then pcall(task.cancel,old.thread)end
+        self.Delays[old]=nil;self.ConfigSaveDelay=nil
+    end
+    self.ConfigSaveDelay=self:_later(.6,function()
+        self.ConfigSaveDelay=nil
+        local ok,message=self:SaveConfig()
+        if not ok and self.ConfigError~=message then self:Notify('Configuration',message)end
+        self.ConfigError=not ok and message or nil
+    end)
+end
+function Window:EnableAutoConfig(onReady)
+    if self.AutoConfig then return end
+    self.AutoConfig=true;self.ConfigReady=false
+    local found=false
+    if type(isfile)=='function'then local ok,result=pcall(isfile,configPath(self));found=ok and result
+    elseif type(readfile)=='function'then found=pcall(readfile,configPath(self))end
+    if not found then self.ConfigReady=true;safe(onReady,self);self:_queueConfigSave();return end
+    local attempts=0
+    local function restore()
+        if self.Destroyed then return end
+        local player=Players.LocalPlayer
+        local char=player and player.Character;local ready=char and char:FindFirstChild('HumanoidRootPart')and char:FindFirstChildOfClass('Humanoid')
+        if not ready and attempts<40 then attempts+=1;self:_later(.25,restore);return end
+        local ran,ok,message=pcall(self.LoadConfig,self)
+        if not ran then self.ConfigLoading=false;message="Saved settings could not be fully restored.";ok=false end
+        self.ConfigReady=true;safe(onReady,self)
+        if not ok then self.ConfigError=message;self:Notify('Configuration',message)else self:_queueConfigSave()end
+    end
+    self:_later(0,restore)
 end
 
 function Window:AddCleanup(callback)
@@ -421,6 +489,7 @@ function Window:AddCleanup(callback)
 end
 function Window:Destroy()
     if self.Destroyed then return end
+    if self.AutoConfig and self.ConfigReady then self:SaveConfig()end
     self:_endSliderDrag();self:ClearWidgets()
     for _,panel in pairs(table.clone(self.FloatingLists or {}))do panel:Destroy()end
     self.Destroyed=true
@@ -537,6 +606,7 @@ local function register(page,options,kind,row,initial)
         if self.Refresh then self.Refresh() end
         if not silent then safe(options.Callback,value) end
         for _,widget in pairs(w.Widgets or {})do if widget.Control==self then widget:Refresh()end end
+        w:_queueConfigSave()
     end
     function control:Get() return self.Value end
     function control:SetVisible(visible) row.Hidden=not visible;row.Root.Visible=visible;w:_layout() end
@@ -937,8 +1007,16 @@ function WinterSoul:CreateWindow(options)
             if ok and not w.Destroyed then w.Avatar.Image=url end
         end)
     end
-    w.Filter=w:_circle(w.Main,"Preferences","sliders-horizontal",28,96,44,function() w:SelectPage(options.PreferencesPage or "Settings") end)
-    w.Nav=new("ScrollingFrame",w.Main,{Name="Categories",Position=U(84,96),Size=U(968,48),CanvasSize=U(0,0),ScrollBarThickness=0,ScrollingDirection=Enum.ScrollingDirection.X,ScrollingEnabled=false,Active=true,ClipsDescendants=true})
+    w.Filter=w:_circle(w.Main,UIS.TouchEnabled and "Preferences"or"All tabs",UIS.TouchEnabled and "sliders-horizontal"or"menu",28,96,44,function()
+        if UIS.TouchEnabled then w:SelectPage(options.PreferencesPage or "Settings")else w:ShowTabsMenu()end
+    end)
+    w.Nav=new("ScrollingFrame",w.Main,{Name="Categories",Position=U(84,96),Size=U(968,48),CanvasSize=U(0,0),ScrollBarThickness=UIS.TouchEnabled and 0 or 3,ScrollBarImageTransparency=.55,ScrollingDirection=Enum.ScrollingDirection.X,ScrollingEnabled=not UIS.TouchEnabled,Active=true,ClipsDescendants=true})
+    w:_bind(w.Nav,'ScrollBarImageColor3','muted')
+    if not UIS.TouchEnabled then
+        w:_connect(w.Nav.MouseEnter,function()w.NavHovered=true end)
+        w:_connect(w.Nav.MouseLeave,function()w.NavHovered=false end)
+        w:_connect(w.Nav.InputChanged,function(input)if input.UserInputType==Enum.UserInputType.MouseWheel then w:_navWheel(input)end end)
+    end
     w.Content=new("Frame",w.Main,{Name="Pages",Position=U(28,154),Size=U(1024,538)})
     w.Toggle=new("ImageButton",w.Gui,{Name="Open Winter Soul",Image="",Size=U(48,48),Position=U(18,18),BackgroundTransparency=.16,AutoButtonColor=false,Visible=false,ZIndex=20});corner(w.Toggle,24);w:_bind(w.Toggle,"BackgroundColor3","shell");w:_border(w.Toggle,.4)
     w:_icon(w.Toggle,"snowflake",11,11,26)
@@ -959,8 +1037,8 @@ function WinterSoul:CreateWindow(options)
     w:_connect(UIS.InputChanged,function(input)
         if w.WidgetDrag then local d=w.WidgetDrag
             if (d.Touch and input==d.Input)or(not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement)then d.Move(input.Position)end
-        elseif input.UserInputType==Enum.UserInputType.MouseWheel and w:_overNav(UIS:GetMouseLocation()) then
-            w:_scrollNav((w.NavScrollTarget or w.Nav.CanvasPosition.X)-input.Position.Z*130,true)
+        elseif input.UserInputType==Enum.UserInputType.MouseWheel and(w.NavHovered or w:_overNav(UIS:GetMouseLocation()))and not(w.TabsList and w.TabsList.Root.Visible)then
+            w:_navWheel(input)
         elseif w.NavDrag then local d=w.NavDrag
             if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then
                 local delta=input.Position.X-d.Start
@@ -999,7 +1077,8 @@ function WinterSoul:CreateWindow(options)
         if input.UserInputType==Enum.UserInputType.Keyboard then w.NavConsumed=false end
         if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
             w.NavConsumed=false
-            if not w.NavDrag and w:_overNav(input.Position) then
+            local onScrollbar=not UIS.TouchEnabled and input.Position.Y>w.Nav.AbsolutePosition.Y+44*(w.LayoutScale or 1)
+            if not w.NavDrag and not onScrollbar and w:_overNav(input.Position) then
                 w.NavDrag={Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Start=input.Position.X,Origin=w.Nav.CanvasPosition.X}
                 w:_scrollNav(w.Nav.CanvasPosition.X,false)
             end
