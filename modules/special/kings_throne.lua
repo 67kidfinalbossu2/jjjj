@@ -91,37 +91,7 @@ end
 -- LOCALIZATION (5 LANGUAGES)
 -- ============================================================================
 local function getLocalizedStrings()
-    local lang = (getgenv and getgenv().DarlingLanguage) or (_G and _G.DarlingLanguage) or "English"
-    if lang == "Español" then
-        return {
-            Dismount = "Bajarse del Trono",
-            Action = "Volar Trono del Rey",
-            Object = "Carruaje Cosmico"
-        }
-    elseif lang == "Français" then
-        return {
-            Dismount = "Descendre du Trone",
-            Action = "Voler en Trone du Roi",
-            Object = "Char Cosmique"
-        }
-    elseif lang == "Tiếng Việt" then
-        return {
-            Dismount = "Roi Khoi Ngoi Bau",
-            Action = "Bay Cung Ngoi Bau",
-            Object = "Co Xe Vu Tru"
-        }
-    elseif lang == "Português" then
-        return {
-            Dismount = "Descer do Trono",
-            Action = "Voar no Trono do Rei",
-            Object = "Carruagem Cosmica"
-        }
-    end
-    return {
-        Dismount = "Dismount Throne",
-        Action = "Fly King's Throne",
-        Object = "Cosmic Chariot"
-    }
+    return {Dismount="Dismount throne",Action="Fly throne",Object="Cosmic carriage"}
 end
 
 -- ============================================================================

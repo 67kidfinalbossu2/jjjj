@@ -261,4 +261,21 @@ if LocalPlayer.Character then
 end
 Scope:Connect(LocalPlayer.CharacterAdded,setupCharacter)
 
+local nextStep=0
+local stepHeld=false
+function SoruController.Step()
+ if os.clock()<nextStep then return false end
+ local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
+ if not hum or hum.Health<=0 then return false end
+ nextStep=os.clock()+.15
+ local vim=game:GetService('VirtualInputManager')
+ -- The game's R binding supplies its own flashstep animation, sound and cooldown.
+ local ok,err=pcall(function()vim:SendKeyEvent(true,Enum.KeyCode.R,false,game);stepHeld=true end)
+ Scope.Task.delay(.04,function()pcall(function()vim:SendKeyEvent(false,Enum.KeyCode.R,false,game);stepHeld=false end)end)
+ assert(ok,err);return true
+end
+function SoruController.Destroy()
+ SoruController.InfiniteEnabled=false;SoruController.AimbotEnabled=false;SoruController.SkillComboEnabled=false
+ if stepHeld then pcall(function()game:GetService('VirtualInputManager'):SendKeyEvent(false,Enum.KeyCode.R,false,game)end);stepHeld=false end
+end
 return SoruController

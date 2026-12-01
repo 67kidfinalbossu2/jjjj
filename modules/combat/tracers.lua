@@ -1,192 +1,19 @@
--- Winter Soul migration: owned signals/Instances; original feature logic below.
---[[
-    Darling Hub - Tracers Module
-    Hardware 3D Beam and 2D Line (Drawing API / ScreenGui fallback).
-    Renders visual links from LocalPlayer to active combat targets.
-]]--
-
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
-local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
-
-local LocalPlayer = Players.LocalPlayer
-
-local Tracers = {}
-local isEnabled = false
-local renderConnection = nil
-
--- Configuration State
-local currentThickness = 2
-local currentColor = Color3.fromRGB(255, 255, 255)
-local currentOrigin = "Player" -- "Player", "Center", "Bottom", "Mouse"
-local currentType = "Both"     -- "3D Beam", "2D Line", "Both"
-local rainbowEnabled = true
-
-local function makeRainbowSequence(offset)
-    offset = offset or 0
-    local kps = {}
-    for i = 0, 6 do
-        local h = ((i / 6) + offset) % 1
-        kps[#kps + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(h, 0.85, 1))
-    end
-    return ColorSequence.new(kps)
+-- Winter Soul target thread. One lightweight 2D thread and optional soft 3D beam.
+local Players=game:GetService('Players');local Workspace=game:GetService('Workspace');local RunService=game:GetService('RunService');local UserInputService=game:GetService('UserInputService')
+local LocalPlayer=Players.LocalPlayer
+local M={};local enabled=false;local connection;local currentOrigin='Bottom';local currentType='2D Line';local color=Color3.fromRGB(219,229,206);local thickness=1;local rainbow=false
+local gui,line,endpoint,holder,a0,a1,beam
+local function make(class,parent,props)local o=Scope:New(class,parent);for k,v in pairs(props or {})do o[k]=v end;return o end
+local function build()
+ if gui then return end
+ gui=make('ScreenGui',LocalPlayer:WaitForChild('PlayerGui'),{Name='WinterSoulThread',IgnoreGuiInset=true,ResetOnSpawn=false,DisplayOrder=64})
+ line=make('Frame',gui,{Name='TargetThread',AnchorPoint=Vector2.new(.5,.5),BorderSizePixel=0,BackgroundColor3=color,BackgroundTransparency=.2,Visible=false})
+ make('UICorner',line,{CornerRadius=UDim.new(1,0)})
+ endpoint=make('Frame',gui,{Name='TargetDot',AnchorPoint=Vector2.new(.5,.5),BorderSizePixel=0,Size=UDim2.fromOffset(5,5),BackgroundColor3=color,BackgroundTransparency=.1,Visible=false});make('UICorner',endpoint,{CornerRadius=UDim.new(1,0)})
+ holder=make('Part',Workspace,{Name='WinterSoulThreadAnchor',Anchored=true,CanCollide=false,CanQuery=false,CanTouch=false,Transparency=1,Size=Vector3.new(.1,.1,.1)})
+ a0=make('Attachment',holder);a1=make('Attachment',holder)
+ beam=make('Beam',holder,{Attachment0=a0,Attachment1=a1,FaceCamera=true,Width0=.035,Width1=.015,LightEmission=.3,Segments=1,Transparency=NumberSequence.new(.55),Color=ColorSequence.new(color),Enabled=false})
 end
-
--- Hardware 3D Beam Assets
-local tracerModel = nil
-local tracerAttachment0 = nil
-local tracerAttachment1 = nil
-local tracerBeam = nil
-
--- Drawing API Reference
-local drawingLine = nil
-local hasDrawing = (typeof(Drawing) == "table" or typeof(Drawing) == "userdata") and (typeof(Drawing.new) == "function")
-
--- ScreenGui References (Rotated frame fallback)
-local overlayGui = nil
-local guiLine = nil
-
-local function safeParentGui(gui)
-    if not gui then return false end
-    if gethui then
-        local ok, h = pcall(gethui)
-        if ok and h and typeof(h) == "Instance" then
-            local okP = pcall(function() gui.Parent = h end)
-            if okP and gui.Parent == h then return true end
-        end
-    end
-    local lp = Players.LocalPlayer
-    if lp then
-        local pg = lp:FindFirstChildOfClass("PlayerGui") or lp:FindFirstChild("PlayerGui")
-        if pg then
-            local okP = pcall(function() gui.Parent = pg end)
-            if okP and gui.Parent == pg then return true end
-        end
-    end
-    if CoreGui then
-        local okP = pcall(function() gui.Parent = CoreGui end)
-        if okP and gui.Parent == CoreGui then return true end
-    end
-    return gui.Parent ~= nil
-end
-
-local function getOverlayGui()
-    if overlayGui and overlayGui.Parent then return overlayGui end
-    local gui = Scope:New("ScreenGui")
-    gui.Name = "DarlingHub_Tracers_Overlay"
-    gui.ResetOnSpawn = false
-    gui.IgnoreGuiInset = true
-    gui.DisplayOrder = 2147483647
-    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    gui.Enabled = true
-    pcall(function() gui.ScreenInsets = Enum.ScreenInsets.None end)
-    if syn and syn.protect_gui then pcall(syn.protect_gui, gui) end
-    safeParentGui(gui)
-    overlayGui = gui
-    return overlayGui
-end
-
-local function ensureGuiLine()
-    if guiLine and guiLine.Parent then return guiLine end
-    local overlay = getOverlayGui()
-    if not overlay then return nil end
-
-    local line = Scope:New("Frame")
-    line.Name = "TracerLine"
-    line.AnchorPoint = Vector2.new(0.5, 0.5)
-    line.BorderSizePixel = 0
-    line.BackgroundColor3 = currentColor
-    line.BackgroundTransparency = 0
-    line.ZIndex = 10000
-    line.Visible = false
-    line.Parent = overlay
-
-    guiLine = line
-    return guiLine
-end
-
-local function ensureDrawingLine()
-    if not hasDrawing then return nil end
-    if drawingLine then return drawingLine end
-    local ok, l = pcall(function()
-        local line = Drawing.new("Line")
-        line.Thickness = currentThickness
-        line.Color = currentColor
-        line.Transparency = 1
-        line.Visible = false
-        return line
-    end)
-    if ok and l then
-        drawingLine = l
-        _G.DarlingDrawingTracerLine = l
-        return drawingLine
-    end
-    return nil
-end
-
-local function createBeamTracer()
-    if tracerModel and tracerModel.Parent then return end
-    pcall(function()
-        local parentFolder = Workspace:FindFirstChild("DarlingVisuals")
-        if not parentFolder then
-            parentFolder = Scope:New("Folder")
-            parentFolder.Name = "DarlingVisuals"
-            parentFolder.Parent = Workspace
-        end
-
-        local holderPart = Scope:New("Part")
-        holderPart.Name = "TracerHolder"
-        holderPart.Transparency = 1
-        holderPart.Anchored = true
-        holderPart.CanCollide = false
-        holderPart.CanTouch = false
-        holderPart.CanQuery = false
-        holderPart.Size = Vector3.new(1, 1, 1)
-        holderPart.CFrame = CFrame.new(0, 0, 0)
-        holderPart.Parent = parentFolder
-
-        local att0 = Scope:New("Attachment")
-        att0.Name = "SourceAttachment"
-        att0.Parent = holderPart
-
-        local att1 = Scope:New("Attachment")
-        att1.Name = "TargetAttachment"
-        att1.Parent = holderPart
-
-        local beam = Scope:New("Beam")
-        beam.Name = "TracerBeam"
-        beam.Attachment0 = att0
-        beam.Attachment1 = att1
-        beam.Width0 = math.clamp(currentThickness * 0.08, 0.1, 0.6)
-        beam.Width1 = math.clamp(currentThickness * 0.08, 0.1, 0.6)
-        beam.FaceCamera = true
-        beam.Segments = 1
-        beam.LightEmission = 1
-        beam.LightInfluence = 0
-        beam.Color = ColorSequence.new(currentColor)
-        beam.Transparency = NumberSequence.new(0)
-        beam.Enabled = false
-        beam.Parent = holderPart
-
-        tracerModel = holderPart
-        tracerAttachment0 = att0
-        tracerAttachment1 = att1
-        tracerBeam = beam
-    end)
-end
-
-local function destroyBeamTracer()
-    if tracerModel then
-        pcall(function() tracerModel:Destroy() end)
-        tracerModel = nil
-    end
-    tracerAttachment0 = nil
-    tracerAttachment1 = nil
-    tracerBeam = nil
-end
-
 local function isAlive(char)
     if not char then return false end
     local hum = char:FindFirstChildOfClass("Humanoid")
@@ -274,196 +101,29 @@ local function getOriginPosition(lpHRP)
     return Vector2.new(viewport.X / 2, viewport.Y / 2)
 end
 
-local function onRender()
-    if not isEnabled then
-        if tracerBeam then tracerBeam.Enabled = false end
-        if drawingLine then drawingLine.Visible = false end
-        if guiLine then guiLine.Visible = false end
-        return
-    end
-
-    local lp = Players.LocalPlayer or LocalPlayer
-    local lpChar = lp and lp.Character
-    local lpHRP = lpChar and lpChar:FindFirstChild("HumanoidRootPart")
-
-    local targetPart = resolveTargetPart()
-    if not targetPart or not lpHRP then
-        if tracerBeam then tracerBeam.Enabled = false end
-        if drawingLine then drawingLine.Visible = false end
-        if guiLine then guiLine.Visible = false end
-        return
-    end
-
-    local want3D = (currentType == "3D Beam" or currentType == "Both")
-    local want2D = (currentType == "2D Line" or currentType == "Both")
-
-    -- 1. Hardware 3D Beam Update
-    if want3D then
-        if not tracerBeam or not tracerBeam.Parent then
-            createBeamTracer()
-        end
-        if tracerBeam and tracerAttachment0 and tracerAttachment1 then
-            tracerAttachment0.WorldPosition = lpHRP.Position
-            tracerAttachment1.WorldPosition = targetPart.Position
-            if rainbowEnabled then
-                tracerBeam.Color = makeRainbowSequence((os.clock() * 0.5) % 1)
-            else
-                tracerBeam.Color = ColorSequence.new(currentColor)
-            end
-            tracerBeam.Enabled = true
-        end
-    elseif tracerBeam then
-        tracerBeam.Enabled = false
-    end
-
-    -- 2. 2D SnapLine Update
-    if want2D then
-        local camera = Workspace.CurrentCamera
-        if not camera then return end
-
-        local sPos, onScreen = camera:WorldToViewportPoint(targetPart.Position)
-        if not onScreen or sPos.Z <= 0 then
-            if drawingLine then drawingLine.Visible = false end
-            if guiLine then guiLine.Visible = false end
-            return
-        end
-
-        local fromPos = getOriginPosition(lpHRP)
-        local toPos = Vector2.new(sPos.X, sPos.Y)
-        local dynColor = rainbowEnabled and Color3.fromHSV((os.clock() * 0.5) % 1, 0.85, 1) or currentColor
-
-        local dLine = ensureDrawingLine()
-        if dLine then
-            local ok = pcall(function()
-                dLine.From = fromPos
-                dLine.To = toPos
-                dLine.Color = dynColor
-                dLine.Thickness = currentThickness
-                dLine.Visible = true
-            end)
-            if ok then
-                if guiLine then guiLine.Visible = false end
-                return
-            end
-        end
-
-        local frame = ensureGuiLine()
-        if frame then
-            local delta = toPos - fromPos
-            local dist = delta.Magnitude
-            local originX = 0
-            local originY = 0
-            pcall(function()
-                if overlay and overlay:IsA("GuiObject") then
-                    originX = overlay.AbsolutePosition.X
-                    originY = overlay.AbsolutePosition.Y
-                end
-            end)
-
-            frame.Size = UDim2.fromOffset(dist, currentThickness)
-            frame.Position = UDim2.fromOffset((fromPos.X + toPos.X) / 2 - originX, (fromPos.Y + toPos.Y) / 2 - originY)
-            frame.Rotation = math.deg(angle)
-            frame.BackgroundColor3 = dynColor
-            frame.Visible = true
-        end
-    else
-        if drawingLine then drawingLine.Visible = false end
-        if guiLine then guiLine.Visible = false end
-    end
+local function render()
+ local camera=Workspace.CurrentCamera;local target=resolveTargetPart()
+ local char=LocalPlayer.Character;local root=char and char:FindFirstChild('HumanoidRootPart')
+ if not camera or not target or not target.Parent then line.Visible=false;endpoint.Visible=false;beam.Enabled=false;return end
+ local projected,onScreen=camera:WorldToViewportPoint(target.Position)
+ local c=rainbow and Color3.fromHSV((os.clock()/8)%1,.32,1)or color
+ local two=currentType~='3D Beam' and onScreen and projected.Z>0
+ line.Visible=two;endpoint.Visible=two
+ if two then
+  local first=getOriginPosition(root);local last=Vector2.new(projected.X,projected.Y);local delta=last-first
+  line.Position=UDim2.fromOffset((first.X+last.X)/2,(first.Y+last.Y)/2);line.Size=UDim2.fromOffset(delta.Magnitude,thickness);line.Rotation=math.deg(math.atan2(delta.Y,delta.X));line.BackgroundColor3=c
+  endpoint.Position=UDim2.fromOffset(last.X,last.Y);endpoint.BackgroundColor3=c
+ end
+ beam.Enabled=currentType~='2D Line' and root~=nil
+ if beam.Enabled then a0.WorldPosition=root.Position;a1.WorldPosition=target.Position;beam.Color=ColorSequence.new(c)end
 end
-
-function Tracers.enable()
-    isEnabled = true
-    _G.G_SilentAimShowLine = true
-    _G.DarlingTracersVisible = true
-    createBeamTracer()
-    if currentType == "2D Line" or currentType == "Both" then
-        ensureDrawingLine()
-        ensureGuiLine()
-    end
-    if not renderConnection then
-        renderConnection = Scope:Connect(RunService.RenderStepped,onRender)
-    end
-    return true
-end
-
-function Tracers.disable()
-    isEnabled = false
-    _G.G_SilentAimShowLine = false
-    _G.DarlingTracersVisible = false
-    if renderConnection then
-        renderConnection:Disconnect()
-        renderConnection = nil
-    end
-    if tracerBeam then tracerBeam.Enabled = false end
-    if drawingLine then drawingLine.Visible = false end
-    if guiLine then guiLine.Visible = false end
-end
-
-function Tracers.setVisible(state)
-    if state then Tracers.enable() else Tracers.disable() end
-end
-
-function Tracers.setColor(c)
-    if c == "Rainbow" or (typeof(c) == "string" and c:lower() == "rainbow") then
-        Tracers.setRainbow(true)
-    elseif typeof(c) == "Color3" then
-        rainbowEnabled = false
-        currentColor = c
-        if tracerBeam then tracerBeam.Color = ColorSequence.new(c) end
-        if drawingLine then drawingLine.Color = c end
-        if guiLine then guiLine.BackgroundColor3 = c end
-    end
-end
-
-function Tracers.setRainbow(state)
-    rainbowEnabled = (state == true)
-    if not rainbowEnabled and tracerBeam then
-        tracerBeam.Color = ColorSequence.new(currentColor)
-    end
-end
-
-function Tracers.setThickness(t)
-    local th = tonumber(t) or 2
-    currentThickness = th
-    if tracerBeam then
-        local w = math.clamp(th * 0.08, 0.1, 0.6)
-        tracerBeam.Width0 = w
-        tracerBeam.Width1 = w
-    end
-    if drawingLine then drawingLine.Thickness = th end
-    if guiLine then guiLine.Size = UDim2.fromOffset(guiLine.Size.X.Offset, th) end
-end
-
-function Tracers.setType(t)
-    if t == "3D Beam" or t == "2D Line" or t == "Both" then
-        currentType = t
-    end
-end
-
-function Tracers.setOrigin(orig)
-    if orig == "Player" or orig == "Mouse" or orig == "Bottom" or orig == "Center" then
-        currentOrigin = orig
-    else
-        currentOrigin = "Player"
-    end
-end
-
-function Tracers.destroy()
-    Tracers.disable()
-    destroyBeamTracer()
-    if drawingLine then
-        pcall(function() drawingLine:Remove() end)
-        drawingLine = nil
-    end
-    if guiLine then
-        pcall(function() guiLine:Destroy() end)
-        guiLine = nil
-    end
-    if overlayGui then
-        pcall(function() overlayGui:Destroy() end)
-        overlayGui = nil
-    end
-end
-
-return Tracers
+function M.enable()if enabled then return end;enabled=true;build();gui.Enabled=true;connection=Scope:Connect(RunService.RenderStepped,render);_G.G_SilentAimShowLine=true;_G.DarlingTracersVisible=true end
+function M.disable()enabled=false;if connection then connection:Disconnect();connection=nil end;if gui then gui.Enabled=false;beam.Enabled=false end;_G.G_SilentAimShowLine=false;_G.DarlingTracersVisible=false end
+function M.setVisible(v)if v then M.enable()else M.disable()end end
+function M.setColor(v)if v=='Rainbow'then rainbow=true elseif typeof(v)=='Color3'then color=v;rainbow=false end end
+function M.setRainbow(v)rainbow=v==true end
+function M.setThickness(v)thickness=math.clamp(tonumber(v)or 1,1,6)end
+function M.setType(v)if v=='Both'or v=='2D Line'or v=='3D Beam'then currentType=v end end
+function M.setOrigin(v)if v=='Player'or v=='Center'or v=='Bottom'or v=='Mouse'then currentOrigin=v end end
+function M.destroy()M.disable();if gui then gui:Destroy();gui=nil end;if holder then holder:Destroy();holder=nil end end
+return M

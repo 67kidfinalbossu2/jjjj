@@ -1,0 +1,62 @@
+[
+  {
+    "File": "modules/supplied/pain.lua",
+    "Start": "local function step()",
+    "End": "function PainOneShot.Start()",
+    "SHA256": "d9fa5594faf83eaf69030cdeae432a3b0f194e133579cc11812b47f51876f99e"
+  },
+  {
+    "File": "modules/supplied/gravity.lua",
+    "Start": "local function executeTpWithF",
+    "End": "local function doServerHop",
+    "SHA256": "b28f3f16925aaa3475acc7c0ee8476638ed4f43278f3506866707e148e7676b3"
+  },
+  {
+    "File": "modules/supplied/dragon_pose.lua",
+    "Start": "local function v3",
+    "End": "local alive = true",
+    "SHA256": "f068328760890adb5b8d6018d7ded590fd188feab6bda7e8fb8157e3c6113b50"
+  },
+  {
+    "File": "modules/supplied/dragon.lua",
+    "Start": "local function updateAimM1",
+    "End": "local function fireFeedback",
+    "SHA256": "a9faf4f50ef928f794139801e78a0b3246e1cc454e9e3da2f92736ba00980d6f"
+  },
+  {
+    "File": "modules/supplied/dragon.lua",
+    "Start": "local function castSkill",
+    "End": "local function cleanup()",
+    "SHA256": "04b2042cf190b26d9784390679b7eda6b17134537fb3b75a7d285a802707bd40"
+  },
+  {
+    "File": "modules/supplied/dungeon.lua",
+    "Start": "local function GetClosestEnemy",
+    "End": "local function RotateTargets",
+    "SHA256": "46770c1575efa93e6f63ddb0810c16c0bd764c72930721118cf67aa2ce8870d0"
+  },
+  {
+    "File": "modules/supplied/bounty.lua",
+    "Start": "local function startFruitFastAttack()",
+    "End": "local function stopFruitFastAttack()",
+    "SHA256": "4a02d754a6afdcb826aa66a03a7133ba0ce38d353686bc2f5841f73115a19a28"
+  },
+  {
+    "File": "modules/supplied/bounty.lua",
+    "Start": "local kitOneShot=(function()",
+    "End": "local controller={Settings=",
+    "SHA256": "3a3a417a8da9c9df34c65ad6111238ce749b6a359f2b43059332e76d1e23a074"
+  },
+  {
+    "File": "modules/supplied/tiki.lua",
+    "Start": "local function attack(model",
+    "End": "function ctx.AimAt",
+    "SHA256": "a8ccdad18ca6fcd625751eda469f07c32753455c68743974e99c0344e480c681"
+  },
+  {
+    "File": "modules/supplied/tiki.lua",
+    "Start": "function ctx.ArenaNativeM1",
+    "End": "local function potName",
+    "SHA256": "a48eab95747179fb141db30a4b9c97c35b5739369e166bc057e56654b71381d7"
+  }
+]

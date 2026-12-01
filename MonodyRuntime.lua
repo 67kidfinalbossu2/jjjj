@@ -12,6 +12,14 @@ return function(window,config)
     local moduleInfo=config.ModuleInfo or loadstring(read(folder..'/ModuleInfo.lua'),'WinterSoulModuleInfo')()
     local runtime={Window=window,Modules={},Pending={},Pages={},Contexts=config.Contexts or {},Scopes={},Values={},Globals={},Destroyed=false,Bindings={}}
     local globals=runtime.Globals
+    runtime.ExternalFields={}
+    function runtime:RememberField(object,key,readValue)
+        self.ExternalFields[object]=self.ExternalFields[object]or {}
+        if not self.ExternalFields[object][key]then self.ExternalFields[object][key]={Before=rawget(object,key),ReadValue=readValue}end
+    end
+    function runtime:CaptureExternalFields()
+        for object,fields in pairs(self.ExternalFields)do for key,record in pairs(fields)do record.Last=rawget(object,key)end end
+    end
     globals.DarlingLanguage="English"
     local getters={getFastAttack='pvp/fast_attack',getFruitFastAttack='combat/fast_attack_fruits',getMacro='macro/macro_engine',getDragonGun='pvp/dragon_gun_m1',getSanguineBoost='pvp/sanguine_boost',getExtraWidgets='pvp/extra_widgets',getAutoCombat='pvp/auto_combat',getCamlock='pvp/camlock',getMoveMod='mobility/movement_engine',getMika='ai/mika',getKitOneShot='combat/kit_one_shot',getSaishiOneShot='combat/saishi_one_shot',getTracker='pvp/tracker',getBuddhaRainbow='visuals/buddha_rainbow'}
     local function notify(title,text) window:Notify(tostring(title or 'Winter Soul'),text and tostring(text) or '') end
@@ -52,6 +60,21 @@ return function(window,config)
         env.TweenService=scope.TweenService
         env.RequireModule=function(path) return env.Building and proxy(path) or self:Load(path) end
         env.Notify=notify;env.ScreenGui=window.Gui;env.Main=window.Main
+        env.WinterSoulWindow=window
+        env.WinterSoulAsset=config.Asset
+        env.require=function(module)
+            local result=base.require(module)
+            if type(result)=='table' and module and module.Name=='DragonMoverClass'then
+                self:RememberField(result,'getTrailingBonePositions');self:RememberField(result,'getBonePositions')
+            elseif type(result)=='table' and module and module.Name=='Mouse'then
+                local mt=getmetatable(result)
+                if type(mt)=='table'then
+                    self:RememberField(result,'Hit',true);self:RememberField(result,'Target',true)
+                    self:RememberField(mt,'__index');self:RememberField(mt,'__newindex')
+                end
+            end
+            return result
+        end
         env.Players=game:GetService('Players');env.lp=env.Players.LocalPlayer;env.LocalPlayer=env.lp
         env.Workspace=game:GetService('Workspace');env.RunService=game:GetService('RunService');env.UserInputService=game:GetService('UserInputService');env.TweenService=scope.TweenService;env.HttpService=game:GetService('HttpService')
         env.CurrentAccent=window.Palette.accent;env.CurrentLanguage='English';env.TRANSLATIONS_DICT={}
@@ -96,10 +119,21 @@ return function(window,config)
         if path=='modules/utility/music_engine.lua' then return self:Music() end
         if self.Modules[path] then return self.Modules[path].Value end
         local scope=Scope.new();local env=self:Environment(scope)
+        if path=='modules/supplied/tiki.lua'then
+            local real=base.getgenv and base.getgenv()or {}
+            globals.TikiKaitunResume=real.TikiKaitunResume;real.TikiKaitunResume=nil
+            globals.TikiKaitunSource="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeTiki=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/wintersoul002x/justme/main/Loader.lua'))()"
+        end
         local ok,result=pcall(function() return compile(read(folder..'/'..path),path,env)() end)
         if not ok then scope:Destroy();error(result,0) end
         assert(result~=nil,'Module returned no API: '..path)
+        if (path=='modules/supplied/dragon.lua'or path=='modules/supplied/dragon_pose.lua')and type(result)=='table'then
+            for key,fn in pairs(result)do if type(fn)=='function'then result[key]=function(...)
+                local output=table.pack(fn(...));self:CaptureExternalFields();return table.unpack(output,1,output.n)
+            end end end
+        end
         self.Modules[path]={Value=result,Scope=scope}
+        if path=='modules/supplied/bounty.lua' and result.OnNotify then result.OnNotify(function(text)notify('Auto Bounty',text)end)end
         for key,value in pairs(self.Pending[path] or {}) do result[key]=value end;self.Pending[path]=nil
         return result
     end
@@ -236,7 +270,13 @@ return function(window,config)
         env.Building=true
         local ok,err=pcall(function() local factory=compile(read(folder..'/factories/'..id..'.lua'),id,env)();factory() end)
         env.Building=false;env.ScreenGui=window.Gui
-        if id=='FFlags' then captured['Apply graphics preset']=function()
+        if id=='FFlags' then
+        captured['Apply FFlags JSON']=function()
+            local binding=(self.Bindings.FFlags or {})['FFlags JSON'];assert(binding,'FFlags input is unavailable')
+            local result=self:Load('modules/misc/client_tweaks.lua').ApplyFlagJSON(binding:Get())
+            notify('FFlags',string.format('%d accepted, %d rejected; %d verified.',result.Accepted,result.Rejected,result.Verified))
+        end
+        captured['Apply graphics preset']=function()
             local graphics=self:Load('modules/misc/client_tweaks.lua');graphics.ApplyFastFFlags()
             self.Values['FFlags 1 (FPS Booster)']=true
             for _,group in pairs(self.Bindings) do local c=group['FFlags 1 (FPS Booster)'];if c then c:Set(true,true) end end
@@ -247,10 +287,16 @@ return function(window,config)
         return page
     end
     function runtime:Register(tab,item,control)
-        self.Bindings[tab.Id]=self.Bindings[tab.Id] or {};self.Bindings[tab.Id][item.Name]=control
+        local id=item.SourceTab or tab.Id
+        self.Bindings[id]=self.Bindings[id] or {};self.Bindings[id][item.Name]=control
     end
     function runtime:Dispatch(tab,item,value)
         assert(not self.Destroyed,'Winter Soul has been destroyed')
+        if item.Feature then
+            if not self.Features then local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope;self.Features=compile(read(folder..'/FeatureRuntime.lua'),'WinterSoulFeatures',self:Environment(scope))()(self,window,config)end
+            local result=self.Features:Invoke(tab,item,value);self.Values[item.Name]=value;return result
+        end
+        if item.SourceTab then local original=table.clone(item);original.SourceTab=nil;return self:Dispatch({Id=item.SourceTab},original,value)end
         local page=self:Page(tab.Id);local env=page.Environment
         local bound=(self.Bindings[tab.Id] or {})[item.Name]
         if item.Kind=='Dropdown' and bound and bound.Options.Options and not table.find(bound.Options.Options,value) then value=bound:Get() end
@@ -283,7 +329,7 @@ return function(window,config)
             local m=record.Value
             if type(m)=='table' then
                 if m.PlayerAimEnabled~=nil then m.PlayerAimEnabled=false;m.NPCAimEnabled=false;m.PlayerLockEnabled=false;m.LockPlayer=false end
-                for _,name in ipairs({'ResetAll','SetEnabled','disable','stop','stopMacro','stopLoop','StopLoop','Unlock','SetPlayerLock','destroy','Destroy','dismiss'}) do
+                for _,name in ipairs({'ResetAll','SetEnabled','Stop','disable','stop','stopMacro','stopLoop','StopLoop','Unlock','SetPlayerLock','destroy','Destroy','dismiss'}) do
                     if type(m[name])=='function' then pcall(m[name],false) end
                 end
             end
@@ -291,6 +337,17 @@ return function(window,config)
         end
         for _,page in pairs(self.Pages) do page.Scope:Destroy() end
         for _,scope in ipairs(self.Scopes) do scope:Destroy() end
+        -- Restore shared game modules before their private closure environment is cleared.
+        for object,fields in pairs(self.ExternalFields)do for key,record in pairs(fields)do
+            if record.ReadValue then local ok,current=pcall(function()return object[key]end);if ok then record.Before=current end end
+        end end
+        for object,fields in pairs(self.ExternalFields)do
+            local readonly=type(base.isreadonly)=='function'and base.isreadonly(object)
+            if readonly and type(base.setreadonly)=='function'then pcall(base.setreadonly,object,false)end
+            for key,record in pairs(fields)do if rawget(object,key)==record.Last then pcall(rawset,object,key,record.Before)end end
+            if readonly and type(base.setreadonly)=='function'then pcall(base.setreadonly,object,true)end
+        end
+        table.clear(self.ExternalFields)
         table.clear(self.Scopes)
         table.clear(self.Modules);table.clear(self.Pages);table.clear(self.Bindings);table.clear(globals)
     end

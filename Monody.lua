@@ -33,7 +33,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
         local flag=tab.Id..'/'..item.Name
         local current=featureValues[item.Name];if runtime and runtime.Values[item.Name]~=nil then current=runtime.Values[item.Name] end;if current==nil then current=item.Default end
         local control
-        local base={Name=item.DisplayName or item.Name,Flag=flag,Description=''}
+        local base={Name=item.DisplayName or item.Name,Flag=flag,Description='',FeatureOwner=item.Feature,FeatureKey=item.Key}
         base.Callback=function(value) invoke(tab,item,value,control) end
         if item.Kind=='Toggle' then base.CurrentValue=current==true;control=page:CreateToggle(base)
         elseif item.Kind=='Slider' then
@@ -49,9 +49,11 @@ return function(Soul,images,catalog,runtimeFactory,options)
             local lower=item.Name:lower();base.Icon=lower:find('pause') and 'pause' or lower:find('play') and 'play' or lower:find('stop') and 'x' or lower:find('clear') and 'x' or (lower:find('reset') or lower:find('refresh')) and 'rotate-ccw' or lower:find('clone') and 'user' or 'check'
             control=page:CreateButton(base) end
         if control then
+            control.SourceItem=item
             control.Kind=control.Kind or item.Kind
             controlsByName[item.Name]=controlsByName[item.Name] or {};table.insert(controlsByName[item.Name],control)
             if control.Get and featureValues[item.Name]==nil then featureValues[item.Name]=control:Get() end
+            if item.DisplayName and item.DisplayName~=item.Name then controlsByName[item.DisplayName]=controlsByName[item.Name]end
             if runtime then runtime:Register(tab,item,control) end
         end
     end
@@ -68,7 +70,14 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     return
                 end
                 if tab.Id=='ScriptHub' then
-                    page:CreateParagraph({Name='Script Hub',Content='External script loaders are excluded from this migration.'});return
+                    page:CreateSection({Name='Script Hub'})
+                    local entries={{'Dragon tools','Op Stuff'},{'Gravity TP','Op Stuff'},{'Pain sequence','Op Stuff'},{'Auto Bounty','Auto Bounty'},{'Tiki Kaitun','Tiki Kaitun'},{'Dungeon','Dungeon'},{'Skins','Skins'}}
+                    local buttons={}
+                    page:CreateInput({Name='Find a script',PlaceholderText='Search library',Flag='ScriptHub/Search',Callback=function(text)
+                        text=tostring(text):lower();for i,entry in ipairs(entries)do buttons[i]:SetVisible(text==''or entry[1]:lower():find(text,1,true)~=nil)end
+                    end})
+                    for i,entry in ipairs(entries)do buttons[i]=page:CreateButton({Name=entry[1],Icon='play',Callback=function()w:SelectPage(entry[2])end})end
+                    return
                 end
                 if tab.Id=='Players' then
                     page:CreateSection({Name='Players'})
@@ -118,7 +127,16 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     end})
                     page:CreateButton({Name='Clear keybinds',Icon='x',Callback=function()
                         if options.Preview then table.clear(previewBinds) else runtime:ClearKeybinds() end;list:Set('None')
-                    end});return
+                    end})
+                    page:CreateSection({Name='Floating controls'})
+                    page:CreateToggle({Name='Lock floating controls',CurrentValue=false,Flag='Widgets/Locked',Callback=function(value)w.WidgetsLocked=value end})
+                    page:CreateButton({Name='Add floating control',Icon='plus',Callback=function()
+                        local control=w:ResolveControl(target:Get());assert(control,'Choose an available control')
+                        local widgetType=control.Kind=='Button' and 'Action'or'Toggle'
+                        w:CreateWidget({Id='Control/'..target:Get(),Label=target:Get(),Type=widgetType,Control=control,Visible=true})
+                    end})
+                    page:CreateButton({Name='Remove floating controls',Icon='x',Callback=function()w:ClearWidgets()end})
+                    return
                 end
                 local section
                 for _,item in ipairs(tab.Controls) do

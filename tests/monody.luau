@@ -5,10 +5,10 @@ local Soul=rt:Run(fs.readFile('WinterSoul.lua'))
 local create=rt:Run(fs.readFile('Monody.lua'))
 local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'))
 local w=create(Soul,{Rain='rain',Room='room',Night='night'},catalog,nil,{Preview=true})
-rt.Env.advance(2)
-assert(#w.Pages==19 and w:GetDiagnostics().BuiltPages==1)
+rt.Env.advance(3.2)
+assert(#w.Pages==22 and w:GetDiagnostics().BuiltPages==1)
 for _,page in ipairs(w.Pages) do w:SelectPage(page.Name);rt.Env.advance(.5) end
-local d=w:GetDiagnostics();assert(d.BuiltPages==19)
+local d=w:GetDiagnostics();assert(d.BuiltPages==22)
 print('All Monody tabs construct:',#w.Pages,'controls:',#w.Controls,'instances:',d.Instances)
 assert(rt:CountInputListeners()==4)
 w:Destroy();assert(rt:CountInputListeners()==0)
@@ -38,7 +38,7 @@ for _=1,5 do
  bridge:Dispatch({Id='Dungeon'},{Kind='Toggle',Name='Start Auto Dungeon'},true)
  bridge:Dispatch({Id='Dungeon'},{Kind='Toggle',Name='Start Auto Dungeon'},false)
 end
-rt.Env.advance(2)
+rt.Env.advance(3.2)
 local pending=0;for _ in pairs(bridge.Pages.Dungeon.Scope.Threads) do pending+=1 end
 assert(pending==0,'Stopped dungeon workers must settle instead of polling')
 print('DISPATCH dungeon rapid start/stop settles with no remaining workers')

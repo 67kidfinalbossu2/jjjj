@@ -44,7 +44,7 @@ function Runtime.new(options)
     end
     env.os=setmetatable({clock=function() return now end},{__index=os});env.tick=function() return now end
     env.warn=function(...) if options.verbose then print('WARN',...) end end
-    local eventNames={ChildAdded=true,ChildRemoved=true,Destroying=true,AncestryChanged=true,InputBegan=true,InputEnded=true,InputChanged=true,MouseButton1Click=true,Activated=true,MouseEnter=true,MouseLeave=true,FocusLost=true,Focused=true,Changed=true,WindowFocusReleased=true,RenderStepped=true,Heartbeat=true,PlayerAdded=true,PlayerRemoving=true,CharacterAdded=true,CharacterRemoving=true,Stepped=true,JumpRequest=true,AnimationPlayed=true,HealthChanged=true,DescendantAdded=true,DescendantRemoving=true,Completed=true}
+    local eventNames={TeleportInitFailed=true,OnTeleport=true,Seated=true,Idled=true,ChildAdded=true,ChildRemoved=true,Destroying=true,AncestryChanged=true,InputBegan=true,InputEnded=true,InputChanged=true,MouseButton1Click=true,Activated=true,MouseEnter=true,MouseLeave=true,FocusLost=true,Focused=true,Changed=true,WindowFocusReleased=true,RenderStepped=true,Heartbeat=true,PlayerAdded=true,PlayerRemoving=true,CharacterAdded=true,CharacterRemoving=true,Stepped=true,JumpRequest=true,AnimationPlayed=true,HealthChanged=true,DescendantAdded=true,DescendantRemoving=true,Completed=true}
     local methods,meta={},{}
     local allInstances = {}
     function methods:GetChildren() return table.clone(self._children) end

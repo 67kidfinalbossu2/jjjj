@@ -177,60 +177,12 @@ local function startTrackingLoop()
 end
 
 function Tracker.CreateWidget()
-    if trackerGui then
-        trackerGui:Destroy()
-        trackerGui = nil
-    end
-
-    local playerGui = LocalPlayer:WaitForChild("PlayerGui", 5)
-    if not playerGui then return end
-
-    local existing = playerGui:FindFirstChild("SpookyTrackerWidget")
-    if existing then existing:Destroy() end
-
-    trackerGui = Scope:New("ScreenGui")
-    trackerGui.Name = "SpookyTrackerWidget"
-    trackerGui.ResetOnSpawn = false
-    trackerGui.DisplayOrder = 9999
-    trackerGui.IgnoreGuiInset = true
-    trackerGui.Parent = playerGui
-
-    floatBtn = Scope:New("TextButton")
-    floatBtn.Name = "TrackerToggle"
-    floatBtn.Size = UDim2.new(0, 76, 0, 32)
-    floatBtn.Position = UDim2.new(0, 20, 0.42, 0)
-    floatBtn.BackgroundColor3 = Color3.fromRGB(15, 15, 18)
-    floatBtn.BackgroundTransparency = 0.15
-    floatBtn.Text = "TRACKER"
-    floatBtn.TextSize = 11
-    floatBtn.TextColor3 = Color3.fromRGB(180, 180, 180)
-    floatBtn.Font = Enum.Font.GothamBold
-    floatBtn.Active = true
-    floatBtn.ZIndex = 100
-    floatBtn.Parent = trackerGui
-
-    Scope:New("UICorner", floatBtn).CornerRadius = UDim.new(0, 8)
-
-    fStroke = Scope:New("UIStroke")
-    fStroke.Color = Color3.fromRGB(48, 48, 55)
-    fStroke.Thickness = 1.5
-    fStroke.Parent = floatBtn
-
-    makeDraggable(floatBtn, floatBtn, function()
-        Tracker.StickEnabled = not Tracker.StickEnabled
-        if fStroke then
-            fStroke.Color = Tracker.StickEnabled and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(48, 48, 55)
-        end
-        if floatBtn then
-            floatBtn.TextColor3 = Tracker.StickEnabled and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(180, 180, 180)
-        end
-
-        if Tracker.StickEnabled then
-            startTrackingLoop()
-        else
-            stopTracker()
-        end
-    end)
+    if trackerGui then trackerGui:Destroy()end
+    trackerGui=WinterSoulWindow:CreateWidget({Id='Tracker',Label='Tracker',Type='Toggle',Default=Tracker.StickEnabled,Callback=function(value)
+        Tracker.StickEnabled=value
+        if value then startTrackingLoop()else stopTracker()end
+    end})
+    floatBtn=trackerGui.TextLabel
 end
 
 function Tracker.RemoveWidget()

@@ -9,7 +9,7 @@ end
 local function setup(width,height)
     local rt=Runtime.new();rt.Services.Workspace.CurrentCamera.ViewportSize=rt.Env.Vector2.new(width or 1440,height or 960)
     local soul=rt:Run(source);local w=rt:Run(demo)(soul,{Rain='rain',Room='room',Night='night'},nil,true)
-    rt.Env.advance(2);return rt,soul,w
+    rt.Env.advance(3.2);return rt,soul,w
 end
 local function value(rt,parent,name,n)
     local o=rt.Env.Instance.new('NumberValue',parent);o.Name=name;o.Value=n;return o

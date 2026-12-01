@@ -1,0 +1,29 @@
+{
+  "file": "companion-winter.png",
+  "width": 1254,
+  "height": 1254,
+  "columns": 4,
+  "rows": 4,
+  "cell": 313,
+  "frames": [
+    "up-left",
+    "up",
+    "up-right",
+    "left",
+    "idle",
+    "right",
+    "down-left",
+    "down",
+    "down-right",
+    "blink",
+    "happy",
+    "wave",
+    "think",
+    "sleep",
+    "determined",
+    "surprised"
+  ],
+  "generation": "Built-in image_gen; original character, separate directed expressions.",
+  "prompt": "Original cozy anime/chibi woman, silver bob, sage snowflake hair clip, green eyes, ivory high-neck sweater and sage scarf. Transparent 4 by 4 atlas; consistent proportions and baseline. Distinct gaze, blink, smile, wave, thinking, sleeping, determined and surprised frames. No text, borders, checkerboard, neon or watermarks.",
+  "cellNote": "1254/4 is fractional: runtime uses floor-aligned per-frame rectangles, alternating 313 and 314 pixels."
+}

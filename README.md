@@ -2,7 +2,7 @@
 
 A native Roblox interface inspired by Darling's supplied reference: a frosted gray shell, rounded navigation pills, a tall photo card, and a compact grid. The three original photos are included unchanged.
 
-This is the interface foundation for a complete Blox Fruits script. It includes working UI state, callbacks, themes, notifications, a minimized snowflake launcher, Roblox avatar loading, and account stat bindings. The Monody migration includes 19 tabs and a lazy bridge to its game feature modules. Local callback and lifecycle tests pass; actual combat, physics, executor APIs, and asset permissions still require Roblox testing. See VALIDATION.md for the exact scope and exclusions.
+This is the interface foundation for a complete Blox Fruits script. It includes working UI state, callbacks, themes, notifications, a minimized snowflake launcher, Roblox avatar loading, and account stat bindings. The Monody migration includes 22 tabs and a lazy bridge to its game feature modules and supplied feature cores. Local callback and lifecycle tests pass; actual combat, physics, executor APIs, and asset permissions still require Roblox testing. See VALIDATION.md for the exact scope and exclusions.
 
 ## Try the local preview
 
@@ -34,7 +34,7 @@ Extract the folder as `WinterSoul` in your Lua runtime's filesystem workspace, i
 local window = loadstring(readfile("WinterSoul/Run.lua"))()
 ```
 
-Local loading requires `readfile`, `loadstring`, and `getcustomasset` or `getsynasset`. No remote downloads, tokens, or external upload are used. PNGs remain separate files: the script does not decode a large embedded base64 payload on startup.
+Local loading requires `readfile`, `loadstring`, and `getcustomasset` or `getsynasset`. Local loading reads the included files and artwork. The separate GitHub loader downloads pinned sources and caches images. PNGs remain separate files: the script does not decode a large embedded base64 payload on startup.
 
 ## Roblox Studio — UI library only
 
@@ -147,6 +147,16 @@ lune run tests/monody.luau
 lune run tests/features.luau
 lune run tests/navigation.luau
 lune run tests/loader.luau
+lune run tests/widgets.luau
+lune run tests/feature_controls.luau
+lune run tests/supplied.luau
+lune run tests/automation.luau
+lune run tests/responsive.luau
+python tests/source_parity.py
 ```
 
-The Script Hub tab is retained as a placeholder; external script execution is excluded. Promotional buttons and the old theme editor are replaced by the private project's simpler interface. HUD/keybind files use Winter Soul names rather than overwriting the old Monody profile.
+Script Hub provides searchable shortcuts to the integrated scripts. See CHANGES.md for the full feature map, source preservation checks and live-validation limits. Promotional buttons and the old theme editor are replaced by the private project's simpler interface. HUD/keybind files use Winter Soul names rather than overwriting the old Monody profile.
+
+## New controls
+
+Op Stuff contains the supplied Dragon, Gravity and Pain features. Auto Bounty is Kitsune-only; its separate Kitsune sequence remains optional. Tiki Kaitun and Dungeon have dedicated tabs. Keybinds supports keyboard bindings and both shared floating control types. The interface has no language selector. The native flashstep action asks the game to execute R, including its own sounds and animation.

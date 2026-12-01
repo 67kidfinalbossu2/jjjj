@@ -5,7 +5,7 @@ This is the first Monody migration for review and in-game testing, not a claim t
 ## Completed
 
 - Native Winter Soul interface, dark/light themes, supplied replacement artwork, horizontal tabs, search, compact controls, touch sliders, notifications, entrance replay, and upper-left snowflake launcher.
-- Monody's 19-tab structure. Static extraction found 209 controls; expansion of its six-step macro produces 246 source definitions. Home and Themes use Winter Soul's own layout; Players and Keybinds have dedicated native controls. Community promotions, external script loaders, and unused legacy UI are excluded.
+- Monody's 22-tab structure. Static extraction found 209 controls; expansion of its six-step macro produces 246 source definitions. Home and Themes use Winter Soul's own layout; Players and Keybinds have dedicated native controls. Community promotions, external script loaders, and unused legacy UI are excluded.
 - Original callback closures and their local helper functions are collected from isolated page factories. Collecting callbacks creates no hidden Roblox UI. Modules compile/load only when an action needs them.
 - Player avatar uses LocalPlayer.UserId in Roblox. Account stats listen for Data/leaderstats changes. The localhost avatar/art and numerical stats are preview fixtures, not a connection to your Roblox session.
 
@@ -14,11 +14,11 @@ This is the first Monody migration for review and in-game testing, not a claim t
 | Measure | Result |
 |---|---:|
 | Startup UI Instances, earlier eager six-tab demo | 398 |
-| Startup UI Instances, current lazy 19-tab build | 195 |
-| Tabs constructed at startup | 1 of 19 |
+| Startup UI Instances, current lazy 22-tab build | 210 |
+| Tabs constructed at startup | 1 of 22 |
 | Shared UI UserInputService subscriptions | 4 |
 | UI frame polling loops | 0 |
-| Initial entry/library/catalog/runtime source | about 142 KB |
+| Initial entry/library/catalog/runtime source | about 129 KB |
 | Supplied original monolithic script | 2,710,690 bytes |
 | New three-photo PNG total | 1,503,148 bytes |
 
@@ -27,9 +27,9 @@ Instance and source counts come from the native headless runtime. They do not me
 ## Tests
 
 - `tests/integration.luau`: 11 UI integration checks, including lazy pages, state/flags, slider quantization and touch input, dropdown creation, theme changes, late stat data, resize, minimization, reload, and teardown.
-- `tests/monody.luau`: construction of all 19 tabs; callback capture for all 16 feature page factories; no hidden renderable UI during capture; movement-setting and skin-selection dispatch; repeated Dungeon start/stop leaves no workers; listener cleanup.
+- `tests/monody.luau`: construction of all 22 tabs; callback capture for all 16 feature page factories; no hidden renderable UI during capture; movement-setting and skin-selection dispatch; repeated Dungeon start/stop leaves no workers; listener cleanup.
 - `tests/features.luau`: reversible rendering profile, protection of character parts, event-based animation filtering, Action2/Action4 protection, fruit-attack loop gating, Right Control isolation, original-sky restoration, and final teardown.
-- Remote loader and all production Luau files compile.
+- All 77 production Luau files compile.
 - `tests/navigation.luau`: wheel, mouse drag, touch swipe, drag/click separation, bounds, automatic selected-tab reveal, entrance/minimize/reduced-motion interruption, and teardown.
 - `tests/loader.luau`: lazy source downloads, image cache, asset-ID fallback, and cleanup.
 - Offline font/geometry review covered 3,962 visible text bounds across 1440×960, 910×958, 390×844, 320×700, and 844×390. The one long JSON input intentionally scrolls horizontally inside a clipped field.
@@ -56,3 +56,9 @@ One replacement attachment was fully transparent and was not used. No supplied i
 ## Navigation and language update
 
 Tab scrolling uses the existing four shared input listeners; no frame loop was added. The brief snowflake entrance stops on minimization and respects reduced motion. Imported FFlags labels and cinematic errors are in English, and the companion defaults to English. Desktop wheel and mouse-drag navigation were exercised in the localhost preview; Roblox touch input remains subject to live validation.
+
+## Supplied-feature release
+
+See CHANGES.md. New tests cover shared widgets, real keybind dispatch, Script Hub, Pain packet order/cooldown, Gravity hold/release/cooldown, Dragon pose generation and external override restoration, rebuilt visual startup/render/stop, and supplied Dungeon/Bounty/Tiki load/configuration/teardown. Ten critical algorithm spans match the supplied sources after documented ownership normalization. The three-second entrance completes at 3.0 seconds.
+
+The browser preview connection was unavailable during this update; native phone/landscape render and geometry checks were used. This does not claim live Roblox or device testing.

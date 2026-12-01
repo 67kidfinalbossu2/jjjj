@@ -43,7 +43,7 @@ function SaishiOneShot.Execute()
     debounce = true
 
     if button then
-        button.Text = "WAIT..."
+        button.Text = "Wait…"
         button.TextColor3 = Color3.fromRGB(255, 60, 60)
     end
 
@@ -54,7 +54,7 @@ function SaishiOneShot.Execute()
         task.delay(0.1, function()
             debounce = false
             if button then
-                button.Text = "SAISHI"
+                button.Text = "Sword step"
                 button.TextColor3 = Color3.fromRGB(255, 255, 255)
             end
         end)
@@ -124,59 +124,9 @@ local function makeDraggable(targetFrame, dragHandle, onClick)
 end
 
 function SaishiOneShot.CreateUI()
-    if screenGui then
-        screenGui:Destroy()
-        screenGui = nil
-    end
-
-    local playerGui = LocalPlayer:WaitForChild("PlayerGui", 5)
-    if not playerGui then return end
-
-    local existing = playerGui:FindFirstChild("SaishiTeleportUI")
-    if existing then existing:Destroy() end
-
-    screenGui = Scope:New("ScreenGui")
-    screenGui.Name = "SaishiTeleportUI"
-    screenGui.ResetOnSpawn = false
-    screenGui.DisplayOrder = 100
-    screenGui.Parent = playerGui
-
-    frame = Scope:New("Frame")
-    frame.Name = "SaishiFrame"
-    frame.Size = UDim2.new(0, 56, 0, 56)
-    frame.Position = UDim2.new(0.85, -56, 0.65, 0)
-    frame.BackgroundColor3 = Color3.fromRGB(20, 20, 26)
-    frame.BackgroundTransparency = 0.2
-    frame.BorderSizePixel = 0
-    frame.Active = true
-    frame.ZIndex = 50
-    frame.Parent = screenGui
-
-    local corner = Scope:New("UICorner")
-    corner.CornerRadius = UDim.new(1, 0)
-    corner.Parent = frame
-
-    local stroke = Scope:New("UIStroke")
-    stroke.Color = Color3.fromRGB(180, 100, 255)
-    stroke.Thickness = 1.2
-    stroke.Transparency = 0.4
-    stroke.Parent = frame
-
-    button = Scope:New("TextButton")
-    button.Name = "ExecuteButton"
-    button.Size = UDim2.new(1, 0, 1, 0)
-    button.BackgroundTransparency = 1
-    button.Text = "SAISHI"
-    button.TextColor3 = Color3.fromRGB(255, 255, 255)
-    button.TextSize = 11
-    button.Font = Enum.Font.GothamBold
-    button.Active = true
-    button.ZIndex = 51
-    button.Parent = frame
-
-    makeDraggable(frame, button, function()
-        SaishiOneShot.Execute()
-    end)
+    if screenGui then screenGui:Destroy()end
+    screenGui=WinterSoulWindow:CreateWidget({Id='SwordStep',Label='Sword step',Type='Action',Callback=function()SaishiOneShot.Execute()end})
+    frame=screenGui.Pill;button=screenGui.TextLabel
 end
 
 function SaishiOneShot.RemoveUI()

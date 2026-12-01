@@ -5,7 +5,7 @@ local results={}
 for _,viewport in ipairs({{1440,960},{910,958},{390,844},{320,700},{844,390}}) do
     local rt=Runtime.new();rt.Services.Workspace.CurrentCamera.ViewportSize=rt.Env.Vector2.new(viewport[1],viewport[2])
     local w=rt:Run(fs.readFile('Monody.lua'))(rt:Run(fs.readFile('WinterSoul.lua')),{Rain='rain',Room='room',Night='night'},rt:Run(fs.readFile('MonodyCatalog.lua')),nil,{Preview=true})
-    rt.Env.advance(2)
+    rt.Env.advance(3.2)
     for _,page in ipairs(w.Pages) do
         w:SelectPage(page.Name);rt.Env.advance(1)
         local function walk(o,path,visible)

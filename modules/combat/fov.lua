@@ -1,347 +1,61 @@
--- Winter Soul migration: owned signals/Instances; original feature logic below.
---[[
-    Darling Hub - FOV Circle Module
-    ScreenGui FOV implementation with UIGradient and UIStroke.
-    100% reliable across all executors and platforms (PC, Mobile, Console).
-]]
-
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local Workspace = game:GetService("Workspace")
-local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
-
-local LocalPlayer = Players.LocalPlayer
-
-local FOV = {}
-local isEnabled = false
-local renderConnection = nil
-
--- Configuration State
-local currentRadius = 150
-local currentThickness = 2
-local currentColor = Color3.fromRGB(255, 255, 255)
-local currentMode = "Mouse" -- "Mouse" or "Center"
-local rainbowEnabled = true
-local currentAimMode = "360"
-
-local function isAimModeFov()
-    local dx = rawget(_G, "DarlingX")
-    if dx and dx.Settings and dx.Settings.Aim and dx.Settings.Aim.Mode then
-        return tostring(dx.Settings.Aim.Mode):upper() == "FOV"
-    end
-    return tostring(currentAimMode):upper() == "FOV"
+-- Winter Soul focus ring. Event-positioned; animation runs only for requested rainbow.
+local UIS=game:GetService('UserInputService')
+local Workspace=game:GetService('Workspace')
+local RunService=game:GetService('RunService')
+local M={};local enabled=false;local radius=100;local thickness=1;local mode='Center';local color=Color3.fromRGB(222,232,208)
+local rainbow=false;local gui,ring,stroke,outer,animation;local listeners={};local ticks={}
+local function make(class,parent,props)local o=Scope:New(class,parent);for k,v in pairs(props or {})do o[k]=v end;return o end
+local function position()
+ if not ring then return end
+ local camera=Workspace.CurrentCamera;if not camera then return end
+ local p=mode=='Mouse' and not UIS.TouchEnabled and UIS:GetMouseLocation() or camera.ViewportSize/2
+ ring.Position=UDim2.fromOffset(p.X,p.Y)
 end
-
--- ScreenGui Element References
-local overlayGui = nil
-local ringFrame = nil
-local ringStroke = nil
-local ringGradient = nil
-
-local function safeParentGui(gui)
-    if not gui then return false end
-    if gethui then
-        local ok, h = pcall(gethui)
-        if ok and h and typeof(h) == "Instance" then
-            local okP = pcall(function() gui.Parent = h end)
-            if okP and gui.Parent == h then return true end
-        end
-    end
-    local lp = LocalPlayer or Players.LocalPlayer
-    if lp then
-        local pg = lp:FindFirstChildOfClass("PlayerGui") or lp:FindFirstChild("PlayerGui")
-        if pg then
-            local okP = pcall(function() gui.Parent = pg end)
-            if okP and gui.Parent == pg then return true end
-        end
-    end
-    if CoreGui then
-        local okP = pcall(function() gui.Parent = CoreGui end)
-        if okP and gui.Parent == CoreGui then return true end
-    end
-    return gui.Parent ~= nil
+local function paint(c)
+ if not stroke then return end
+ stroke.Color=c;outer.Color=c
+ for _,tick in ipairs(ticks)do tick.BackgroundColor3=c end
 end
-
-local function makeRainbowSequence()
-    local kps = {}
-    for i = 0, 6 do
-        kps[#kps + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6, 0.85, 1))
-    end
-    return ColorSequence.new(kps)
+local function disconnect()for _,c in ipairs(listeners)do c:Disconnect()end;table.clear(listeners);if animation then animation:Disconnect();animation=nil end end
+local function animate()
+ if animation then animation:Disconnect();animation=nil end
+ if enabled and rainbow then
+  local elapsed=0;animation=Scope:Connect(RunService.RenderStepped,function(dt)elapsed+=dt;if elapsed<.05 then return end;elapsed=0;paint(Color3.fromHSV((os.clock()/8)%1,.32,1))end)
+ else paint(color)end
 end
-
-local function makeSolidSequence(color)
-    return ColorSequence.new({
-        ColorSequenceKeypoint.new(0, color),
-        ColorSequenceKeypoint.new(1, color),
-    })
+local function build()
+ if gui then return end
+ gui=make('ScreenGui',game:GetService('Players').LocalPlayer:WaitForChild('PlayerGui'),{Name='WinterSoulFocus',IgnoreGuiInset=true,ResetOnSpawn=false,DisplayOrder=65})
+ ring=make('Frame',gui,{Name='FocusRing',BackgroundTransparency=1,AnchorPoint=Vector2.new(.5,.5),Size=UDim2.fromOffset(radius*2,radius*2)})
+ make('UICorner',ring,{CornerRadius=UDim.new(1,0)})
+ stroke=make('UIStroke',ring,{Thickness=thickness,Transparency=.18,Color=color})
+ local halo=make('Frame',ring,{BackgroundTransparency=1,Position=UDim2.fromOffset(-4,-4),Size=UDim2.new(1,8,1,8)})
+ make('UICorner',halo,{CornerRadius=UDim.new(1,0)});outer=make('UIStroke',halo,{Thickness=1,Transparency=.86,Color=color})
+ for i,p in ipairs({{.5,0},{1,.5},{.5,1},{0,.5}})do
+  local horizontal=i%2==0
+  ticks[#ticks+1]=make('Frame',ring,{BorderSizePixel=0,AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(p[1],p[2]),Size=UDim2.fromOffset(horizontal and 8 or 1,horizontal and 1 or 8),BackgroundColor3=color,BackgroundTransparency=.2})
+ end
 end
-
-local function cleanupGui()
-    if renderConnection then
-        pcall(function() renderConnection:Disconnect() end)
-        renderConnection = nil
-    end
-    if overlayGui then
-        pcall(function() overlayGui:Destroy() end)
-        overlayGui = nil
-    end
-    ringFrame = nil
-    ringStroke = nil
-    ringGradient = nil
+function M.enable()
+ if enabled then return end;enabled=true;build();gui.Enabled=true
+ listeners[#listeners+1]=Scope:Connect(UIS.InputChanged,function(input)if input.UserInputType==Enum.UserInputType.MouseMovement then position()end end)
+ local cameraListener
+ local function camera()
+  if cameraListener then cameraListener:Disconnect()end
+  if Workspace.CurrentCamera then cameraListener=Scope:Connect(Workspace.CurrentCamera:GetPropertyChangedSignal('ViewportSize'),position);listeners[#listeners+1]=cameraListener end
+  position()
+ end
+ listeners[#listeners+1]=Scope:Connect(Workspace:GetPropertyChangedSignal('CurrentCamera'),camera);camera();animate()
 end
-
-local function buildFovGui()
-    if overlayGui and overlayGui.Parent and ringFrame and ringFrame.Parent then
-        return true
-    end
-
-    cleanupGui()
-
-    local gui = Scope:New("ScreenGui")
-    gui.Name = "DarlingHub_FOV"
-    gui.ResetOnSpawn = false
-    gui.IgnoreGuiInset = true
-    gui.DisplayOrder = 1000000
-    gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    gui.Enabled = true
-
-    if syn and syn.protect_gui then
-        pcall(syn.protect_gui, gui)
-    end
-
-    local frame = Scope:New("Frame")
-    frame.Name = "Ring"
-    frame.AnchorPoint = Vector2.new(0.5, 0.5)
-    frame.BackgroundTransparency = 1
-    frame.BorderSizePixel = 0
-    frame.Active = false
-    frame.Size = UDim2.fromOffset(currentRadius * 2, currentRadius * 2)
-    frame.Position = UDim2.fromScale(0.5, 0.5)
-    frame.Visible = true
-    frame.Parent = gui
-
-    local corner = Scope:New("UICorner")
-    corner.CornerRadius = UDim.new(1, 0)
-    corner.Parent = frame
-
-    local stroke = Scope:New("UIStroke")
-    stroke.Thickness = currentThickness
-    stroke.Color = rainbowEnabled and Color3.fromRGB(255, 255, 255) or currentColor
-    stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-    stroke.Transparency = 0
-    stroke.Parent = frame
-
-    local gradient = Scope:New("UIGradient")
-    if rainbowEnabled then
-        gradient.Color = makeRainbowSequence()
-    else
-        gradient.Color = makeSolidSequence(currentColor)
-    end
-    gradient.Parent = stroke
-
-    local okParent = safeParentGui(gui)
-    if not okParent then return false end
-
-    overlayGui = gui
-    ringFrame = frame
-    ringStroke = stroke
-    ringGradient = gradient
-    return true
-end
-
--- Drawing API fallback
-local drawingCircle = nil
-local hasDrawing = (typeof(Drawing) == "table" or typeof(Drawing) == "userdata") and (typeof(Drawing.new) == "function")
-
-local function updateDrawingCircle(posX, posY, col)
-    if not hasDrawing then return end
-    if not drawingCircle then
-        pcall(function()
-            drawingCircle = Drawing.new("Circle")
-            drawingCircle.Filled = false
-            drawingCircle.Transparency = 1
-        end)
-    end
-    if drawingCircle then
-        pcall(function()
-            drawingCircle.Visible = isEnabled and isAimModeFov()
-            drawingCircle.Radius = currentRadius
-            drawingCircle.Thickness = currentThickness
-            drawingCircle.Position = Vector2.new(posX, posY)
-            drawingCircle.Color = col
-        end)
-    end
-end
-
-local function onRender()
-    if not isEnabled then return end
-
-    if not isAimModeFov() then
-        if ringFrame and ringFrame.Visible then
-            ringFrame.Visible = false
-        end
-        if drawingCircle and drawingCircle.Visible then
-            pcall(function() drawingCircle.Visible = false end)
-        end
-        return
-    end
-
-    local activeColor = currentColor
-    if rainbowEnabled then
-        activeColor = Color3.fromHSV((os.clock() * 0.25) % 1, 0.85, 1)
-        if ringGradient then
-            ringGradient.Rotation = (os.clock() * 90) % 360
-        end
-        if ringStroke then
-            ringStroke.Color = activeColor
-        end
-    elseif ringStroke then
-        ringStroke.Color = currentColor
-    end
-
-    local screenPos = Vector2.new(0, 0)
-    local cam = Workspace.CurrentCamera
-    if UserInputService.TouchEnabled or currentMode == "Center" then
-        if ringFrame then ringFrame.Position = UDim2.fromScale(0.5, 0.5) end
-        if cam then
-            screenPos = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
-        end
-    else
-        local mousePos = UserInputService:GetMouseLocation()
-        screenPos = mousePos
-        if ringFrame then
-            ringFrame.Position = UDim2.fromOffset(mousePos.X, mousePos.Y)
-        end
-    end
-
-    if ringFrame and not ringFrame.Visible then
-        ringFrame.Visible = true
-    end
-
-    updateDrawingCircle(screenPos.X, screenPos.Y, activeColor)
-end
-
-function FOV.enable()
-    if isEnabled then return end
-    isEnabled = true
-
-    buildFovGui()
-    if ringFrame then
-        ringFrame.Size = UDim2.fromOffset(currentRadius * 2, currentRadius * 2)
-        ringFrame.Visible = isAimModeFov()
-    end
-
-    if not renderConnection then
-        renderConnection = Scope:Connect(RunService.RenderStepped,onRender)
-    end
-
-    -- Sincronizar radio con el core de combate
-    pcall(function()
-        local hub = _G.DarlingHub or (getgenv and getgenv().DarlingHub)
-        local core = (_G.DarlingCombatCore) or (getgenv and getgenv().DarlingCombatCore) or (hub and hub.Require and hub:Require("modules/combat/aimbot_core.lua"))
-        if core and core.setFOVRadius then
-            core.setFOVRadius(currentRadius)
-        end
-    end)
-end
-
-function FOV.disable()
-    isEnabled = false
-    if drawingCircle then
-        pcall(function() drawingCircle.Visible = false end)
-    end
-    cleanupGui()
-end
-
-function FOV.toggle(state)
-    if state == nil then state = not isEnabled end
-    if state then
-        FOV.enable()
-    else
-        FOV.disable()
-    end
-    return isEnabled
-end
-
-function FOV.setRadius(radius)
-    currentRadius = math.clamp(tonumber(radius) or 150, 10, 1200)
-    if ringFrame then
-        ringFrame.Size = UDim2.fromOffset(currentRadius * 2, currentRadius * 2)
-    end
-    pcall(function()
-        local hub = _G.DarlingHub or (getgenv and getgenv().DarlingHub)
-        local core = hub and hub.Require and hub:Require("modules/combat/aimbot_core.lua")
-        if core and core.setFOVRadius then
-            core.setFOVRadius(currentRadius)
-        end
-    end)
-end
-
-function FOV.setColor(color)
-    if color == "Rainbow" or (typeof(color) == "string" and color:lower() == "rainbow") then
-        FOV.setRainbow(true)
-    elseif typeof(color) == "Color3" then
-        rainbowEnabled = false
-        currentColor = color
-        if ringGradient then
-            ringGradient.Color = makeSolidSequence(color)
-            ringGradient.Rotation = 0
-        end
-    end
-end
-
-function FOV.setThickness(thickness)
-    currentThickness = math.clamp(tonumber(thickness) or 2, 1, 10)
-    if ringStroke then
-        ringStroke.Thickness = currentThickness
-    end
-end
-
-function FOV.setMode(mode)
-    if mode == "Center" or mode == "Mouse" then
-        currentMode = mode
-    end
-end
-
-function FOV.setRainbow(enabled)
-    rainbowEnabled = (enabled == true)
-    if ringGradient then
-        if rainbowEnabled then
-            ringGradient.Color = makeRainbowSequence()
-        else
-            ringGradient.Color = makeSolidSequence(currentColor)
-            ringGradient.Rotation = 0
-        end
-    end
-end
-
-function FOV.getRadius()
-    return currentRadius
-end
-
-function FOV.isEnabled()
-    return isEnabled
-end
-
-function FOV.setAimMode(mode)
-    currentAimMode = tostring(mode or "")
-    local shouldShow = isEnabled and isAimModeFov()
-    if ringFrame then
-        ringFrame.Visible = shouldShow
-    end
-    if drawingCircle then
-        pcall(function()
-            drawingCircle.Visible = shouldShow
-        end)
-    end
-end
-
-FOV.isAimModeFov = isAimModeFov
-
-function FOV.destroy()
-    FOV.disable()
-end
-
-return FOV
+function M.disable()enabled=false;disconnect();if gui then gui.Enabled=false end end
+function M.toggle(v)if v==nil then v=not enabled end;if v then M.enable()else M.disable()end end
+function M.setRadius(v)radius=math.clamp(tonumber(v)or 100,20,1200);if ring then ring.Size=UDim2.fromOffset(radius*2,radius*2)end end
+function M.setThickness(v)thickness=math.clamp(tonumber(v)or 1,1,6);if stroke then stroke.Thickness=thickness end end
+function M.setColor(v)if v=='Rainbow'then M.setRainbow(true)elseif typeof(v)=='Color3'then color=v;rainbow=false;animate()end end
+function M.setRainbow(v)rainbow=v==true;animate()end
+function M.setMode(v)if v=='Center'or v=='Mouse'then mode=v;position()end end
+function M.setAimMode(_)end
+function M.getRadius()return radius end
+function M.isEnabled()return enabled end
+function M.destroy()M.disable();if gui then gui:Destroy();gui=nil;ring=nil;stroke=nil;outer=nil;table.clear(ticks)end end
+return M

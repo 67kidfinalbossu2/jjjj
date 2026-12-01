@@ -157,6 +157,7 @@ function Window:SetTheme(theme)
     self.ThemeIcon.Image=Icons[theme=="Dark" and "sun" or "moon"]
     self.ThemeIcon:SetAttribute("SoulIcon",theme=="Dark" and "sun" or "moon")
     self:_refreshTabs();self:_refreshControls()
+    for _,widget in pairs(self.Widgets or {})do widget:Refresh()end
     safe(self.Options.OnThemeChanged,theme)
 end
 function Window:SetReducedMotion(enabled)
@@ -226,14 +227,73 @@ function Window:ReplayEntrance()
     if self.ReducedMotion then self.Intro.Visible=false;self.Main.GroupTransparency=0;self.MainScale.Scale=1;return end
     self.Intro.Visible=true;self.Intro.GroupTransparency=1;self.IntroScale.Scale=.9;self.IntroIcon.Rotation=-28
     self.Main.GroupTransparency=1;self.MainScale.Scale=.94
-    self:_tween(self.Intro,{GroupTransparency=0},.16);self:_tween(self.IntroScale,{Scale=1},.42);self:_tween(self.IntroIcon,{Rotation=0},.48)
-    self:_later(.32,function()
+    self:_tween(self.Intro,{GroupTransparency=0},.35);self:_tween(self.IntroScale,{Scale=1},1.7);self:_tween(self.IntroIcon,{Rotation=0},2.2)
+    self:_later(2.35,function()
         if self.EntranceVersion~=version or self.Minimized then return end
-        self:_tween(self.Intro,{GroupTransparency=1},.2)
-        self:_tween(self.Main,{GroupTransparency=0},.42);self:_tween(self.MainScale,{Scale=1},.52)
-        self:_later(.22,function() if self.EntranceVersion==version then self.Intro.Visible=false end end)
+        self:_tween(self.Intro,{GroupTransparency=1},.3)
+        self:_tween(self.Main,{GroupTransparency=0},.65);self:_tween(self.MainScale,{Scale=1},.65)
+        self:_later(.32,function() if self.EntranceVersion==version then self.Intro.Visible=false end end)
     end)
 end
+-- Both tap actions and on/off widgets share this themed, touch-sized control.
+function Window:CreateWidget(options)
+    options=options or {};self.Widgets=self.Widgets or {}
+    local id=options.Id or options.Label or 'Action'
+    if self.Widgets[id] then self.Widgets[id]:Destroy()end
+    local count=0;for _ in pairs(self.Widgets)do count+=1 end
+    local widget={Window=self,Id=id,Type=options.Type or 'Toggle',Enabled=options.Default==true,Control=options.Control,Connections={},BaseLabel=options.Label or 'Action'}
+    local root=new('TextButton',self.Gui,{Name='Widget_'..id,Position=U(18,90+count*54),Size=U(154,46),AutoButtonColor=false,Active=true,ZIndex=25,Visible=options.Visible~=false});self:_bind(root,'BackgroundColor3','field')
+    root.BackgroundTransparency=.16;corner(root,23);self:_border(root,.58)
+    local name=self:_text(root,'WidgetLabel',widget.BaseLabel,16,0,106,46,13,medium)
+    local status=self:_surface(root,'State',130,19,8,8,4,'muted',.2)
+    widget.Pill=root;widget.TextLabel=name
+    function widget:Refresh()
+        if self.Control and self.Control.Get then self.Enabled=self.Control:Get()==true end
+        status.BackgroundColor3=self.Type=='Action' and self.Window.Palette.muted or (self.Enabled and self.Window.Palette.toggle or self.Window.Palette.muted)
+        status.BackgroundTransparency=self.Type=='Action' and .25 or (self.Enabled and 0 or .65)
+    end
+    function widget:Set(value,silent)
+        if self.Destroyed then return end;self.Enabled=value==true
+        if not silent then
+            if self.Control and self.Control.Set then self.Control:Set(self.Enabled)else safe(options.Callback,self.Enabled)end
+        end
+        self:Refresh()
+    end
+    widget.SetState=function(me,v)me:Set(v,true)end
+    widget.Toggle=function(me)me:Set(not me.Enabled)end
+    function widget:TriggerAction()
+        if self.Destroyed then return end
+        if self.Control and self.Control.Options then safe(self.Control.Options.Callback)else safe(options.Callback)end
+        self.Window:_tween(root,{BackgroundTransparency=.4},.12)
+        self.Window:_later(.14,function()if not self.Destroyed then self.Window:_tween(root,{BackgroundTransparency=.16},.2)end end)
+    end
+    function widget:SetVisible(v)root.Visible=v==true end
+    function widget:SetLabel(v)self.BaseLabel=v;name.Text=v end
+    local gesture,consumed
+    widget.Connections[#widget.Connections+1]=root.InputBegan:Connect(function(input)
+        if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+        if self.WidgetsLocked then return end
+        consumed=false;self.WidgetDrag={Widget=widget,Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Start=input.Position,Origin=root.Position,Move=function(position)
+            local delta=position-input.Position -- Start is stored separately because touch InputObject.Position changes.
+            if gesture then delta=position-gesture end
+            if delta.Magnitude>6 then consumed=true end
+            if consumed then
+                local viewport=Workspace.CurrentCamera.ViewportSize
+                root.Position=U(clamp(self.WidgetDrag.Origin.X.Offset+delta.X,8,math.max(8,viewport.X-162)),clamp(self.WidgetDrag.Origin.Y.Offset+delta.Y,8,math.max(8,viewport.Y-54)))
+            end
+        end};gesture=input.Position
+    end)
+    widget.Connections[#widget.Connections+1]=root.Activated:Connect(function()if consumed or self.Destroyed then return end;if widget.Type=='Action'then widget:TriggerAction()else widget:Toggle()end end)
+    function widget:Destroy()
+        if self.Destroyed then return end;self.Destroyed=true
+        for _,c in ipairs(self.Connections)do c:Disconnect()end
+        if self.Window.WidgetDrag and self.Window.WidgetDrag.Widget==self then self.Window.WidgetDrag=nil end
+        root:Destroy();self.Window.Widgets[id]=nil
+        for i=#self.Window.Bindings,1,-1 do if not self.Window.Bindings[i].o.Parent then table.remove(self.Window.Bindings,i)end end
+    end
+    self.Widgets[id]=widget;widget:Refresh();return widget
+end
+function Window:ClearWidgets()for _,widget in pairs(table.clone(self.Widgets or {}))do widget:Destroy()end end
 function Window:GetDiagnostics()
     local built,pending=0,0
     for _,page in ipairs(self.Pages) do if page.Built then built+=1 end end
@@ -268,7 +328,7 @@ function Window:AddCleanup(callback)
 end
 function Window:Destroy()
     if self.Destroyed then return end
-    self:_endSliderDrag()
+    self:_endSliderDrag();self:ClearWidgets()
     self.Destroyed=true
     for i=#self.Cleanups,1,-1 do safe(self.Cleanups[i]) end;table.clear(self.Cleanups)
     for _,c in ipairs(self.Connections) do c:Disconnect() end
@@ -338,7 +398,7 @@ function Window:CreateTab(options)
     local page=setmetatable({Window=self,Name=options.Name,Rows={},Height=0,Factory=options.Content,TwoColumns=options.Columns~=1},Page)
     page.Body=new("Frame",self.Content,{Name=options.Name,Size=UDim2.fromScale(1,1),Visible=false})
     page.Body:SetAttribute("SoulPage",options.Name)
-    page.Scroll=new("ScrollingFrame",page.Body,{Name=options.Name.."Scroll",Size=UDim2.fromScale(1,1),CanvasSize=U(0,0),ScrollBarThickness=2,ScrollBarImageTransparency=.5,ScrollingDirection=Enum.ScrollingDirection.Y,ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,ClipsDescendants=true})
+    page.Scroll=new("ScrollingFrame",page.Body,{Name=options.Name.."Scroll",Size=UDim2.fromScale(1,1),CanvasSize=U(0,0),ScrollBarThickness=2,ScrollBarImageTransparency=.5,ScrollingEnabled=true,Active=true,ScrollingDirection=Enum.ScrollingDirection.Y,ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,ClipsDescendants=true})
     page.Button=self:_button(self.Nav,options.Name,0,0,100,44,function() self:SelectPage(options.Name) end)
     page.TabText=self:_text(page.Button,"TabText",options.Name,0,0,100,44,15,medium)
     page.TabText.TextXAlignment=Enum.TextXAlignment.Center
@@ -382,6 +442,7 @@ local function register(page,options,kind,row,initial)
         self.Value=value;if options.Flag then w.Flags[options.Flag]=value end
         if self.Refresh then self.Refresh() end
         if not silent then safe(options.Callback,value) end
+        for _,widget in pairs(w.Widgets or {})do if widget.Control==self then widget:Refresh()end end
     end
     function control:Get() return self.Value end
     function control:SetVisible(visible) row.Hidden=not visible;row.Root.Visible=visible;w:_layout() end
@@ -483,7 +544,8 @@ function Page:CreateButton(options)
         end
         name.Size=U(textWidth,titleH);button.Position=U(width-62,(row.Height-44)/2)
     end
-    w:_layout();return {Root=row.Root,Click=function() safe(options.Callback) end}
+    local control=register(self,options,'Button',row,nil);control.Click=function()safe(options.Callback)end
+    w:_layout();return control
 end
 function Page:CreateDropdown(options)
     local w=self.Window;assert(type(options.Options)=="table" and #options.Options>0,"Dropdown needs Options")
@@ -577,10 +639,14 @@ function Window:_layout()
     self.LayoutDirty=false
     local viewport=Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or V(1280,800)
     local mobile=viewport.X<680
-    local width=mobile and math.max(280,viewport.X-20) or math.min(1080,viewport.X-64)
-    local height=mobile and math.max(280,viewport.Y-96) or math.min(720,viewport.Y-72,math.max(660,width*.667))
+    local width=mobile and math.max(240,viewport.X-20) or math.min(1080,viewport.X-64)
+    local height=mobile and math.max(200,viewport.Y-32) or math.min(720,viewport.Y-72,math.max(660,width*.667))
     self.Mobile=mobile;self.Width=width;self.Height=height
     self.Main.Size=U(width,height)
+    if self.Toast then
+        local toastWidth=math.min(350,viewport.X-24);self.Toast.Size=U(toastWidth,88)
+        self.ToastTitle.Size=U(toastWidth-44,26);self.ToastDescription.Size=U(toastWidth-44,34)
+    end
     local inset=mobile and 16 or 28
     local navY=mobile and 142 or 96
     if viewport.Y<520 and not mobile then navY=78;height=viewport.Y-24;self.Height=height;self.Main.Size=U(width,height) end
@@ -783,7 +849,9 @@ function WinterSoul:CreateWindow(options)
     local introTitle=w:_text(w.Intro,"IntroTitle","Winter Soul",14,57,168,24,18,medium);introTitle.TextXAlignment=Enum.TextXAlignment.Center
     local introByline=w:_text(w.Intro,"IntroByline","by Darling",14,84,168,16,11,nil,"muted");introByline.TextXAlignment=Enum.TextXAlignment.Center
     w:_connect(UIS.InputChanged,function(input)
-        if input.UserInputType==Enum.UserInputType.MouseWheel and w:_overNav(UIS:GetMouseLocation()) then
+        if w.WidgetDrag then local d=w.WidgetDrag
+            if (d.Touch and input==d.Input)or(not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement)then d.Move(input.Position)end
+        elseif input.UserInputType==Enum.UserInputType.MouseWheel and w:_overNav(UIS:GetMouseLocation()) then
             w:_scrollNav((w.NavScrollTarget or w.Nav.CanvasPosition.X)-input.Position.Z*130,true)
         elseif w.NavDrag then local d=w.NavDrag
             if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then
@@ -811,13 +879,14 @@ function WinterSoul:CreateWindow(options)
         end
     end)
     w:_connect(UIS.InputEnded,function(input)
+        if w.WidgetDrag and((w.WidgetDrag.Touch and input==w.WidgetDrag.Input)or(not w.WidgetDrag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1))then w.WidgetDrag=nil end
         if w.NavDrag and ((w.NavDrag.Touch and input==w.NavDrag.Input) or (not w.NavDrag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1)) then w.NavDrag=nil end
         if w.SliderDrag and ((w.SliderDrag.Touch and input==w.SliderDrag.Input) or (not w.SliderDrag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1)) then w:_endSliderDrag() end
         if w.Drag and ((w.Drag.Touch and input==w.Drag.Input) or (not w.Drag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1)) then
             w.Drag=nil;w:_later(.05,function() w.DragConsumed=false end)
         end
     end)
-    w:_connect(UIS.WindowFocusReleased,function() w:_endSliderDrag();w.NavDrag=nil;w.Drag=nil;w.DragConsumed=false end)
+    w:_connect(UIS.WindowFocusReleased,function() w:_endSliderDrag();w.WidgetDrag=nil;w.NavDrag=nil;w.Drag=nil;w.DragConsumed=false end)
     w:_connect(UIS.InputBegan,function(input,processed)
         if input.UserInputType==Enum.UserInputType.Keyboard then w.NavConsumed=false end
         if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
