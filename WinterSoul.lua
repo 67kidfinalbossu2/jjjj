@@ -989,7 +989,7 @@ function Page:CreatePlayerInspector(options)
         if self.Player==selected then return end
         self.Version+=1;local version=self.Version;self.Player=selected
         name.Text=selected and selected.DisplayName or 'Choose a player';username.Text=selected and('@'..selected.Name)or''
-        thumbnail.Image='';reconnect();self:Refresh();refreshBody()
+        thumbnail.Image='';thumbnail:SetAttribute('WinterSoulIdentityUserId',selected and selected.UserId or nil);view:SetAttribute('WinterSoulIdentityUserId',selected and selected.UserId or nil);reconnect();self:Refresh();refreshBody()
         for player,entry in pairs(self.Rows)do entry.Root.BackgroundTransparency=player==selected and .12 or .65 end
         if options.OnSelection then options.OnSelection(selected)end
         if selected then w:_later(0,function()
@@ -1164,7 +1164,7 @@ function Page:CreateHome(options)
     local lowerImage=image(lower,"HomePortrait",w.Images.HomePortrait or w.Images.Rain,0,0,320,166,28)
     local account=w:_surface(self.Scroll,"Account",0,0,220,148,26,"card",.18)
     w:_text(account,"AccountLabel","ACCOUNT",16,14,170,24,10,medium,"muted")
-    local avatar=image(account,"Avatar",w.Avatar.Image,16,59,44,44,22)
+    local avatar=image(account,"Avatar",w.Avatar.Image,16,59,44,44,22);avatar:SetAttribute("WinterSoulIdentityUserId",Players.LocalPlayer.UserId)
     w:_connect(w.Avatar:GetPropertyChangedSignal("Image"),function() avatar.Image=w.Avatar.Image end)
     local username=w:_text(account,"Username",options.Name or w.Options.Name or "Darling",72,58,130,26,16,medium)
     local accountCaption=w:_text(account,"ProfileCaption","Roblox",72,85,130,22,12,nil,"muted")
@@ -1271,6 +1271,7 @@ function WinterSoul:CreateWindow(options)
     w.Profile=w:_button(w.Header,"Profile",910,24,142,44,function() w:SelectPage(options.ProfilePage or "Player") end)
     w:_text(w.Profile,"DisplayName",string.upper(options.Name or (player and player.DisplayName) or "DARLING"),14,0,88,44,10,medium)
     w.Avatar=image(w.Profile,"RobloxAvatar",w.Images.Avatar,106,7,30,30,15)
+    w.Avatar:SetAttribute('WinterSoulIdentityUserId',Players.LocalPlayer.UserId)
     if not w.Images.Avatar and player then
         w:_later(0,function()
             local ok,url=pcall(function() return Players:GetUserThumbnailAsync(player.UserId,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)

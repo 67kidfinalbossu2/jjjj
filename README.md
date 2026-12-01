@@ -2,7 +2,7 @@
 
 A native Roblox interface inspired by Darling's supplied reference: a frosted gray shell, rounded navigation pills, a tall photo card, and a compact grid. The supplied photos and lower-right Home portrait are included as separate assets.
 
-This is the interface foundation for a complete Blox Fruits script. It includes working UI state, callbacks, themes, notifications, a minimized snowflake launcher, Roblox avatar loading, and account stat bindings. The Monody migration includes 23 tabs and a lazy bridge to its game feature modules and supplied feature cores. Local callback and lifecycle tests pass; actual combat, physics, executor APIs, and asset permissions still require Roblox testing. See VALIDATION.md for the exact scope and exclusions.
+This is the interface foundation for a complete Blox Fruits script. It includes working UI state, callbacks, themes, notifications, a minimized snowflake launcher, Roblox avatar loading, and account stat bindings. The Monody migration includes 25 tabs and a lazy bridge to its game feature modules and supplied feature cores. Local callback and lifecycle tests pass; actual combat, physics, executor APIs, and asset permissions still require Roblox testing. See VALIDATION.md for the exact scope and exclusions.
 
 ## Try the local preview
 
@@ -181,3 +181,13 @@ Short landscape screens fit the complete desktop composition below Roblox contro
 Dragon target uses a live player dropdown. Flashstep status reports the native input route and whether movement was observed; device-specific acceptance still needs in-game validation. Saved keybinds reconnect to their controls on launch.
 
 On PC the tab strip supports native horizontal scrolling plus direct wheel/drag input. The menu button to its left opens All tabs, providing direct access to every page. Touch layout and navigation are unchanged.
+
+## Streaming Mode, Shop and visual additions
+
+Streaming Mode combines the supplied self-only/all-player identity covers, overhead hiding and optional Roblox player-list/chat hiding. Disable it to restore tracked settings. Privacy continuation after teleport runs a standalone masker, so it does not start a second full UI. Masking applies locally to UI that the runtime can access; check your actual recording view before relying on it.
+
+ESP adds corner/full boxes, skeletons, minimal tags and overhead labels, plus team filters/head markers and separate NPC, boss, chest and dropped-fruit markers with range/count limits.
+
+Visuals includes the supplied Race V4 sequence and accessories, custom color/scale/HUD/sound controls, race-skill previews, Dragon M1 preview, and boat detection/size/paint/rainbow/reset. V4 previews do not replace real race data. Skill movement is an explicit separate option. Boat resets restore the captured size and appearance.
+
+Shop exposes stat reset, race reroll, Cyborg/Ghoul requests and the native Dragon Wizard race request. No shop request runs automatically. The game still decides eligibility, cost and outcome. PvP includes the Project Spooky NPC Magnet at its original 250-stud range, offset and 0.15-second cadence. The subsequently cancelled boost script is excluded.

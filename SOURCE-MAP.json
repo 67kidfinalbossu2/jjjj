@@ -106,5 +106,41 @@
     "bytes": 22698,
     "moduleSha256": "c700d7433b4738ae9e9af48bcc2ee93887389becf973e842ce0fcbffa5bb530e",
     "preservation": "Complete original body; only resource ownership and close/reopen adaptation. See tests/fruit_source_parity.py."
+  },
+  "streaming_self": {
+    "sha256": "33c7552f9fba44e50fa07d2c97a2561bcfaa2f56e301521b961f1c7dd5c0255d",
+    "bytes": 6087,
+    "moduleSha256": "cb0cc2f6388dc69f4674aaca3ce90e333a9b57e94b59f2906e032d946db18cf0",
+    "integration": "Adapted to native controls, lifecycle ownership and the documented fixes; not a claim of byte-identical logic."
+  },
+  "streaming_all_html": {
+    "sha256": "63e188c4ce4c386f228165c24b57daecfe455e18222cef4ffe9ea0ce343dbadd",
+    "bytes": 7337,
+    "moduleSha256": "cb0cc2f6388dc69f4674aaca3ce90e333a9b57e94b59f2906e032d946db18cf0",
+    "integration": "Adapted to native controls, lifecycle ownership and the documented fixes; not a claim of byte-identical logic."
+  },
+  "streaming_teleport": {
+    "sha256": "9eb90d08e3c36e9912d3775641b4172e7f52e759fd5f105206a66a4c55a4a344",
+    "bytes": 7918,
+    "moduleSha256": "cb0cc2f6388dc69f4674aaca3ce90e333a9b57e94b59f2906e032d946db18cf0",
+    "integration": "Adapted to native controls, lifecycle ownership and the documented fixes; not a claim of byte-identical logic."
+  },
+  "race_v4": {
+    "sha256": "1a1b6c83e6b1059542b54834ead87ec688d5993f9e358eef182555cfb95767dc",
+    "bytes": 37324,
+    "moduleSha256": "a80711d206bc192e3e35d10396407a0d093d59b1259bf7a4550f4c2d4a5ab625",
+    "integration": "Adapted to native controls, lifecycle ownership and the documented fixes; not a claim of byte-identical logic."
+  },
+  "boat_size": {
+    "sha256": "e4d0c7cef02b5d5bfab6320e071b4cede96b5d4801e12b760973db6b205528cc",
+    "bytes": 6628,
+    "moduleSha256": "b74eb6a74d1222807234b4c54c7d54dea047c5c0bc4f42a6ecc02c8f6a1d8a8d",
+    "integration": "Adapted to native controls, lifecycle ownership and the documented fixes; not a claim of byte-identical logic."
+  },
+  "boat_color": {
+    "sha256": "27d459e3b95ef93508bd837030e1fb2b6fb095c57322f7fd988c70c36441f2a2",
+    "bytes": 6990,
+    "moduleSha256": "b74eb6a74d1222807234b4c54c7d54dea047c5c0bc4f42a6ecc02c8f6a1d8a8d",
+    "integration": "Adapted to native controls, lifecycle ownership and the documented fixes; not a claim of byte-identical logic."
   }
 }

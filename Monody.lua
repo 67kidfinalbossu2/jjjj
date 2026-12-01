@@ -3,6 +3,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
     options=options or {}
     local w=Soul:CreateWindow({Name='Darling',Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true})
     w.Options.MigrateConfig=function(saved)
+        local espStyle=saved.Flags['Esp/ESP Style'];if espStyle=='2D Boxes'then saved.Flags['Esp/ESP Style']='Corner boxes'elseif espStyle=='Overhead Billboard'then saved.Flags['Esp/ESP Style']='Overhead labels'end
         local previous=saved.Flags['OpStuff/Dragon target']
         if type(previous)=='string'then
             saved.Flags['OpStuff/Dragon selected player']=previous

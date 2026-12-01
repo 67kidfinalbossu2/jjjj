@@ -102,3 +102,13 @@ These checks use mocked services. They do not establish live device performance 
 - `tests/loader.luau` checks the fourth photo's cache, correct lower-right assignment, unchanged Rain usage and the existing asset-ID-only fallback.
 
 The supplied Home portrait was copied byte-for-byte. No new raster image was generated. These are local mocked runtime/geometry checks, not screenshots from a live Roblox session.
+
+## Streaming and visual expansion
+
+21 local suites pass; 88 production Luau files compile. The catalog contains 25 tabs, with one page built at startup and no new feature eagerly enabled.
+
+- `tests/new_features.luau`: self/all identity covers, images, truncated text, tagged full-body view, overhead/player-list restoration, boat seat detection, relative scale and color/rainbow reset, Project Spooky magnet geometry/cadence, world NPC labels, V4 accessories/sequence cancellation and unchanged real race.
+- `tests/new_protocols.luau`: source-verified stat/race/Cyborg/Ghoul/Draco payloads, no requests on module load, the supplied Dragon visual payload and hold release, absence of the cancelled LinearVelocity boost, two consecutive standalone privacy teleport continuations and cleanup.
+- Existing automation checks exercise every new player ESP style and head marker. Organization/loader tests cover the 25-tab order and lazy startup. All prior source parity checks continue to pass.
+
+The source-derived Draco request comes from the local `ReplicatedStorage.DialoguesList.NPCs.DragonWizard` dump; no guessed endpoint is used. Shop tests call mocked remotes and make no live purchase. Tests do not establish account eligibility, mesh/audio permissions, native VFX correctness or protection of every streaming overlay.

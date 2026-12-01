@@ -125,6 +125,16 @@ return function(window,config)
             scope.OnError=function(message)window:LogAutomation(channel,'ERROR',message)end
             window:LogAutomation(channel,'INFO','Loading controller.')
         end
+        if path=='modules/utility/streaming_mode.lua'then
+            local actual=base.getgenv and base.getgenv()or base._G
+            if actual and actual.WinterSoulStreamingCleanup then pcall(actual.WinterSoulStreamingCleanup);actual.WinterSoulStreamingCleanup=nil end
+            env.StreamingQueue=function(settings)
+                local queue=base.queue_on_teleport or(base.syn and base.syn.queue_on_teleport)
+                if type(queue)~='function'then return end
+                local build=compile(read(folder..'/StreamingBootstrap.lua'),'WinterSoulStreamingBootstrap',base)()
+                return queue(build(read(folder..'/Scope.lua'),read(folder..'/modules/utility/streaming_mode.lua'),settings))
+            end
+        end
         if path=='modules/supplied/tiki.lua'then
             local real=base.getgenv and base.getgenv()or {}
             globals.TikiKaitunResume=real.TikiKaitunResume;real.TikiKaitunResume=nil

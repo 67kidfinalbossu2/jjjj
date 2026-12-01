@@ -34,7 +34,8 @@ function Scope.new()
 end
 function Scope:Connect(signal,callback)
     assert(not self.Destroyed,'Feature has been destroyed')
-    if #self.Connections>=64 then for i=#self.Connections,1,-1 do if not self.Connections[i].Connected then table.remove(self.Connections,i) end end end
+    self.ConnectionAdds=(self.ConnectionAdds or 0)+1
+    if self.ConnectionAdds%64==0 then for i=#self.Connections,1,-1 do if not self.Connections[i].Connected then table.remove(self.Connections,i) end end end
     local c=signal:Connect(function(...) if not self.Destroyed then return callback(...) end end)
     self.Connections[#self.Connections+1]=c;return c
 end

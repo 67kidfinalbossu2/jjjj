@@ -2,6 +2,7 @@
 local Players=game:GetService('Players');local Workspace=game:GetService('Workspace');local RunService=game:GetService('RunService')
 local localPlayer=Players.LocalPlayer
 local ESP={Enabled=false,Style='2D Boxes',Boxes=true,Names=true,Health=true,Distance=true,Fruit=true,Bounty=true,Level=true,Tool=true,PvPStatus=true,Chams=false,Tracers=false,BoxColor=Color3.fromRGB(216,229,201),NameColor=Color3.fromRGB(248,247,240),TracerColor=Color3.fromRGB(216,229,201),ChamsColor=Color3.fromRGB(190,207,172),TextSize=13,MaxDistance=3000,Cache={}}
+ESP.TeamColors=false;ESP.IgnoreTeam=false;ESP.HeadMarker=false;ESP.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
 local gui,added,removed;local elapsed,textElapsed=0,0
 local function make(class,parent,props)local o=Scope:New(class,parent);for k,v in pairs(props or {})do o[k]=v end;return o end
 local function label(parent,position,size,color)
@@ -25,7 +26,7 @@ local function add(player)
  e.Health=make('Frame',root,{BorderSizePixel=0,Position=UDim2.fromOffset(-7,0),Size=UDim2.new(0,3,1,0),BackgroundColor3=Color3.fromRGB(18,22,17),BackgroundTransparency=.25})
  e.Fill=make('Frame',e.Health,{BorderSizePixel=0,AnchorPoint=Vector2.new(0,1),Position=UDim2.fromScale(0,1),Size=UDim2.fromScale(1,1),BackgroundColor3=ESP.BoxColor})
  e.Tracer=make('Frame',root,{BorderSizePixel=0,AnchorPoint=Vector2.new(.5,.5),BackgroundColor3=ESP.TracerColor,BackgroundTransparency=.4,Visible=false})
- e.CharConnection=Scope:Connect(player.CharacterRemoving,function()root.Visible=false;if e.Highlight then e.Highlight:Destroy();e.Highlight=nil end end)
+ e.CharConnection=Scope:Connect(player.CharacterRemoving,function()root.Visible=false;e.Joints=nil;if e.Highlight then e.Highlight:Destroy();e.Highlight=nil end end)
  ESP.Cache[player]=e
 end
 local function refresh(e,root,hum,distance,updateText)
@@ -34,14 +35,45 @@ local function refresh(e,root,hum,distance,updateText)
  if not visible or top.Z<=0 or distance>ESP.MaxDistance then e.Root.Visible=false;if e.Highlight then e.Highlight.Enabled=false end;return end
  local height=math.clamp(math.abs(bottom.Y-top.Y),24,600);local width=height*.54
  e.Root.Visible=true;e.Root.Position=UDim2.fromOffset(top.X-width/2,top.Y);e.Root.Size=UDim2.fromOffset(width,height)
- local segment=math.min(14,width*.23);local overhead=ESP.Style=='Overhead Billboard'
+ local segment=math.min(14,width*.23);local overhead=ESP.Style=='Overhead Billboard'or ESP.Style=='Overhead labels'or ESP.Style=='Minimal tags'or ESP.Style=='Skeleton'
+ local boxColor=ESP.BoxColor
+ if ESP.TeamColors and p.TeamColor then boxColor=p.TeamColor.Color end
  for i,line in ipairs(e.Lines)do
   local corner=math.floor((i-1)/2);local right=corner%2==1;local down=corner>=2;local horizontal=i%2==1
-  line.Visible=ESP.Boxes and not overhead;line.BackgroundColor3=ESP.BoxColor
+  line.Visible=ESP.Boxes and not overhead;line.BackgroundColor3=boxColor
   line.AnchorPoint=Vector2.new(right and 1 or 0,down and 1 or 0)
   line.Position=UDim2.fromScale(right and 1 or 0,down and 1 or 0)
   line.Size=UDim2.fromOffset(horizontal and segment or 1,horizontal and 1 or segment)
  end
+ if ESP.Style=='Full boxes'then
+  for i,line in ipairs(e.Lines)do
+   line.Visible=ESP.Boxes and i<=4;line.AnchorPoint=Vector2.zero
+   if i<=4 then local horizontal=i<=2;line.Position=UDim2.fromScale(i==4 and 1 or 0,i==2 and 1 or 0);line.Size=UDim2.new(horizontal and 1 or 0,horizontal and 0 or 1,horizontal and 0 or 1,horizontal and 1 or 0)end
+  end
+ end
+ if ESP.Style=='Skeleton'then
+  local joints={{'Head','UpperTorso'},{'UpperTorso','LowerTorso'},{'UpperTorso','LeftUpperArm'},{'LeftUpperArm','LeftLowerArm'},{'LeftLowerArm','LeftHand'},{'UpperTorso','RightUpperArm'},{'RightUpperArm','RightLowerArm'},{'RightLowerArm','RightHand'},{'LowerTorso','LeftUpperLeg'},{'LeftUpperLeg','LeftLowerLeg'},{'LeftLowerLeg','LeftFoot'},{'LowerTorso','RightUpperLeg'},{'RightUpperLeg','RightLowerLeg'},{'RightLowerLeg','RightFoot'}}
+  local aliases={UpperTorso='Torso',LowerTorso='HumanoidRootPart',LeftUpperArm='Left Arm',RightUpperArm='Right Arm',LeftUpperLeg='Left Leg',RightUpperLeg='Right Leg'}
+  e.Skeleton=e.Skeleton or {};e.Joints=e.Joints or {}
+  for i,pair in ipairs(joints)do
+   local line=e.Skeleton[i]
+   if not line then line=make('Frame',e.Root,{AnchorPoint=Vector2.new(.5,.5),BorderSizePixel=0});e.Skeleton[i]=line end
+   if updateText or not e.Joints[i]then e.Joints[i]={p.Character:FindFirstChild(pair[1])or p.Character:FindFirstChild(aliases[pair[1]]or pair[1]),p.Character:FindFirstChild(pair[2])or p.Character:FindFirstChild(aliases[pair[2]]or pair[2])}end
+   local parts=e.Joints[i];line.Visible=false
+   if parts[1]and parts[2]then
+    local a,va=camera:WorldToViewportPoint(parts[1].Position);local b,vb=camera:WorldToViewportPoint(parts[2].Position)
+    if va and vb and a.Z>0 and b.Z>0 then
+     local delta=Vector2.new(b.X-a.X,b.Y-a.Y);line.Visible=true;line.BackgroundColor3=boxColor
+     line.Position=UDim2.fromOffset((a.X+b.X)/2-e.Root.Position.X.Offset,(a.Y+b.Y)/2-e.Root.Position.Y.Offset)
+     line.Size=UDim2.fromOffset(delta.Magnitude,1.5);line.Rotation=math.deg(math.atan2(delta.Y,delta.X))
+    end
+   end
+  end
+ elseif e.Skeleton then for _,line in ipairs(e.Skeleton)do line.Visible=false end end
+ if ESP.HeadMarker and not e.Head then
+  e.Head=make('Frame',e.Root,{Size=UDim2.fromOffset(8,8),AnchorPoint=Vector2.new(.5,.5),BorderSizePixel=0});make('UICorner',e.Head,{CornerRadius=UDim.new(1,0)})
+ end
+ if e.Head then e.Head.Visible=ESP.HeadMarker;e.Head.BackgroundColor3=boxColor;e.Head.Position=UDim2.new(.5,0,0,0)end
  e.Name.Visible=ESP.Names;e.Name.TextColor3=ESP.NameColor;e.Name.TextSize=ESP.TextSize
  e.Health.Visible=ESP.Health;e.Fill.Size=UDim2.fromScale(1,math.clamp(hum.Health/math.max(1,hum.MaxHealth),0,1));e.Fill.BackgroundColor3=ESP.BoxColor
  if updateText then
@@ -63,7 +95,7 @@ local function refresh(e,root,hum,distance,updateText)
  end
  if ESP.Chams then
   if not e.Highlight then e.Highlight=make('Highlight',p.Character,{Name='WinterSoulPlayerOutline',Adornee=p.Character,FillTransparency=.92,OutlineTransparency=.35,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop})end
-  e.Highlight.Enabled=true;e.Highlight.FillColor=ESP.ChamsColor;e.Highlight.OutlineColor=ESP.ChamsColor
+  e.Highlight.Enabled=true;e.Highlight.DepthMode=ESP.DepthMode;e.Highlight.FillColor=ESP.ChamsColor;e.Highlight.OutlineColor=ESP.ChamsColor
  elseif e.Highlight then e.Highlight.Enabled=false end
 end
 local function render(dt)
@@ -72,7 +104,7 @@ local function render(dt)
  local mine=localPlayer.Character;local origin=mine and mine:FindFirstChild('HumanoidRootPart');local updateText=textElapsed>=.25
  for _,e in pairs(ESP.Cache)do
   local char=e.Player.Character;local root=char and char:FindFirstChild('HumanoidRootPart');local hum=char and char:FindFirstChildOfClass('Humanoid')
-  if root and hum and hum.Health>0 then refresh(e,root,hum,(root.Position-(origin and origin.Position or camera.CFrame.Position)).Magnitude,updateText)
+  if root and hum and hum.Health>0 and not(ESP.IgnoreTeam and e.Player.Team~=nil and e.Player.Team==localPlayer.Team)then refresh(e,root,hum,(root.Position-(origin and origin.Position or camera.CFrame.Position)).Magnitude,updateText)
   else e.Root.Visible=false;if e.Highlight then e.Highlight.Enabled=false end end
  end
  if updateText then textElapsed=0 end

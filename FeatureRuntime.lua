@@ -58,6 +58,31 @@ return function(runtime,window,config)
  end
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
+  if f=='streaming'then
+   local m=runtime:Load('modules/utility/streaming_mode.lua')
+   if key=='enabled'then m.SetEnabled(value)elseif key=='status'then window:Notify('Streaming Mode',m.GetStatus())else m.SetOption(key,value)end;return
+  end
+  if f=='boats'then
+   local m=runtime:Load('modules/visuals/boats.lua')
+   local colors={White='FFFFFF',Red='FF3030',Blue='0055FF',Green='00CC66',Purple='AA44FF',Gold='F6CE67',Black='141414',Orange='FF9600'}
+   if key=='detect'then window:Notify('Boat',m.Detect())elseif key=='scale'then m.SetScale(value)elseif key=='rainbow'then m.SetRainbow(value)
+   elseif key=='color'or key=='preset'then m.SetColor(colors[value]or value);if key=='preset'then window:ResolveControl('Boat color hex'):Set(colors[value],true)end;local c=window:ResolveControl('Rainbow boat');if c then c:Set(false,true)end
+   elseif key=='apply'then m.Apply()elseif key=='material'then m.SetMaterial(value)elseif key=='reset_size'then m.ResetSize();window:ResolveControl('Boat size'):Set(1,true)
+   elseif key=='reset_color'then m.ResetColor();window:ResolveControl('Rainbow boat'):Set(false,true)
+   elseif key=='reset'then m.Reset();window:ResolveControl('Boat size'):Set(1,true);window:ResolveControl('Rainbow boat'):Set(false,true)end;return
+  end
+  if f=='v4_visual'then
+   local m=runtime:Load('modules/visuals/race_v4.lua');local methods={race='Select',permanent='SetPermanent',models='SetModels',hud='SetHUD',sound='SetSound',scale='SetScale',color='SetColor',custom='SetCustom',movement='SetMovement'}
+   if key=='play'or key=='fast'then m.Play(key=='fast')elseif key=='reset'then m.Reset();window:ResolveControl('Permanent V4 aura'):Set(false,true)
+   elseif methods[key]then m[methods[key]](value)else m.Skill(key)end;return
+  end
+  if f=='dragon_visual'then local m=runtime:Load('modules/visuals/dragon_m1.lua');if key=='play'then m.Play()else m.Reset()end;return end
+  if f=='npc_magnet'then runtime:Load('modules/combat/npc_magnet.lua').SetEnabled(value);return end
+  if f=='esp_options'then
+   local m=runtime:Load('modules/esp/esp_pvp.lua');if key=='DepthMode'then m.DepthMode=value=='Occluded'and Enum.HighlightDepthMode.Occluded or Enum.HighlightDepthMode.AlwaysOnTop else m[key]=value end;return
+  end
+  if f=='world_esp'then runtime:Load('modules/esp/world_esp.lua').Set(key,value);return end
+  if f=='shop'then window:Notify('Shop',runtime:Load('modules/utility/shop.lua').Run(key));return end
   if f=='fruit_original'then
    assert(key=='storage'or key=='gacha','Unknown fruit tool')
    return runtime:Load('modules/supplied/fruit_'..key..'.lua').Open()

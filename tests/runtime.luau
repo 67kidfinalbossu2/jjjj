@@ -4,7 +4,7 @@ local Runtime={}
 function Runtime.new(options)
     options=options or {}
     local env={}
-    for _,key in ipairs({'Color3','Vector2','Vector3','UDim','UDim2','Enum','CFrame','ColorSequence','ColorSequenceKeypoint','NumberSequence','NumberSequenceKeypoint','Font'}) do env[key]=roblox[key] end
+    for _,key in ipairs({'Color3','Vector2','Vector3','UDim','UDim2','Enum','CFrame','ColorSequence','ColorSequenceKeypoint','NumberSequence','NumberSequenceKeypoint','NumberRange','Font'}) do env[key]=roblox[key] end
     local pending,now={},0
     local function signal()
         local s={Listeners={}}
@@ -47,6 +47,9 @@ function Runtime.new(options)
     local eventNames={Unequipped=true,Died=true,Event=true,TeleportInitFailed=true,OnTeleport=true,Seated=true,Idled=true,ChildAdded=true,ChildRemoved=true,Destroying=true,AncestryChanged=true,InputBegan=true,InputEnded=true,InputChanged=true,MouseButton1Click=true,Activated=true,MouseEnter=true,MouseLeave=true,FocusLost=true,Focused=true,Changed=true,WindowFocusReleased=true,RenderStepped=true,Heartbeat=true,PlayerAdded=true,PlayerRemoving=true,CharacterAdded=true,CharacterRemoving=true,Stepped=true,JumpRequest=true,AnimationPlayed=true,HealthChanged=true,DescendantAdded=true,DescendantRemoving=true,Completed=true}
     local methods,meta={},{}
     local allInstances = {}
+    function methods:Play(...)if self._properties.Play then return self._properties.Play(self,...)end;self.IsPlaying=true end
+    function methods:Stop(...)if self._properties.Stop then return self._properties.Stop(self,...)end;self.IsPlaying=false end
+    function methods:Emit(count)self.Emitted=(self.Emitted or 0)+count end
     function methods:Fire(...)local event=self._events.Event;if event then event:Fire(...)end end
     function methods:GetChildren() return table.clone(self._children) end
     function methods:GetDescendants()
@@ -108,7 +111,11 @@ function Runtime.new(options)
         for _,event in pairs(self._events) do for _,listener in ipairs(event.Listeners) do listener[1]:Disconnect() end end
     end
     function methods:ClearAllChildren() for _,child in ipairs(self:GetChildren()) do child:Destroy() end end
-    function methods:SetAttribute(key,value) self._attributes[key]=value end
+    function methods:GetAttributeChangedSignal(key)return self:GetPropertyChangedSignal('Attribute/'..key)end
+    function methods:SetAttribute(key,value)
+        local before=self._attributes[key];self._attributes[key]=value
+        if before~=value and self._events['Attribute/'..key]then self._events['Attribute/'..key]:Fire()end
+    end
     function methods:GetAttribute(key) return self._attributes[key] end
     function methods:CaptureFocus() self._focused=true end
     function methods:ReleaseFocus() self._focused=false end

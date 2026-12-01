@@ -34,7 +34,7 @@ rt.Services.Workspace.CurrentCamera.WorldToViewportPoint=function(_,p)return e.V
 for _,name in ipairs({'fov','tracers'})do
  local m=bridge:Load('modules/combat/'..name..'.lua');m.enable();rt.Services.RunService.RenderStepped:Fire(.04);m.disable()
 end
-local esp=bridge:Load('modules/esp/esp_pvp.lua');esp.enable();rt.Services.RunService.RenderStepped:Fire(.26);assert(esp.Cache[other]);esp.disable();assert(next(esp.Cache)==nil)
+local esp=bridge:Load('modules/esp/esp_pvp.lua');esp.enable();rt.Services.RunService.RenderStepped:Fire(.26);assert(esp.Cache[other]);for _,style in ipairs({'Full boxes','Skeleton','Minimal tags','Overhead labels'})do esp.Style=style;esp.HeadMarker=true;rt.Services.RunService.RenderStepped:Fire(.26);assert(esp.Cache[other].Head and esp.Cache[other].Head.Visible)end;esp.disable();assert(next(esp.Cache)==nil)
 print('PASS rebuilt FOV, tracer and player ESP startup/render/stop')
 local dungeon=bridge:Load('modules/supplied/dungeon.lua');dungeon.SetWeapon('Melee');dungeon.SetHeight(35)
 for i=1,4 do dungeon.SetEnabled(true);dungeon.SetEnabled(false)end
