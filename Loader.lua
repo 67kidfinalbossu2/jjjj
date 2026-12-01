@@ -1,5 +1,5 @@
 -- Winter Soul — by Darling. Runtime sources are pinned to one reviewed release.
-local release = "2f6212f102d6d2108b0b38d91acd7e4cff4d81c6"
+local release = "2e279c6f82527313c3041eae4134aa0c04d753e5"
 local base = "https://raw.githubusercontent.com/wintersoul002x/justme/" .. release .. "/"
 local config = (getgenv and getgenv().WinterSoulConfig) or {}
 assert(type(loadstring) == "function", "Winter Soul requires loadstring support.")
@@ -44,6 +44,12 @@ local Soul = load("WinterSoul.lua")
 local catalog = load("MonodyCatalog.lua")
 local create = load("Monody.lua")
 local createRuntime = load("MonodyRuntime.lua")
-return create(Soul, images, catalog, function(window)
-    return createRuntime(window, {Folder = "WinterSoul", Read = read})
+local window = create(Soul, images, catalog, function(window)
+    return createRuntime(window, {Folder = "WinterSoul", Read = read, Asset = function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end; return image(file) end})
 end, {Preview = false})
+
+local global=(getgenv and getgenv())or _G
+for flag,name in pairs({WinterSoulResumeTiki='Tiki Kaitun',WinterSoulResumeBounty='Auto bounty'})do
+ if global[flag] then global[flag]=nil;local control=window:ResolveControl(name);if control then control:Set(true)end end
+end
+return window
