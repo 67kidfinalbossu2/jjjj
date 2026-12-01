@@ -63,3 +63,14 @@ The first Fruits integration reduced the supplied editors too far. **Fruit stora
 - Panels reuse their rows/cards, support minimize/close and remain inside desktop and phone viewports. The main UI dimensions and supplied combat algorithms are unchanged.
 
 All 17 local suites pass and all 79 production Luau files compile. Native game compatibility remains subject to live Roblox testing.
+
+## Organize tabs and return Fruits to the original logic — 2026-12-01
+
+- Fruits now runs the two supplied original script bodies. The equip/eat additions, custom replacement logic and fruit browser are removed. Storage and gacha retain their original algorithms, controls and reveal. Adapters only own resources, permit reopening the window and restore/stop resources on unload.
+- Order: Home, Op Stuff, Aimbot, Soru, ESP, PvP, Auto Bounty, Macro, Player List, Tiki Kaitun, Dungeons, Teleport, FFlags, Skins, Fruits, Visuals, Companion, Script Hub, Keybinds, HUD, Music, Config, Themes. ESP appears once; the omitted Macro tab remains with combat tools.
+- Player List has a searchable reusable roster and selected-player profile with a full-body view, available health, level, bounty/honor, team, fruit, sword, melee, gun, equipped tool and race. It defaults to the local player. Data and equipment update through signals. A static, script-free character clone is used when available; the Roblox avatar thumbnail is the fallback. Hidden server information is labeled Not replicated. Spectate and blacklist remain.
+- Character copies are reused during equipment changes; roster rows are reused on departures/joins. Subscriptions to the previous selected player are disconnected. No player-inspector frame polling is added.
+- Ghost Ship, Buddha rainbow and Sky Changer live in Visuals. Graphics controls live in FFlags; duplicate Config and obsolete Home definitions are removed. Aim tracers are labeled as target tracers, separate from ESP player tracers. Bounty ESP is labeled as a bounty target marker.
+- Seven real palettes: Dark, Light, Obsidian, Midnight, Rose, Frost and Latte. Theme save/load supports every palette. Moved settings and old Players/Dungeon page names are migrated or aliased.
+
+This supersedes the previous fruit integration and its equip/eat behavior. Original gameplay source proofs remain unchanged. Live rendering and available opponent data still depend on Roblox/game replication.

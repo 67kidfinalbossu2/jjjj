@@ -133,12 +133,12 @@ FFlagsPage.ScrollingEnabled = true
             end)
             pcall(SetFFlags1, true)
             pcall(SetNoAnimations, true)
-            Notify("FFlags", "Optimizacion progresiva activada con exito!", 3)
+            Notify("FFlags", "Graphics reduction enabled.", 3)
         end)
     end)
 
-    -- Card 2: Editor de FFlags Personalizadas
-    local editorCard = CreateCard(FFlagsPage, "Editor de FFlags Personalizadas")
+    -- Card 2: Custom FFlags
+    local editorCard = CreateCard(FFlagsPage, "Custom FFlags")
     editorCard.LayoutOrder = 2
     local customJsonInput = ""
     local jsonInputObj = AddInput(editorCard, "FFlags JSON", "{\"TextureQualityOverrideEnabled\":\"True\"}", "{\"TextureQualityOverrideEnabled\":\"True\"}", function(v)
@@ -150,7 +150,7 @@ FFlagsPage.ScrollingEnabled = true
         if txt and #txt > 5 then
             applyFlagsFromJson(txt)
         else
-            Notify("FFlags", "Pega un JSON valido de FFlags primero.", 2.5)
+            Notify("FFlags", "Enter valid FFlags JSON first.", 2.5)
         end
     end)
 

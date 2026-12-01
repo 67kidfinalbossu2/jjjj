@@ -29,26 +29,9 @@ return function(runtime,window,config)
  end
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
-  if f=='fruit_visuals'then
-   local m=runtime:Load('modules/visuals/fruit_visuals.lua')
-   if key=='storage'or key=='gacha'then return runtime:Load('modules/visuals/fruit_browser.lua').Open(key,m)end
-   local selected=window:ResolveControl('Fruit');local quantity=window:ResolveControl('Visual quantity')
-   if key=='fruit'or key=='quantity'then return end
-   if key=='refresh'then
-    local names={};for _,fruit in ipairs(m.GetFruits())do names[#names+1]=fruit.Name end
-    selected:SetOptions(names,selected:Get(),true);window:Notify('Fruits',tostring(#names)..' fruits available.');return
-   end
-   local name=selected:Get();local n=quantity:Get()
-   if key=='add'then m.SetQuantity(name,n)
-   elseif key=='missing'then m.AddMissing(n)
-   elseif key=='all'then m.AddAll(n)
-   elseif key=='resetone'then m.ResetOne(name)
-   elseif key=='equip'then m.Equip(name)
-   elseif key=='eat'then m.Eat()
-   elseif key=='roll'then m.Roll(name)
-   elseif key=='random'then m.RollRandom()
-   elseif key=='reset'then m.ResetAll()end
-   return
+  if f=='fruit_original'then
+   assert(key=='storage'or key=='gacha','Unknown fruit tool')
+   return runtime:Load('modules/supplied/fruit_'..key..'.lua').Open()
   end
   if f=='dragon'and key=='panel'then
    if value and not self.DragonTargets then
@@ -86,7 +69,8 @@ return function(runtime,window,config)
   end
   if f=='graphics'then
    local m=runtime:Load('modules/misc/client_tweaks.lua')
-   if key=='profile'then m.SetFFlags1(value)
+   if key=='animations'then m.SetNoAnimations(value)
+   elseif key=='profile'then m.SetFFlags1(value)
    elseif key=='effects'then if m.SetLowEffects then m.SetLowEffects(value)else m.SetFFlags1(value)end
    elseif key=='restore'then m.RestoreGraphics();window:Notify('Graphics','Original graphics restored.')
    elseif key=='status'then local r=m.LastFlagResult or {};window:Notify('Graphics',string.format('Flag requests: %d accepted, %d rejected, %d verified.',r.Accepted or 0,r.Rejected or 0,r.Verified or 0))end

@@ -28,7 +28,11 @@ The loader pins runtime sources to one release, keeps source downloads in memory
 
 ## Fruits
 
-Open **Fruits → Fruit storage editor** for the full quantity editor with search, ownership filters, per-fruit controls and bulk actions. **Fruit gacha cards** opens the searchable fruit grid with random rolls and 3D availability badges. Both panels can be dragged, minimized and closed. Quick controls and the visual-only equip/eat sequence remain in the Fruits tab.
+**Fruit storage editor** and **Gacha simulator** run the two supplied original scripts. Their original storage, quantity controls, native gacha and fallback reveal logic are retained. Only window reopening and resource ownership are adapted. The added equip/eat props and custom replacement fruit browser are removed.
+
+## Player List and appearance
+
+Player List includes a searchable roster, a full-body avatar view, available health/level/bounty/team/race, fruit, sword, melee, gun and equipped-tool details. It reads information already replicated to the client; unavailable fields show **Not replicated**. Spectate and blacklist remain available. Dark, Light, Obsidian, Midnight, Rose, Frost and Latte palettes are selectable and saved in Themes.
 
 ## Run with local image support
 

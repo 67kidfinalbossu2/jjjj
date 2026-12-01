@@ -47,6 +47,20 @@ local palettes = {
     Dark = { shell=C(105,107,99), shade=C(29,31,28), card=C(103,105,96), field=C(139,142,129), text=C(250,249,245), muted=C(204,205,194), line=C(226,227,215), ink=C(36,38,34), accent=C(233,235,218), toggle=C(212,220,193), switchOff=C(139,142,129), white=C(250,249,245) },
     Light = { shell=C(217,218,206), shade=C(191,195,183), card=C(240,239,230), field=C(255,254,248), text=C(39,43,36), muted=C(91,98,83), line=C(107,117,97), ink=C(33,38,29), accent=C(62,76,54), toggle=C(72,91,59), switchOff=C(142,150,132), white=C(250,249,245) },
 }
+local themeOrder={'Dark','Light','Obsidian','Midnight','Rose','Frost','Latte'}
+local lightThemes={Light=true,Frost=true,Latte=true}
+local variations={
+ Obsidian={base='Dark',shell=C(35,36,40),shade=C(17,18,22),card=C(48,49,55),field=C(69,71,80),accent=C(222,223,232),toggle=C(200,203,219),muted=C(178,181,194)},
+ Midnight={base='Dark',shell=C(41,54,70),shade=C(21,30,43),card=C(57,73,91),field=C(79,101,123),accent=C(192,214,231),toggle=C(169,198,219),muted=C(184,203,218)},
+ Rose={base='Dark',shell=C(71,53,63),shade=C(37,27,34),card=C(91,68,81),field=C(120,91,106),accent=C(235,207,216),toggle=C(223,185,202),muted=C(213,189,202)},
+ Frost={base='Light',shell=C(211,224,231),shade=C(180,201,213),card=C(233,242,247),field=C(246,252,255),text=C(31,49,63),muted=C(79,105,123),accent=C(56,99,126),toggle=C(68,118,148)},
+ Latte={base='Light',shell=C(223,210,191),shade=C(193,174,150),card=C(246,236,220),field=C(255,247,233),text=C(61,48,36),muted=C(119,96,73),accent=C(116,81,54),toggle=C(133,96,66)},
+}
+for name,variation in pairs(variations)do
+ local palette=table.clone(palettes[variation.base]);for key,value in pairs(variation)do if key~='base'then palette[key]=value end end
+ palette.switchOff=palette.field;palettes[name]=palette
+end
+function WinterSoul:GetThemes()return table.clone(themeOrder)end
 local font = Font.new("rbxasset://fonts/families/Roboto.json")
 local medium = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium)
 local bold = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold)
@@ -157,7 +171,7 @@ function Window:_circle(parent,name,icon,x,y,size,fn,white)
     return o
 end
 function Window:SetTheme(theme)
-    assert(palettes[theme],"Theme must be Dark or Light")
+    assert(palettes[theme],"Unknown Winter Soul theme")
     local selector=self.FlagMap.Theme;if selector and selector:Get()~=theme then selector:Set(theme,true)end
     if self.Theme==theme then return end
     self.Theme=theme;self.Palette=palettes[theme]
@@ -165,8 +179,8 @@ function Window:SetTheme(theme)
     for _,b in ipairs(self.Bindings) do if b.o.Parent then if b.page and (not self.ActivePage or b.page~=self.ActivePage.Name) then b.o[b.property]=self.Palette[b.key]
         else updates[b.o]=updates[b.o] or {};updates[b.o][b.property]=self.Palette[b.key] end end end
     for o,properties in pairs(updates) do self:_tween(o,properties,.3) end
-    self.ThemeIcon.Image=Icons[theme=="Dark" and "sun" or "moon"]
-    self.ThemeIcon:SetAttribute("SoulIcon",theme=="Dark" and "sun" or "moon")
+    self.ThemeIcon.Image=Icons[lightThemes[theme] and "moon" or "sun"]
+    self.ThemeIcon:SetAttribute("SoulIcon",lightThemes[theme] and "moon" or "sun")
     self:_refreshTabs();self:_refreshControls()
     for _,widget in pairs(self.Widgets or {})do widget:Refresh()end
     safe(self.Options.OnThemeChanged,theme)
@@ -456,7 +470,7 @@ function Window:LoadConfig()
             if success and control:Get()==value then applied+=1 else skipped+=1 end
         elseif phase==1 and not matches then skipped+=1 end
     end end
-    if saved.Theme=='Dark'or saved.Theme=='Light'then self:SetTheme(saved.Theme)end
+    if palettes[saved.Theme]then self:SetTheme(saved.Theme)end
     if type(saved.ReducedMotion)=='boolean'then self:SetReducedMotion(saved.ReducedMotion)end
     if type(saved.Blur)=='number'and saved.Blur==saved.Blur then self.Options.BackgroundBlur=clamp(saved.Blur,0,16);if self.Blur then self:_tween(self.Blur,{Size=self.Minimized and 0 or self.Options.BackgroundBlur})end end
     self.ConfigLoading=false;self:_queueConfigSave()
@@ -812,6 +826,187 @@ function Page:CreateParagraph(options)
     end
     w:_layout();return {Set=function(_,text) desc.Text=tostring(text);w:_layout() end,Root=row.Root}
 end
+function Page:CreatePlayerInspector(options)
+    options=options or {};local w=self.Window;local page=self
+    local row=self:_row('PlayerInspector',470);row.FullWidth=true;row.Root.ClipsDescendants=true
+    local inspector={Rows={},Player=nil,Connections={},Version=0,Filter='',Values={}}
+    local roster=new('ScrollingFrame',row.Root,{Name='PlayerRoster',BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,ScrollingEnabled=true,Active=true,ClipsDescendants=true})
+    local profile=new('Frame',row.Root,{Name='PlayerDetails',BackgroundTransparency=1})
+    local name=w:_text(profile,'DisplayName','Choose a player',18,10,300,30,21,medium)
+    local username=w:_text(profile,'Username','',18,42,300,24,13,nil,'muted')
+    local portrait=w:_surface(profile,'AvatarBackdrop',18,82,180,270,22,'shade',.35)
+    local thumbnail=new('ImageLabel',portrait,{Name='FullBodyThumbnail',Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})
+    local view=new('ViewportFrame',portrait,{Name='CharacterPreview',Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Visible=false,Ambient=C(208,212,225),LightColor=Color3.new(1,1,1),LightDirection=Vector3.new(-1,-1,-1)})
+    local fields={'Health','Level','Bounty / Honor','Team','Fruit','Sword','Melee','Gun','Equipped','Race'}
+    local labels={};for _,field in ipairs(fields)do
+        local card=w:_surface(profile,field,0,0,200,58,15,'field',.6)
+        local title=w:_text(card,'Label',field,12,5,180,18,11,nil,'muted')
+        local value=w:_text(card,'Value','Not replicated',12,25,180,26,14,medium)
+        labels[field]={Card=card,Title=title,Value=value}
+    end
+    local note=w:_text(profile,'ReplicationNote','Only information shared with your client is shown.',18,0,400,38,11,nil,'muted');note.TextWrapped=true
+    local function disconnect()
+        for _,c in ipairs(inspector.Connections)do c:Disconnect()end;table.clear(inspector.Connections)
+    end
+    local function bind(signal,fn)inspector.Connections[#inspector.Connections+1]=signal:Connect(fn)end
+    local function dataValue(parent,names)
+        for _,key in ipairs(names)do local node=parent and parent:FindFirstChild(key);if node and node.Value~=nil then return node.Value end end
+    end
+    local function weapon(kind)
+        local selected=inspector.Player;if not selected then return end
+        for _,container in pairs({selected.Character,selected:FindFirstChild('Backpack')})do
+            for _,tool in ipairs(container:GetChildren())do if tool:IsA('Tool')then
+                local category=tool.ToolTip;if not category or category==''then category=tool:GetAttribute('WeaponType')or tool:GetAttribute('ItemType')end
+                if category==kind then return tool.Name end
+            end end
+        end
+    end
+    function inspector:Refresh()
+        local selected=self.Player;local data=selected and selected:FindFirstChild('Data')
+        local leader=selected and selected:FindFirstChild('leaderstats')
+        local char=selected and selected.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
+        local tool=char and char:FindFirstChildOfClass('Tool')
+        local function stringData(names)local v=dataValue(data,names);return type(v)=='string'and v~=''and v or nil end
+        local health=hum and type(hum.Health)=='number'and type(hum.MaxHealth)=='number'and(math.floor(hum.Health)..' / '..math.floor(hum.MaxHealth))
+        local values={Health=health,Level=dataValue(data,{'Level'}),['Bounty / Honor']=dataValue(leader,{'Bounty/Honor','Bounty / Honor','Bounty','Honor'}),
+            Team=selected and selected.Team and selected.Team.Name,Fruit=stringData({'DevilFruit','Fruit'}),
+            Sword=weapon('Sword')or stringData({'EquippedSword','Sword'}),Melee=weapon('Melee')or stringData({'FightingStyle','Melee'}),
+            Gun=weapon('Gun')or stringData({'EquippedGun','Gun'}),Equipped=tool and tool.Name,Race=stringData({'Race'})}
+        for _,field in ipairs(fields)do
+            local value=values[field];if value==nil or value==''then value='Not replicated'end
+            labels[field].Value.Text=tostring(value);self.Values[field]=value
+        end
+    end
+    local previewModel,lastPreviewCharacter
+    local function refreshBody()
+        local selected=inspector.Player;local char=selected and selected.Character
+        if char==lastPreviewCharacter and previewModel then return end
+        lastPreviewCharacter=char
+        if previewModel then previewModel:Destroy();previewModel=nil end
+        view.Visible=false;thumbnail.Visible=true
+        local selected=inspector.Player;local char=selected and selected.Character
+        if not char then return end
+        local original=char.Archivable
+        local ok,copy=pcall(function()char.Archivable=true;return char:Clone()end)
+        char.Archivable=original
+        if not ok or not copy then return end
+        local rendered=pcall(function()
+            for _,d in ipairs(copy:GetDescendants())do
+                if d:IsA('Tool')or d:IsA('LuaSourceContainer')or d:IsA('BaseRemoteEvent')or d:IsA('RemoteFunction')or d:IsA('Sound')or d:IsA('ParticleEmitter')or d:IsA('Beam')or d:IsA('Trail')or d:IsA('BodyMover')then d:Destroy()
+                elseif d:IsA('BasePart')then d.Anchored=true;d.CanCollide=false;d.CanTouch=false;d.CanQuery=false end
+            end
+            copy:PivotTo(CFrame.new())
+            local box,size=copy:GetBoundingBox();assert(size.Magnitude>0 and size.Magnitude<150)
+            local world=view:FindFirstChild('AvatarWorld')or new('WorldModel',view,{Name='AvatarWorld'})
+            copy.Parent=world
+            local camera=view:FindFirstChildOfClass('Camera')or new('Camera',view,{FieldOfView=32})
+            camera.CFrame=CFrame.lookAt(box.Position+Vector3.new(size.Y*.18,size.Y*.04,-math.max(size.Y*1.85,size.X*2)),box.Position)
+            view.CurrentCamera=camera;previewModel=copy;view.Visible=true;thumbnail.Visible=false
+        end)
+        if not rendered then copy:Destroy()end
+    end
+    function inspector:RefreshBody()lastPreviewCharacter=nil;refreshBody()end
+    local queued=false;local reconnect
+    local function schedule()
+        if queued then return end;queued=true
+        w:_later(0,function()queued=false;if not w.Destroyed then reconnect();inspector:Refresh();refreshBody()end end)
+    end
+    reconnect=function()
+        disconnect();local selected=inspector.Player;if not selected then return end
+        bind(selected.CharacterAdded,schedule);bind(selected.CharacterRemoving,schedule)
+        bind(selected.ChildAdded,schedule);bind(selected.ChildRemoved,schedule)
+        bind(selected:GetPropertyChangedSignal('Team'),function()inspector:Refresh()end)
+        for _,container in pairs({selected:FindFirstChild('Data'),selected:FindFirstChild('leaderstats'),selected.Character,selected:FindFirstChild('Backpack')})do
+            bind(container.ChildAdded,schedule);bind(container.ChildRemoved,schedule)
+            for _,child in ipairs(container:GetChildren())do
+                if child:IsA('ValueBase')or child:IsA('StringValue')or child:IsA('NumberValue')or child:IsA('IntValue')then bind(child:GetPropertyChangedSignal('Value'),function()inspector:Refresh()end)
+                elseif child:IsA('Humanoid')then bind(child.HealthChanged,function()inspector:Refresh()end);bind(child:GetPropertyChangedSignal('MaxHealth'),function()inspector:Refresh()end)
+                elseif child:IsA('Tool')then bind(child:GetPropertyChangedSignal('ToolTip'),function()inspector:Refresh()end)end
+            end
+        end
+    end
+    function inspector:SetPlayer(selected)
+        if self.Player==selected then return end
+        self.Version+=1;local version=self.Version;self.Player=selected
+        name.Text=selected and selected.DisplayName or 'Choose a player';username.Text=selected and('@'..selected.Name)or''
+        thumbnail.Image='';reconnect();self:Refresh();refreshBody()
+        for player,entry in pairs(self.Rows)do entry.Root.BackgroundTransparency=player==selected and .12 or .65 end
+        if options.OnSelection then options.OnSelection(selected)end
+        if selected then w:_later(0,function()
+            local ok,url=pcall(function()return Players:GetUserThumbnailAsync(selected.UserId,Enum.ThumbnailType.AvatarThumbnail,Enum.ThumbnailSize.Size420x420)end)
+            if ok and not w.Destroyed and self.Version==version then thumbnail.Image=url end
+        end)end
+    end
+    function inspector:SetSearch(query)self.Filter=tostring(query or ''):lower();self:LayoutRoster()end
+    function inspector:LayoutRoster()
+        local i=0
+        for _,selected in ipairs(self.Order or {})do
+            local entry=self.Rows[selected];local visible=self.Filter==''or selected.Name:lower():find(self.Filter,1,true)or selected.DisplayName:lower():find(self.Filter,1,true)
+            entry.Root.Visible=visible~=nil and visible~=false
+            if visible then
+                entry.Root.Position=U(self.Narrow and i*148 or 0,self.Narrow and 0 or i*62)
+                entry.Root.Size=U(self.Narrow and 140 or 178,54);entry.Name.Size=U(self.Narrow and 90 or 128,24);entry.Handle.Size=U(self.Narrow and 90 or 128,18);i+=1
+            end
+        end
+        roster.CanvasSize=self.Narrow and U(i*148,0)or U(0,i*62)
+    end
+    function inspector:RefreshRoster(excluded)
+        local present={};self.Order={}
+        for _,selected in ipairs(Players:GetPlayers())do if selected~=excluded then present[selected]=true;self.Order[#self.Order+1]=selected end end
+        table.sort(self.Order,function(a,b)return a.Name:lower()<b.Name:lower()end)
+        self.FreeRows=self.FreeRows or {}
+        for selected,entry in pairs(self.Rows)do if not present[selected]then
+            entry.Root.Visible=false;entry.Player=nil;self.Rows[selected]=nil;self.FreeRows[#self.FreeRows+1]=entry
+        end end
+        for _,selected in ipairs(self.Order)do if not self.Rows[selected]then
+            local entry=table.remove(self.FreeRows)
+            if not entry then
+                entry={}
+                entry.Root=w:_button(roster,'Player',0,0,178,54,function()if entry.Player then self:SetPlayer(entry.Player)end end)
+                entry.Avatar=new('ImageLabel',entry.Root,{Name='Avatar',BackgroundTransparency=1,Position=U(8,10),Size=U(32,32),ScaleType=Enum.ScaleType.Fit})
+                entry.Name=w:_text(entry.Root,'DisplayName','',46,6,128,24,13,medium)
+                entry.Handle=w:_text(entry.Root,'Username','',46,29,128,18,10,nil,'muted')
+            end
+            entry.Player=selected;entry.Root.Name='Player_'..selected.Name
+            entry.Avatar.Image='rbxthumb://type=AvatarHeadShot&id='..selected.UserId..'&w=150&h=150'
+            entry.Name.Text=selected.DisplayName;entry.Handle.Text='@'..selected.Name;self.Rows[selected]=entry
+        end end
+        if self.Player and not present[self.Player]then self:SetPlayer(nil)end
+        self:LayoutRoster()
+    end
+    row.Layout=function(width)
+        inspector.Narrow=width<720
+        local narrow=inspector.Narrow
+        rect(roster,14,14,narrow and width-28 or 190,narrow and 66 or 438)
+        roster.ScrollingDirection=narrow and Enum.ScrollingDirection.X or Enum.ScrollingDirection.Y
+        local x=narrow and 0 or 212;local top=narrow and 88 or 0;local available=width-x
+        rect(profile,x,top,available,narrow and 640 or 470)
+        name.Size=U(available-36,30);username.Size=U(available-36,24)
+        local avatarWidth=narrow and math.min(180,available-36)or math.max(140,math.min(210,available*.34))
+        rect(portrait,narrow and(available-avatarWidth)/2 or 18,76,avatarWidth,narrow and 202 or 280)
+        local gridX=narrow and 18 or avatarWidth+32;local gridY=narrow and 296 or 76
+        local gridWidth=narrow and available-36 or available-gridX-18
+        local columns=narrow and 2 or 1
+        local cell=(gridWidth-(columns-1)*10)/columns
+        for i,field in ipairs(fields)do
+            local item=labels[field];rect(item.Card,gridX+((i-1)%columns)*(cell+10),gridY+math.floor((i-1)/columns)*64,cell,58)
+            item.Title.Size=U(cell-24,18);item.Value.Size=U(cell-24,26)
+        end
+        local gridEnd=gridY+math.ceil(#fields/columns)*64
+        note.Position=U(18,gridEnd+6);note.Size=U(available-36,34)
+        row.Height=top+gridEnd+52;profile.Size=U(available,row.Height-top);roster.Size=U(roster.Size.X.Offset,narrow and 66 or row.Height-28)
+        inspector:LayoutRoster()
+    end
+    w:_connect(Players.PlayerAdded,function()inspector:RefreshRoster()end)
+    w:_connect(Players.PlayerRemoving,function(selected)inspector:RefreshRoster(selected)end)
+    w:AddCleanup(function()inspector.Version+=1;disconnect();if previewModel then previewModel:Destroy()end end)
+    inspector:RefreshRoster()
+    if options.AutoSelect~=false then inspector:SetPlayer(Players.LocalPlayer)else inspector:Refresh()end
+    w:_layout()
+    inspector.Root=row.Root;inspector.Viewport=view;inspector.Fields=labels
+    return inspector
+end
+
 function Window:_layout()
     if self.Destroyed then return end
     if self.BatchDepth>0 then self.LayoutDirty=true;return end
@@ -982,7 +1177,7 @@ function WinterSoul:CreateWindow(options)
     if registry.__WinterSoulByDarling then registry.__WinterSoulByDarling:Destroy() end
     if WinterSoul.Active then WinterSoul.Active:Destroy() end
     local w=setmetatable({Options=options,Connections={},Bindings={},Controls={},Pages={},PageMap={},Flags={},FlagMap={},Tweens=setmetatable({},{__mode="k"}),TweenGoals=setmetatable({},{__mode="k"}),Delays={},Theme=options.Theme or "Dark",Images=options.Images or {},ReducedMotion=options.ReducedMotion==true,BatchDepth=0,Stats={},StatsConnections={},Cleanups={},ToastVersion=0,AnimationVersion=0},Window)
-    assert(palettes[w.Theme],"Theme must be Dark or Light");w.Palette=palettes[w.Theme]
+    assert(palettes[w.Theme],"Unknown Winter Soul theme");w.Palette=palettes[w.Theme]
     local player=Players.LocalPlayer
     local parent=options.Parent or (player and player:WaitForChild("PlayerGui"))
     assert(parent,"Pass a PlayerGui parent to Winter Soul")
@@ -1010,8 +1205,8 @@ function WinterSoul:CreateWindow(options)
             end
         end
     end)
-    w.ThemeButton=w:_button(w.Header,"Switch theme",800,24,44,44,function() w:SetTheme(w.Theme=="Dark" and "Light" or "Dark") end)
-    w.ThemeIcon=w:_icon(w.ThemeButton,w.Theme=="Dark" and "sun" or "moon",12,12,20)
+    w.ThemeButton=w:_button(w.Header,"Switch theme",800,24,44,44,function() w:SetTheme(lightThemes[w.Theme] and "Dark" or "Light") end)
+    w.ThemeIcon=w:_icon(w.ThemeButton,lightThemes[w.Theme] and "moon" or "sun",12,12,20)
     w.MinimizeButton=w:_circle(w.Header,"Minimize Winter Soul","minus",854,24,44,function() w:SetMinimized(true) end)
     w.Profile=w:_button(w.Header,"Profile",910,24,142,44,function() w:SelectPage(options.ProfilePage or "Player") end)
     w:_text(w.Profile,"DisplayName",string.upper(options.Name or (player and player.DisplayName) or "DARLING"),14,0,88,44,10,medium)

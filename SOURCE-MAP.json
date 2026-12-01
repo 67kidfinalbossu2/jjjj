@@ -94,5 +94,17 @@
       }
     ],
     "moduleSha256": "ae5dea0d2057bad85fb0ee1bd5b05a65cf1c526acbfcd2244db9c26eef6cc8d0"
+  },
+  "fruit_storage": {
+    "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
+    "bytes": 13429,
+    "moduleSha256": "4e35a9b0baa0f782c59d8f38c65b089a19d9d57a6c24661c8f36f1850ae92de0",
+    "preservation": "Complete original body; only resource ownership and close/reopen adaptation. See tests/fruit_source_parity.py."
+  },
+  "fruit_gacha": {
+    "sha256": "1b86bd839384bedb671eee982b184621c8022e115f03ed476887c16f2281cec1",
+    "bytes": 22698,
+    "moduleSha256": "34b42d8dfc2fe50020445c087e2e2e34db48e2ea3a59a33995a12552ef1a6649",
+    "preservation": "Complete original body; only resource ownership and close/reopen adaptation. See tests/fruit_source_parity.py."
   }
 }

@@ -9,6 +9,19 @@ return function(Soul,images,catalog,runtimeFactory,options)
             saved.Flags['OpStuff/Dragon target']=previous~='None'and previous~=''
             saved.Pages=saved.Pages or {};saved.Pages['OpStuff/Dragon selected player']='Op Stuff'
         end
+        local pageNames={Players='Player List',Dungeon='Dungeons'}
+        for flag,name in pairs(saved.Pages or {})do saved.Pages[flag]=pageNames[name]or name end
+        for _,tab in ipairs(catalog)do for _,entry in ipairs(tab.Controls)do
+            if entry.LegacyFlag and saved.Flags[entry.LegacyFlag]~=nil then
+                local flag=tab.Id..'/'..entry.Name
+                if saved.Flags[flag]==nil then saved.Flags[flag]=saved.Flags[entry.LegacyFlag]end;saved.Flags[entry.LegacyFlag]=nil
+                saved.Pages=saved.Pages or {};saved.Pages[flag]=tab.Name
+            end
+        end end
+        if saved.Flags['Config/FFlags 1 (FPS Booster)']~=nil and saved.Flags['FFlags/Graphics profile']==nil then
+            saved.Flags['FFlags/Graphics profile']=saved.Flags['Config/FFlags 1 (FPS Booster)']
+            saved.Pages=saved.Pages or {};saved.Pages['FFlags/Graphics profile']='FFlags'
+        end
     end
     local runtime=runtimeFactory and runtimeFactory(w) or nil
     local featureValues={};local controlsByName={}
@@ -87,7 +100,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
                 if tab.Id=='Home' then page:CreateHome({Name='Darling',Sea='Blox Fruits'});return end
                 if tab.Id=='Themes' then
                     page:CreateSection({Name='Appearance'})
-                    page:CreateDropdown({Name='Theme',Options={'Dark','Light'},CurrentOption=w.Theme,Flag='Theme',Callback=function(v) w:SetTheme(v) end})
+                    page:CreateDropdown({Name='Theme',Options=Soul:GetThemes(),CurrentOption=w.Theme,Flag='Theme',Callback=function(v) w:SetTheme(v) end})
                     page:CreateSlider({Name='Background blur',Min=0,Max=16,CurrentValue=8,Flag='Blur',Callback=function(n) w.Options.BackgroundBlur=n;if w.Blur then w:_tween(w.Blur,{Size=n}) end end})
                     page:CreateToggle({Name='Animations',CurrentValue=not w.ReducedMotion,Flag='Motion',Callback=function(v) w:SetReducedMotion(not v) end})
                     page:CreateButton({Name='Replay entrance',Icon='sparkles',Callback=function() w:ReplayEntrance() end})
@@ -100,7 +113,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
                 end
                 if tab.Id=='ScriptHub' then
                     page:CreateSection({Name='Script Hub'})
-                    local entries={{'Dragon tools','Op Stuff'},{'Gravity TP','Op Stuff'},{'Pain sequence','Op Stuff'},{'Auto Bounty','Auto Bounty'},{'Tiki Kaitun','Tiki Kaitun'},{'Dungeon','Dungeon'},{'Skins','Skins'}}
+                    local entries={{'Dragon tools','Op Stuff'},{'Gravity TP','Op Stuff'},{'Pain sequence','Op Stuff'},{'Auto Bounty','Auto Bounty'},{'Tiki Kaitun','Tiki Kaitun'},{'Dungeons','Dungeons'},{'Skins','Skins'}}
                     local buttons={}
                     page:CreateInput({Name='Find a script',PlaceholderText='Search library',Flag='ScriptHub/Search',Callback=function(text)
                         text=tostring(text):lower();for i,entry in ipairs(entries)do buttons[i]:SetVisible(text==''or entry[1]:lower():find(text,1,true)~=nil)end
@@ -109,31 +122,36 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     return
                 end
                 if tab.Id=='Players' then
-                    page:CreateSection({Name='Players'})
-                    local selected,spectate,blacklist;local filter=''
-                    local function refresh()
-                        local names={'None'}
-                        for _,p in ipairs(game:GetService('Players'):GetPlayers()) do
-                            if p~=game:GetService('Players').LocalPlayer and (filter=='' or p.Name:lower():find(filter,1,true) or p.DisplayName:lower():find(filter,1,true)) then names[#names+1]=p.Name end
+                    page:CreateSection({Name='Player List'})
+                    local spectate,blacklist,inspector,selection
+                    page:CreateInput({Name='Search player',PlaceholderText='Username or display name',Flag='Players/Search',Callback=function(text)if inspector then inspector:SetSearch(text)end end})
+                    selection=page:CreateInput({Name='Selected player',Flag='Players/Player',CurrentValue='None',Callback=function(name)
+                        local selected
+                        for _,player in ipairs(game:GetService('Players'):GetPlayers())do if player.Name==name then selected=player;break end end
+                        if inspector then inspector:SetPlayer(selected)end
+                    end});selection:SetVisible(false)
+                    inspector=page:CreatePlayerInspector({OnSelection=function(selected)
+                        selection:Set(selected and selected.Name or 'None',true)
+                        if spectate then spectate:Set(false)end
+                        if blacklist then blacklist:Set(runtime and selected and runtime:IsBlacklisted(selected.Name)or false,true)end
+                    end})
+                    w.PlayerInspector=inspector
+                    spectate=page:CreateToggle({Name='Spectate',CurrentValue=false,Flag='Players/Spectate',Callback=function(value)
+                        if not options.Preview and runtime then
+                            local selected=inspector.Player
+                            local ok,err=pcall(function()runtime:Spectate(selected and selected.Name or '',value)end)
+                            if not ok then spectate:Set(false,true);w:Notify('Spectate',tostring(err))end
                         end
-                        table.sort(names,function(a,b) if a=='None' then return true elseif b=='None' then return false end;return a:lower()<b:lower() end)
-                        if selected then selected:SetOptions(names,selected:Get(),true) end
-                    end
-                    page:CreateInput({Name='Search player',PlaceholderText='Username',Flag='Players/Search',Callback=function(v) filter=tostring(v):lower();refresh() end})
-                    selected=page:CreateDropdown({Name='Player',Options={'None'},Flag='Players/Player',Callback=function()
-                        if spectate and spectate:Get() then spectate:Set(false) end
-                        if blacklist then blacklist:Set(runtime and runtime:IsBlacklisted(selected:Get()) or false,true) end
                     end})
-                    spectate=page:CreateToggle({Name='Spectate',CurrentValue=false,Flag='Players/Spectate',Callback=function(v)
-                        if not options.Preview and runtime then local ok,err=pcall(function() runtime:Spectate(selected:Get(),v) end);if not ok then spectate:Set(false,true);w:Notify('Spectate',tostring(err)) end end
+                    blacklist=page:CreateToggle({Name='Blacklist player',CurrentValue=false,Flag='Players/Blacklist',Callback=function(value)
+                        if not options.Preview and runtime then
+                            local selected=inspector.Player
+                            local ok,err=pcall(function()runtime:Blacklist(selected and selected.Name or '',value)end)
+                            if not ok then blacklist:Set(false,true);w:Notify('Blacklist',tostring(err))end
+                        end
                     end})
-                    blacklist=page:CreateToggle({Name='Blacklist player',CurrentValue=false,Flag='Players/Blacklist',Callback=function(v)
-                        if not options.Preview and runtime then local ok,err=pcall(function() runtime:Blacklist(selected:Get(),v) end);if not ok then blacklist:Set(false,true);w:Notify('Blacklist',tostring(err)) end end
-                    end})
-                    page:CreateButton({Name='Refresh players',Icon='rotate-ccw',Callback=refresh})
-                    w:_connect(game:GetService('Players').PlayerAdded,refresh)
-                    w:_connect(game:GetService('Players').PlayerRemoving,function(p) if selected:Get()==p.Name then spectate:Set(false);selected:Set('None',true) end;w:_later(0,refresh) end)
-                    refresh();return
+                    page:CreateButton({Name='Refresh players',Icon='rotate-ccw',Callback=function()inspector:RefreshRoster();inspector:Refresh();inspector:RefreshBody()end})
+                    return
                 end
                 if tab.Id=='Keybinds' then
                     page:CreateSection({Name='Keybinds'})
@@ -176,6 +194,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
             end})
         end
     end)
+    w.PageMap.Players=w.PageMap['Player List'];w.PageMap.Dungeon=w.PageMap.Dungeons
     w.MonodyRuntime=runtime
     if runtime then w:AddCleanup(function() runtime:Destroy() end) end
     return w

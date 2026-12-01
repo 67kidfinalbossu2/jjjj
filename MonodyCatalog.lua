@@ -57,18 +57,36 @@ end
 for i,tab in ipairs(catalog)do if tab.Id=='Aimbot'then table.insert(catalog,i,op);break end end
 for i,tab in ipairs(catalog)do if tab.Id=='PvP'then table.insert(catalog,i+1,bounty);break end end
 catalog[#catalog+1]=tiki
-local fruitNames={'Rocket','Spin','Blade','Spring','Bomb','Smoke','Spike','Flame','Ice','Sand','Dark','Eagle','Diamond','Light','Rubber','Ghost','Magma','Quake','Buddha','Love','Creation','Spider','Sound','Phoenix','Portal','Lightning','Pain','Blizzard','Gravity','Mammoth','T-Rex','Dough','Shadow','Venom','Gas','Spirit','Tiger','Yeti','Magnet','Kitsune','Control','Dragon'}
-table.insert(catalog,6,{Id='Fruits',Name='Fruits',Icon='star',Controls={
- button('Fruit storage editor','fruit_visuals','storage'),button('Fruit gacha cards','fruit_visuals','gacha'),
- choice('Fruit','fruit_visuals','fruit',fruitNames),
- slider('Visual quantity','fruit_visuals','quantity',1,0,100,1),
- button('Add visual fruit','fruit_visuals','add'),button('Add missing fruits','fruit_visuals','missing'),
- button('All fruits +N','fruit_visuals','all'),button('Reset selected fruit','fruit_visuals','resetone'),
- button('Equip visual fruit','fruit_visuals','equip'),button('Eat visual fruit','fruit_visuals','eat'),
- button('Roll selected fruit','fruit_visuals','roll'),button('Roll random fruit','fruit_visuals','random'),
- button('Refresh fruit catalog','fruit_visuals','refresh'),button('Reset visual fruits','fruit_visuals','reset'),
-}})
-for _,tab in ipairs(catalog)do if tab.Id=='Fruits'then
- for _,control in ipairs(tab.Controls)do control.Section='Fruit visuals'end
-end end
-return catalog
+catalog[#catalog+1]={Id='Fruits',Name='Fruits',Icon='star',Controls={
+ button('Fruit storage editor','fruit_original','storage'),button('Gacha simulator','fruit_original','gacha'),
+}}
+-- Reorganize without changing the original callback owners or parameter values.
+local tabs={};for _,tab in ipairs(catalog)do tabs[tab.Id]=tab end
+local function move(from,to,name)
+ for i,entry in ipairs(tabs[from].Controls)do if entry.Name==name then
+  table.remove(tabs[from].Controls,i);entry.SourceTab=entry.SourceTab or from
+  entry.LegacyFlag=from..'/'..name;tabs[to].Controls[#tabs[to].Controls+1]=entry;return
+ end end
+end
+move('Skins','Visuals','Buddha rainbow')
+move('FFlags','Visuals','Custom Sky');move('FFlags','Visuals','Sky Preset')
+for _,entry in ipairs(tabs.Visuals.Controls)do
+ if entry.Name=='Delete Ghost Ship'then entry.DisplayName='Ghost Ship';entry.Section='World visuals'end
+ if entry.Name=='Buddha rainbow'or entry.Name=='Custom Sky'or entry.Name=='Sky Preset'then entry.Section='World visuals'end
+end
+-- Keep graphics controls in one place. Aim tracers and server ESP have distinct scopes.
+tabs.Home.Controls={}
+local keep={};for _,entry in ipairs(tabs.Config.Controls)do
+ if entry.Name~='FFlags 1 (FPS Booster)'and entry.Name~='Apply Fast FFlags (Potato Mode)'and entry.Name~='No Animations'then keep[#keep+1]=entry end
+end;tabs.Config.Controls=keep
+local flags={};for _,entry in ipairs(tabs.FFlags.Controls)do if entry.Name~='Apply graphics preset'then flags[#flags+1]=entry end end
+flags[#flags+1]=toggle('No Animations','graphics','animations');flags[#flags].LegacyFlag='Config/No Animations';tabs.FFlags.Controls=flags
+for _,entry in ipairs(tabs.Aimbot.Controls)do if entry.Name=='Show Tracers'then entry.DisplayName='Target tracers'
+ elseif entry.Name:find('Tracer',1,true)then entry.DisplayName='Target '..entry.Name:lower()end end
+for _,entry in ipairs(tabs.AutoBounty.Controls)do if entry.Name=='Bounty ESP'then entry.DisplayName='Bounty target marker'end end
+tabs.Players.Name='Player List';tabs.Dungeon.Name='Dungeons'
+local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','Macro','Players','TikiKaitun','Dungeon','Teleport','FFlags','Skins','Fruits','Visuals','WaifuAI','ScriptHub','Keybinds','HUD','Music','Config','Themes'}
+local ordered={};local seen={}
+for _,id in ipairs(order)do if tabs[id]then ordered[#ordered+1]=tabs[id];seen[id]=true end end
+for _,tab in ipairs(catalog)do if not seen[tab.Id]then ordered[#ordered+1]=tab end end
+return ordered
