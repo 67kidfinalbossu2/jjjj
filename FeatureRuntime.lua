@@ -31,6 +31,7 @@ return function(runtime,window,config)
   local f,key=item.Feature,item.Key
   if f=='fruit_visuals'then
    local m=runtime:Load('modules/visuals/fruit_visuals.lua')
+   if key=='storage'or key=='gacha'then return runtime:Load('modules/visuals/fruit_browser.lua').Open(key,m)end
    local selected=window:ResolveControl('Fruit');local quantity=window:ResolveControl('Visual quantity')
    if key=='fruit'or key=='quantity'then return end
    if key=='refresh'then
@@ -40,6 +41,8 @@ return function(runtime,window,config)
    local name=selected:Get();local n=quantity:Get()
    if key=='add'then m.SetQuantity(name,n)
    elseif key=='missing'then m.AddMissing(n)
+   elseif key=='all'then m.AddAll(n)
+   elseif key=='resetone'then m.ResetOne(name)
    elseif key=='equip'then m.Equip(name)
    elseif key=='eat'then m.Eat()
    elseif key=='roll'then m.Roll(name)

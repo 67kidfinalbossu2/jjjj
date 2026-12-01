@@ -26,6 +26,10 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/wintersoul002x/justme
 
 The loader pins runtime sources to one release, keeps source downloads in memory, and fetches feature modules on demand. Supplied PNGs are cached locally once per release. It requires HTTP access, `loadstring`, and local image/filesystem support. Alternatively, supply all three Roblox image asset IDs through `WinterSoulConfig.Images` to avoid the image filesystem requirement. `Run.lua` remains the local entrypoint.
 
+## Fruits
+
+Open **Fruits → Fruit storage editor** for the full quantity editor with search, ownership filters, per-fruit controls and bulk actions. **Fruit gacha cards** opens the searchable fruit grid with random rolls and 3D availability badges. Both panels can be dragged, minimized and closed. Quick controls and the visual-only equip/eat sequence remain in the Fruits tab.
+
 ## Run with local image support
 
 Extract the folder as `WinterSoul` in your Lua runtime's filesystem workspace, including `assets/rain.png`, `room.png`, and `night.png`.

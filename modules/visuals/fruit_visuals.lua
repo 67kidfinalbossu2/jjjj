@@ -13,6 +13,7 @@ local held,heldFruit,handJoint,eating
 local activeRoll
 local dead=false
 local IRS
+local maintaining=false
 local rarityNames={'Common','Uncommon','Rare','Legendary','Mythical','Premium'}
 local rarityColors={Color3.fromRGB(177,183,190),Color3.fromRGB(109,180,235),Color3.fromRGB(171,147,226),Color3.fromRGB(227,148,209),Color3.fromRGB(239,124,137),Color3.fromRGB(232,202,132)}
 local fallback={
@@ -98,6 +99,25 @@ local function storage()
  return IRS
 end
 local function read(id)return storage():ReadItem('Quantity',id,nil)end
+local function isShown(current,n)return current==n or(current==nil and n==0)end
+local function maintain()
+ if maintaining or dead or next(overrides)==nil then return end
+ maintaining=true
+ local function tick()
+  if dead then maintaining=false;return end
+  for id,n in pairs(overrides)do
+   pcall(function()
+    local current=read(id)
+    if not isShown(current,n)then
+     originals[id].Value=current
+     storage():WriteTempItem('Quantity',id,nil,n>0 and n or nil)
+    end
+   end)
+  end
+  if next(overrides)then task.delay(1,tick)else maintaining=false end
+ end
+ task.delay(1,tick)
+end
 local function setQuantity(f,n)
  assert(f.Id,'This fruit has no physical inventory entry in this game version.')
  local current=read(f.Id)
@@ -105,17 +125,40 @@ local function setQuantity(f,n)
  elseif current~=overrides[f.Id]and not(current==nil and overrides[f.Id]==0)then originals[f.Id].Value=current end
  overrides[f.Id]=n
  storage():WriteTempItem('Quantity',f.Id,nil,n>0 and n or nil)
+ if n==0 and originals[f.Id].Value==nil then overrides[f.Id]=nil;originals[f.Id]=nil end
+ maintain()
 end
-function api.SetQuantity(name,n)
- local f=fruit(name);n=math.clamp(math.floor(tonumber(n)or 1),0,100)
- setQuantity(f,n);tell(f.Name..' · '..n..' shown in storage (visual only).')
+function api.SetQuantity(name,n,silent)
+ local f=fruit(name);n=math.max(0,math.floor(tonumber(n)or 1))
+ setQuantity(f,n);if not silent then tell(f.Name..' · '..n..' shown in storage (visual only).')end
+end
+function api.GetState(name)
+ local f=fruit(name)
+ if not f.Id then return {Quantity=0,Real=0,Modified=false,Supported=false}end
+ local current=read(f.Id);local original=originals[f.Id];local n=overrides[f.Id]
+ local real=current
+ if original and isShown(current,n)then real=original.Value end
+ return {Quantity=n~=nil and n or(tonumber(current)or 0),Real=tonumber(real)or 0,Modified=n~=nil,Supported=true}
+end
+function api.Adjust(name,delta)
+ local state=api.GetState(name);api.SetQuantity(name,state.Quantity+delta,true)
+end
+function api.ResetOne(name)
+ local f=fruit(name);local original=f.Id and originals[f.Id]
+ if not original then return end
+ local current=read(f.Id)
+ if isShown(current,overrides[f.Id])then storage():WriteTempItem('Quantity',f.Id,nil,original.Value)end
+ originals[f.Id]=nil;overrides[f.Id]=nil
+end
+function api.AddAll(n)
+ scanCatalog();n=math.max(0,math.floor(tonumber(n)or 1));local count=0
+ for _,f in ipairs(fruits)do if f.Id then local state=api.GetState(f.Name);setQuantity(f,state.Quantity+n);count+=1 end end
+ return count
 end
 function api.AddMissing(n)
- scanCatalog();n=math.clamp(math.floor(tonumber(n)or 1),1,100)
+ scanCatalog();n=math.max(1,math.floor(tonumber(n)or 1))
  for _,f in ipairs(fruits)do if f.Id then
-  local real=originals[f.Id];local amount
-  if real then amount=real.Value else amount=read(f.Id)end
-  if(tonumber(amount)or 0)<=0 then setQuantity(f,n)end
+  if api.GetState(f.Name).Real<=0 then setQuantity(f,n)end
  end end
  tell('Missing fruits added to the local storage display.')
 end
@@ -163,6 +206,11 @@ local function indexModels()
   register(source)
   if i%750==0 then task.wait();if dead then return end end
  end
+end
+function api.RefreshModels()scanCatalog();indexModels()end
+function api.HasModel(name)
+ local f=fruit(name);local source=modelSources[f.Full]
+ return f.Id~=nil and(templates[f.Full]~=nil or(source~=nil and source.Parent~=nil))
 end
 local function strip(source)
  for _,d in ipairs(source:GetDescendants())do
@@ -277,6 +325,19 @@ end
 local function icon(image,f)
  if f.Sprite then pcall(function()image.Image=f.Sprite.Image;image.ImageRectOffset=f.Sprite.ImageRectOffset;image.ImageRectSize=f.Sprite.ImageRectSize end)end
 end
+local spriteModules
+function api.ApplyIcon(image,name)
+ local f=fruit(name)
+ if f.Sprite then icon(image,f);return end
+ if spriteModules==nil then
+  local ok,sheets,util=pcall(function()return require(RS.Spritesheets),require(RS.Modules.Asset.ImageUtil)end)
+  spriteModules=ok and {Sheets=sheets,Util=util}or false
+ end
+ if spriteModules then pcall(function()
+  local sprite=spriteModules.Sheets.match(f.Full..'1'):asNullable()
+  if sprite then spriteModules.Util.applySprite(spriteModules.Util.getImageFromSprite(sprite),{Icon=image})end
+ end)end
+end
 local function text(parent,name,value,size,position,height,tint)
  return new('TextLabel',parent,{Name=name,Text=value,Font=Enum.Font.GothamMedium,TextSize=size,TextColor3=tint or Color3.fromRGB(242,242,244),TextWrapped=true,BackgroundTransparency=1,Size=UDim2.new(1,-40,0,height),Position=position,AnchorPoint=Vector2.new(.5,0)})
 end
@@ -291,7 +352,7 @@ local function closeRoll()
  if roll.Gui then roll.Gui:Destroy()end
 end
 function api.CloseRoll()closeRoll()end
-local function fallbackRoll(f)
+local function fallbackRoll(f,revealOnly)
  local pg=assert(player:FindFirstChild('PlayerGui'),'Player UI is not ready.')
  local roll={Connections={},Tweens={}};activeRoll=roll
  local gui=new('ScreenGui',pg,{Name='WinterSoulFruitRoll',ResetOnSpawn=false,IgnoreGuiInset=false,DisplayOrder=180});roll.Gui=gui
@@ -305,35 +366,51 @@ local function fallbackRoll(f)
  new('UIStroke',panel,{Color=Color3.fromRGB(214,218,228),Transparency=.78,Thickness=1})
  local ribbon=new('Frame',panel,{Name='FruitRibbon',Size=UDim2.fromOffset(26*132,210),BackgroundTransparency=1})
  local heading=text(center,'Heading','FRUIT GACHA',13,UDim2.new(.5,0,0,83),32)
- text(center,'LocalPreview','Visual preview',12,UDim2.new(.5,0,0,397),25,Color3.fromRGB(171,178,191))
+ text(center,'LocalPreview','Visual preview',12,UDim2.new(.5,0,0,42),25,Color3.fromRGB(171,178,191))
  local winner=23
- for i=1,26 do
+ panel.Visible=not revealOnly
+ for i=1,(revealOnly and 0 or 26)do
   local choice=i==winner and f or fruits[math.random(1,#fruits)]
   local card=new('Frame',ribbon,{Name='FruitCard',Position=UDim2.fromOffset((i-1)*132+8,16),Size=UDim2.fromOffset(116,176),BackgroundColor3=color(choice),BackgroundTransparency=.91});round(card,17)
-  local image=new('ImageLabel',card,{Name='FruitIcon',Position=UDim2.fromOffset(14,18),Size=UDim2.fromOffset(88,96),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit});icon(image,choice)
+  local image=new('ImageLabel',card,{Name='FruitIcon',Position=UDim2.fromOffset(14,18),Size=UDim2.fromOffset(88,96),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit});api.ApplyIcon(image,choice.Name)
   text(card,'Name',choice.Name,13,UDim2.new(.5,0,0,121),40,color(choice))
  end
  local marker=new('Frame',panel,{Name='WinnerMarker',Position=UDim2.new(.5,-1,0,10),Size=UDim2.new(0,2,1,-20),BackgroundColor3=Color3.fromRGB(236,239,245),BackgroundTransparency=.12});round(marker,1)
  local close=new('TextButton',center,{Name='Close',Text='Cancel',Font=Enum.Font.GothamMedium,TextSize=14,TextColor3=Color3.fromRGB(224,228,236),BackgroundColor3=Color3.fromRGB(47,51,61),Size=UDim2.fromOffset(110,38),Position=UDim2.new(.5,-55,1,-50)});round(close,19)
  roll.Connections[#roll.Connections+1]=Scope:Connect(close.Activated,closeRoll)
  roll.Tweens[#roll.Tweens+1]=tw(backdrop,.25,{BackgroundTransparency=.17})
- local duration=WinterSoulWindow and WinterSoulWindow.ReducedMotion and .1 or 3.2
+ local duration=revealOnly and 0 or(WinterSoulWindow and WinterSoulWindow.ReducedMotion and .1 or 3.2)
  roll.Tweens[#roll.Tweens+1]=tw(ribbon,duration,{Position=UDim2.fromOffset(330-((winner-1)*132+66),0)},Enum.EasingStyle.Quint)
  task.delay(duration+.1,function()
   if activeRoll~=roll then return end
   panel.Visible=false;heading.Text='YOU GOT'
+  pcall(function()require(RS.Controllers.UI.Spinner.SpinnerUtil).playSound('Blox_UnboxingReveal_01')end)
+  if f.Rarity>=3 then pcall(function()
+   local v=camera.ViewportSize
+   require(RS.Controllers.UI.Spinner.Components.Confetti)().spawnAt(Vector2.new(v.X/2,v.Y/2),{CONFETTI_COUNT=f.Rarity>=4 and 60 or 30,CONFETTI_LIFETIME=10,CONFETTI_AIR_DRAG=.7,CONFETTI_GRAVITY=Vector2.new(0,600)})
+  end)end
   local reveal=new('Frame',center,{Name='FruitReveal',Size=UDim2.fromOffset(660,290),Position=UDim2.fromOffset(20,105),BackgroundTransparency=1})
   local view=new('ViewportFrame',reveal,{Name='FruitModel',Size=UDim2.fromOffset(300,205),Position=UDim2.fromOffset(180,-5),BackgroundTransparency=1,Ambient=Color3.fromRGB(214,218,230),LightColor=Color3.new(1,1,1),LightDirection=Vector3.new(-1,-1,-1)})
-  local model=visualModel(f);model.Parent=new('WorldModel',view)
-  local _,size=model:GetBoundingBox();local distance=math.max(size.X,size.Y,size.Z)*2.1
-  local cam=new('Camera',view,{CFrame=CFrame.lookAt(Vector3.new(distance*.65,distance*.35,distance),Vector3.zero),FieldOfView=35});view.CurrentCamera=cam
+  local model,original=visualModel(f)
+  if activeRoll~=roll then model:Destroy();return end
+  if original then
+   model.Parent=new('WorldModel',view)
+   local _,size=model:GetBoundingBox();local distance=math.max(size.X,size.Y,size.Z)*2.1
+   local cam=new('Camera',view,{CFrame=CFrame.lookAt(Vector3.new(distance*.65,distance*.35,distance),Vector3.zero),FieldOfView=35});view.CurrentCamera=cam
+  else
+   model:Destroy();view.Visible=false
+   local image=new('ImageLabel',reveal,{Name='FruitSprite',Size=UDim2.fromOffset(205,205),Position=UDim2.fromOffset(227,-5),BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit})
+   api.ApplyIcon(image,f.Name)
+  end
   text(reveal,'FruitName',f.Name..' Fruit',30,UDim2.new(.5,0,0,208),45)
   text(reveal,'Rarity',rarityNames[f.Rarity+1],14,UDim2.new(.5,0,0,258),26,color(f))
+  text(center,'FruitDescription',f.Description or '',12,UDim2.new(.5,0,0,390),28,Color3.fromRGB(192,198,208))
   local entry=new('UIScale',reveal,{Scale=.86})
   roll.Tweens[#roll.Tweens+1]=tw(entry,.45,{Scale=1},Enum.EasingStyle.Back)
   close.Text='Done'
   local equip=new('TextButton',center,{Name='Equip',Text='Equip visual fruit',Font=Enum.Font.GothamMedium,TextSize=14,TextColor3=Color3.fromRGB(20,23,29),BackgroundColor3=Color3.fromRGB(227,231,239),Size=UDim2.fromOffset(180,38),Position=UDim2.new(.5,-90,1,-98)});round(equip,19)
   roll.Connections[#roll.Connections+1]=Scope:Connect(equip.Activated,function()local ok,err=pcall(api.Equip,f.Name);if ok then closeRoll()else tell(tostring(err))end end)
+  task.delay(12,function()if activeRoll==roll then closeRoll()end end)
  end)
 end
 local function makeItem(f,winner)
@@ -347,33 +424,37 @@ local function stageNativeModel(f)
  -- Never replace an original model belonging to a real roll.
  if holder:FindFirstChild(f.Label)then return function()end end
  local model,original=visualModel(f)
- if not original then model:Destroy();return end
- model.Name=f.Label;model:SetAttribute('ItemId',f.Id);model:SetAttribute('OriginalName',f.Full)
+ if not original then
+  model:Destroy()
+  if #holder:GetChildren()==0 and holder:GetAttribute('WinterSoulOwned')then holder:Destroy()end
+  return
+ end
+ model.Name=f.Label;model:SetAttribute('ItemId',f.Id);model:SetAttribute('OriginalName',f.Full);model:SetAttribute('GachaVisualFake',true)
  local _,size=model:GetBoundingBox();model:SetAttribute('__Size',size);model.Parent=holder
  return function()model:Destroy();if #holder:GetChildren()==0 and holder:GetAttribute('WinterSoulOwned')then holder:Destroy()end end
 end
 local function nativeRoll(f)
- if type(getconnections)~='function'then return false end
+ if type(getconnections)~='function'and type(firesignal)~='function'then return false end
  local ok,Spinner,Net=pcall(function()
   return require(RS.Controllers.UI.Spinner),require(RS.Modules.Net)
  end)
  if not ok then return false end
  if Spinner:IsOpen()then error('Close the current game spinner before previewing a roll.')end
  local stage=stageNativeModel(f)
- -- The native final reveal needs its ItemConfig ID and a replicated 3D model.
- if not stage then return false end
  local found,re=pcall(function()return Net:RemoteEvent('SpinGacha')end)
- if not found then stage();return false end
+ if not found then if stage then stage()end;return false end
  local callback
- local connectionsOk,connections=pcall(getconnections,re.OnClientEvent)
+ local connectionsOk,connections=pcall(function()return getconnections(re.OnClientEvent)end)
  if connectionsOk then for _,c in ipairs(connections)do if type(c.Function)=='function'then callback=c.Function;break end end end
- if not callback then stage();return false end
+ if not callback and type(firesignal)=='function'then callback=function(data)firesignal(re.OnClientEvent,data)end end
+ if not callback then if stage then stage()end;return false end
  local raffle={};for _,entry in ipairs(fruits)do raffle[#raffle+1]=makeItem(entry,false)end
  local roll={Connections={},Tweens={},Stage=stage,NativeOpen=true};activeRoll=roll
  roll.NativeClose=function()if roll.NativeOpen and Spinner:IsOpen()then Spinner:Close()end end
  local onClose=Spinner.OnClose(function()
   if activeRoll~=roll then return end
   roll.NativeOpen=false
+  if not stage then closeRoll();fallbackRoll(f,true);return end
   -- The native controller owns its reveal. Keep its staged model until that reveal finishes.
   task.delay(15,function()if activeRoll==roll then closeRoll()end end)
  end)
@@ -396,10 +477,11 @@ function api.Roll(name)
  local f=fruit(name)
  assert(not activeRoll,'Finish or close the current fruit preview first.')
  local ok,result=pcall(nativeRoll,f)
- if not ok then error(result,0)end
+ if not ok then closeRoll();error(result,0)end
  if not result then fallbackRoll(f)end
 end
 function api.RollRandom()scanCatalog();return api.Roll(fruits[math.random(1,#fruits)].Name)end
+function api.ResetStorage()restoreStorage()end
 function api.ResetAll()closeRoll();clearHeld();restoreStorage()end
 function api.Destroy()
  if dead then return end

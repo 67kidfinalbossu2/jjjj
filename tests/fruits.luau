@@ -32,7 +32,14 @@ api.ResetAll();assert(quantities[1]==2)
 api.SetQuantity('Control',1);api.ResetAll();assert(quantities[2]==nil,'Missing original must restore nil')
 api.SetQuantity('Kitsune',9);quantities[1]=3;api.SetQuantity('Kitsune',8);api.ResetAll();assert(quantities[1]==3,'A newer replicated quantity must survive restoration')
 api.SetQuantity('Control',1);api.AddMissing(4);assert(quantities[2]==4,'Add missing must use real ownership, not our displayed quantity');api.ResetAll()
-print('PASS one cached catalog scan, temporary quantities, absent originals and replicated updates')
+api.SetQuantity('Kitsune',10);quantities[1]=4;e.advance(1.1)
+assert(quantities[1]==10 and api.GetState('Kitsune').Real==4,'Original-style overrides must survive replication and retain the new real value')
+api.Adjust('Kitsune',1);assert(api.GetState('Kitsune').Quantity==11)
+api.ResetOne('Kitsune');assert(quantities[1]==4)
+api.AddAll(150);assert(quantities[1]==154 and quantities[2]==150,'Bulk +N must not silently cap the original amounts')
+api.ResetStorage();assert(quantities[1]==4 and quantities[2]==nil)
+local settled=writes;e.advance(3);assert(writes==settled,'Override maintenance must stop when nothing is overridden')
+print('PASS cached catalog, temporary quantities, replication maintenance, individual reset, uncapped bulk and stopped idle writes')
 api.SetQuantity('Kitsune',2)
 local tool=api.Equip('Kitsune')
 assert(tool.Parent==char and tool.RequiresHandle==false and tool:GetAttribute('WinterSoulVisualFruit'))
@@ -71,7 +78,7 @@ end
 e.getconnections=function()return {{Function=function(data)
  assert(identity==2);payload=data
  local holder=pg:FindFirstChild('__ReplicatedSpinnerInstances');local model=holder and holder:FindFirstChild('Kitsune [1]')
- assert(model and model:GetAttribute('ItemId')==1 and model.PrimaryPart,'Native reveal must have a staged original 3D model')
+ if data.Winners[1].StorageName=='Kitsune-Kitsune'then assert(model and model:GetAttribute('ItemId')==1 and model.PrimaryPart,'Native reveal must have a staged original 3D model')end
 end}}end
 e.getthreadidentity=function()return identity end;e.setthreadidentity=function(v)identity=v end
 -- Reload just the isolated module environment so it sees newly provided executor primitives.
@@ -82,6 +89,12 @@ e.task.spawn(function()api.Roll('Kitsune')end);e.advance(1)
 assert(payload and payload.BoxName=='ZiolesGacha'and payload.Winners[1].StorageName=='Kitsune-Kitsune'and identity==7)
 assert(not pg:FindFirstChild('WinterSoulFruitRoll'),'Native original reveal must not be covered by a custom replacement')
 closeEvent:Fire();e.advance(15.1);assert(not pg:FindFirstChild('__ReplicatedSpinnerInstances'))
+api.Roll('Control');assert(payload.Winners[1].StorageName=='Control-Control','Missing geometry must not replace the native spinner')
+assert(not pg:FindFirstChild('WinterSoulFruitRoll'))
+closeEvent:Fire();e.advance(.2)
+local fallback=pg:FindFirstChild('WinterSoulFruitRoll');assert(fallback and fallback:FindFirstChild('FruitReveal',true))
+local ribbon=fallback:FindFirstChild('FruitRibbon',true);assert(#ribbon:GetChildren()==0,'Native spin must lead directly to the fallback reveal, without a second reel')
+api.CloseRoll()
 bridge:Destroy();w:Destroy();e.advance(40)
 assert(realFruit.Value=='Control-Control'and rt:CountInputListeners()==0)
 for _,service in ipairs({rt.Services.RunService.Heartbeat,rt.Services.RunService.RenderStepped,player.CharacterRemoving})do for _,listener in ipairs(service.Listeners)do assert(not listener[1].Connected)end end

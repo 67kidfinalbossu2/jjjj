@@ -52,3 +52,14 @@ Desktop tabs now have native horizontal scrolling, direct tab input handling and
 - **Dragon target** matches the Dragon pose toggle/list pattern. The player list lives outside the main UI, updates on joins/departures, reuses buttons and migrates the old saved dropdown selection.
 - The companion now uses a clipped CanvasGroup and proportional 4×4 atlas positioning instead of fixed pixel rectangles. This targets the reported neighboring-frame bleed when the runtime resizes the bitmap; existing expressions and rotations remain.
 - Mobile window dimensions are unchanged. All 16 local suites pass, all 78 production files compile, and the ten supplied gameplay source proofs still match.
+
+## Restore the full supplied fruit tools — 2026-12-01
+
+The first Fruits integration reduced the supplied editors too far. **Fruit storage editor** and **Fruit gacha cards** now open complete, draggable Winter Soul panels; the quick controls and visual equip/eat additions remain.
+
+- Storage restores search, All/Owned/Missing filters, icons, real-versus-shown quantities, per-fruit minus/plus/direct entry/reset/equip, Add Missing, All +N and Reset All. Direct/bulk quantities retain the original uncapped nonnegative integer behavior.
+- Temporary quantity maintenance again reapplies overrides once per second while overrides exist, retaining observed newer server quantities for reset. It stops when overrides are cleared. Panel refresh runs every two seconds only while visible and expanded; focused number entries are preserved.
+- Gacha restores searchable clickable cards, rarity labels, 3D badges, random selection, native spinner operation even without a model, the supplied firesignal alternative, local reveal sound/confetti, description and automatic dismissal. Missing-model native spins go directly to the final reveal instead of a second custom reel. The fallback uses the fruit's sprite when its original geometry is unavailable.
+- Panels reuse their rows/cards, support minimize/close and remain inside desktop and phone viewports. The main UI dimensions and supplied combat algorithms are unchanged.
+
+All 17 local suites pass and all 79 production Luau files compile. Native game compatibility remains subject to live Roblox testing.

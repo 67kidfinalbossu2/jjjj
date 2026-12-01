@@ -78,3 +78,9 @@ All 16 suites pass: integration, monody, features, navigation, loader, widgets, 
 - `tests/preferences.luau` additionally covers Dragon's external toggle/list, row reuse, joins/departures, backend selection, close behavior and migration of the old string selection.
 
 The native game spinner, held-prop alignment across actual avatar rigs and the reported companion appearance need a live Roblox check. These local tests do not measure GPU behavior or prove parity with every current game animation. Localhost displays the Fruits controls; its game actions remain preview-only.
+
+## Full fruit-tool restoration
+
+`tests/fruit_browser.luau` drives the actual storage and gacha panel: per-fruit +/-/direct input/reset/equip, ownership filters, search, Add Missing, All +N, Reset All, active-edit protection, gacha card selection, random, badges, minimize/close, row reuse and bounds at 320×700, 390×844, 853×393 and 1440×960. It uses fixture fruit data, not a live account.
+
+`tests/fruits.luau` additionally verifies maintained overrides after replication, preservation of the latest real amount, individually resetting one fruit, uncapped bulk counts and stopped idle writes. It exercises native spinning without a 3D model and checks that its fallback goes straight to the reveal without playing another reel. All 17 suites pass; all 79 production files compile. The earlier no-polling storage design is superseded by the supplied original's one-second maintenance, gated to active overrides.
