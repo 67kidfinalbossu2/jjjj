@@ -8,14 +8,14 @@ rt.Env.loadstring = function(source, name)
 end
 rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
 rt.Env.game.HttpGet = function(_, url)
-    local path = assert(url:match('/2f2ececed8a00760930131c475a5edd440c91581/(.+)$'))
+    local path = assert(url:match('/690c0cd951452a244fea4d0eb03819d3c1314984/(.+)$'))
     downloads[path] = (downloads[path] or 0) + 1
     return fs.readFile(path)
 end
 local source = fs.readFile('Loader.lua')
 local w = rt:Run(source)
 print("Startup UI instances:", w:GetDiagnostics().Instances)
-assert(#w.Pages == 22 and w:GetDiagnostics().BuiltPages == 1)
+assert(#w.Pages == 23 and w:GetDiagnostics().BuiltPages == 1)
 for path in pairs(downloads) do
     assert(not path:match('^modules/') and not path:match('^factories/'), 'Feature downloaded eagerly')
 end
@@ -30,6 +30,6 @@ rt.Env.getcustomasset = nil
 rt.Env.writefile = nil
 rt.Env._G.WinterSoulConfig = {Images = {Rain = 'rbxassetid://1', Room = 'rbxassetid://2', Night = 'rbxassetid://3'}}
 w = rt:Run(source)
-assert(#w.Pages == 22)
+assert(#w.Pages == 23)
 w:Destroy()
 print('PASS remote loader startup, lazy sources, cached images, asset-ID fallback and cleanup')
