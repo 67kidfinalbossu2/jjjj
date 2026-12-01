@@ -8,12 +8,13 @@ rt.Env.loadstring = function(source, name)
 end
 rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
 rt.Env.game.HttpGet = function(_, url)
-    local path = assert(url:match('/ae4a62bee7daedccbe335353050c1380992f8f52/(.+)$'))
+    local path = assert(url:match('/2f6212f102d6d2108b0b38d91acd7e4cff4d81c6/(.+)$'))
     downloads[path] = (downloads[path] or 0) + 1
     return fs.readFile(path)
 end
 local source = fs.readFile('Loader.lua')
 local w = rt:Run(source)
+print("Startup UI instances:", w:GetDiagnostics().Instances)
 assert(#w.Pages == 19 and w:GetDiagnostics().BuiltPages == 1)
 for path in pairs(downloads) do
     assert(not path:match('^modules/') and not path:match('^factories/'), 'Feature downloaded eagerly')
