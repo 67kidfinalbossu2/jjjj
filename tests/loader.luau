@@ -8,14 +8,14 @@ rt.Env.loadstring = function(source, name)
 end
 rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
 rt.Env.game.HttpGet = function(_, url)
-    local path = assert(url:match('/667b255e1c19b87482c86f9c70e5eb3cf956a88f/(.+)$'))
+    local path = assert(url:match('/ce3c52db055b89013f75b5b2d3ff575bd413df88/(.+)$'))
     downloads[path] = (downloads[path] or 0) + 1
     return fs.readFile(path)
 end
 local source = fs.readFile('Loader.lua')
 local w = rt:Run(source)
 print("Startup UI instances:", w:GetDiagnostics().Instances)
-assert(#w.Pages == 23 and w:GetDiagnostics().BuiltPages == 1)
+assert(#w.Pages == 25 and w:GetDiagnostics().BuiltPages == 1)
 assert(w.PageMap.Home.Body:FindFirstChild('HomePortrait',true).Image==w.Images.HomePortrait)
 assert(w.Images.HomePortrait~=w.Images.Rain,'The new portrait must only replace the lower-right card')
 for path in pairs(downloads) do
@@ -32,6 +32,6 @@ rt.Env.getcustomasset = nil
 rt.Env.writefile = nil
 rt.Env._G.WinterSoulConfig = {Images = {Rain = 'rbxassetid://1', Room = 'rbxassetid://2', Night = 'rbxassetid://3'}}
 w = rt:Run(source)
-assert(#w.Pages == 23)
+assert(#w.Pages == 25)
 w:Destroy()
 print('PASS remote loader startup, lazy sources, cached images, asset-ID fallback and cleanup')
