@@ -136,7 +136,7 @@ function Window:_button(parent,name,x,y,w,h,onClick,style)
     corner(o,math.min(h/2,24))
     local key=style=="primary" and "white" or "field"
     if style~="clear" then self:_bind(o,"BackgroundColor3",key);o.BackgroundTransparency=style=="primary" and 0 or .4 end
-    if onClick then self:_connect(o.Activated,function() if self.DragConsumed then return end;safe(onClick) end) end
+    if onClick then self:_connect(o.Activated,function() if self.DragConsumed or (parent==self.Nav and self.NavConsumed) then return end;safe(onClick) end) end
     if style~="clear" then self:_connect(o.MouseEnter,function() if style~="clear" and not o:GetAttribute("KeepOpacity") then self:_tween(o,{BackgroundTransparency=style=="primary" and .13 or .16},.16) end end)
     self:_connect(o.MouseLeave,function() if style~="clear" and not o:GetAttribute("KeepOpacity") then self:_tween(o,{BackgroundTransparency=style=="primary" and 0 or .4},.2) end end) end
     return o
@@ -162,6 +162,24 @@ end
 function Window:SetReducedMotion(enabled)
     self.ReducedMotion=enabled==true
     if self.ReducedMotion then for o,t in pairs(self.Tweens) do t:Cancel();for k,v in pairs(self.TweenGoals[o] or {}) do o[k]=v end;self.Tweens[o]=nil;self.TweenGoals[o]=nil end end
+    if self.ReducedMotion and self.Intro and self.Intro.Visible then
+        self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false
+        self.Main.GroupTransparency=self.Minimized and 1 or 0;self.MainScale.Scale=1
+    end
+end
+function Window:_scrollNav(x,smooth)
+    local maximum=math.max(0,self.Nav.CanvasSize.X.Offset-self.Nav.Size.X.Offset)
+    self.NavScrollTarget=clamp(x,0,maximum)
+    if smooth then self:_tween(self.Nav,{CanvasPosition=V(self.NavScrollTarget,0)},.16)
+    else
+        if self.Tweens[self.Nav] then self.Tweens[self.Nav]:Cancel();self.Tweens[self.Nav]=nil;self.TweenGoals[self.Nav]=nil end
+        self.Nav.CanvasPosition=V(self.NavScrollTarget,0)
+    end
+end
+function Window:_overNav(position)
+    if self.Minimized or not self.Main.Visible then return false end
+    local origin,size=self.Nav.AbsolutePosition,self.Nav.AbsoluteSize
+    return position.X>=origin.X and position.X<=origin.X+size.X and position.Y>=origin.Y and position.Y<=origin.Y+size.Y
 end
 function Window:_refreshTabs()
     for _,page in ipairs(self.Pages) do
@@ -181,6 +199,9 @@ function Window:SelectPage(name)
     end
     self.ActivePage=target
     self:_layout();self:_refreshControls()
+    local left=target.Button.Position.X.Offset;local right=left+target.Button.Size.X.Offset
+    local scroll=self.Nav.CanvasPosition.X;local width=self.Nav.Size.X.Offset
+    if left<scroll then self:_scrollNav(left,true) elseif right>scroll+width then self:_scrollNav(right-width,true) end
     for _,p in ipairs(self.Pages) do p.Body.Visible=p==target end
     self:_refreshTabs()
     if not self.ReducedMotion then
@@ -201,8 +222,17 @@ function Window:Notify(title,description)
 end
 function Window:ReplayEntrance()
     if self.Destroyed or self.Minimized then return end
+    self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
+    if self.ReducedMotion then self.Intro.Visible=false;self.Main.GroupTransparency=0;self.MainScale.Scale=1;return end
+    self.Intro.Visible=true;self.Intro.GroupTransparency=1;self.IntroScale.Scale=.9;self.IntroIcon.Rotation=-28
     self.Main.GroupTransparency=1;self.MainScale.Scale=.94
-    self:_tween(self.Main,{GroupTransparency=0},.72);self:_tween(self.MainScale,{Scale=1},.85)
+    self:_tween(self.Intro,{GroupTransparency=0},.16);self:_tween(self.IntroScale,{Scale=1},.42);self:_tween(self.IntroIcon,{Rotation=0},.48)
+    self:_later(.32,function()
+        if self.EntranceVersion~=version or self.Minimized then return end
+        self:_tween(self.Intro,{GroupTransparency=1},.2)
+        self:_tween(self.Main,{GroupTransparency=0},.42);self:_tween(self.MainScale,{Scale=1},.52)
+        self:_later(.22,function() if self.EntranceVersion==version then self.Intro.Visible=false end end)
+    end)
 end
 function Window:GetDiagnostics()
     local built,pending=0,0
@@ -217,7 +247,7 @@ end
 function Window:SetMinimized(minimized)
     if self.Minimized==minimized then return end
     self.Minimized=minimized
-    if minimized then self:_endSliderDrag() end
+    if minimized then self:_endSliderDrag();self.NavDrag=nil;self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false end
     self.AnimationVersion+=1;local version=self.AnimationVersion
     if minimized then
         if self.Blur then self:_tween(self.Blur,{Size=0},.22) end
@@ -734,7 +764,7 @@ function WinterSoul:CreateWindow(options)
         end)
     end
     w.Filter=w:_circle(w.Main,"Preferences","sliders-horizontal",28,96,44,function() w:SelectPage(options.PreferencesPage or "Settings") end)
-    w.Nav=new("ScrollingFrame",w.Main,{Name="Categories",Position=U(84,96),Size=U(968,48),CanvasSize=U(0,0),ScrollBarThickness=0,ScrollingDirection=Enum.ScrollingDirection.X,ClipsDescendants=true})
+    w.Nav=new("ScrollingFrame",w.Main,{Name="Categories",Position=U(84,96),Size=U(968,48),CanvasSize=U(0,0),ScrollBarThickness=0,ScrollingDirection=Enum.ScrollingDirection.X,ScrollingEnabled=false,Active=true,ClipsDescendants=true})
     w.Content=new("Frame",w.Main,{Name="Pages",Position=U(28,154),Size=U(1024,538)})
     w.Toggle=new("ImageButton",w.Gui,{Name="Open Winter Soul",Image="",Size=U(48,48),Position=U(18,18),BackgroundTransparency=.16,AutoButtonColor=false,Visible=false,ZIndex=20});corner(w.Toggle,24);w:_bind(w.Toggle,"BackgroundColor3","shell");w:_border(w.Toggle,.4)
     w:_icon(w.Toggle,"snowflake",11,11,26)
@@ -746,8 +776,22 @@ function WinterSoul:CreateWindow(options)
     local toastBG=w:_surface(w.Toast,"ToastGlass",0,0,350,88,24,"shade",.08);toastBG.Size=UDim2.fromScale(1,1);w:_border(toastBG,.6)
     w.ToastTitle=w:_text(w.Toast,"ToastTitle","",22,13,306,26,16,medium)
     w.ToastDescription=w:_text(w.Toast,"ToastDescription","",22,42,306,34,13,nil,"muted");w.ToastDescription.TextWrapped=true
+    w.Intro=new("CanvasGroup",w.Gui,{Name="SnowflakeEntrance",AnchorPoint=V(.5,.5),Position=UDim2.fromScale(.5,.5),Size=U(196,112),Visible=false,GroupTransparency=1,ZIndex=40});corner(w.Intro,30)
+    local introGlass=w:_surface(w.Intro,"IntroGlass",0,0,196,112,30,"shade",.12);w:_border(introGlass,.55)
+    w.IntroScale=new("UIScale",w.Intro,{Scale=1})
+    w.IntroIcon=w:_icon(w.Intro,"snowflake",81,14,34)
+    local introTitle=w:_text(w.Intro,"IntroTitle","Winter Soul",14,57,168,24,18,medium);introTitle.TextXAlignment=Enum.TextXAlignment.Center
+    local introByline=w:_text(w.Intro,"IntroByline","by Darling",14,84,168,16,11,nil,"muted");introByline.TextXAlignment=Enum.TextXAlignment.Center
     w:_connect(UIS.InputChanged,function(input)
-        if w.SliderDrag then local d=w.SliderDrag
+        if input.UserInputType==Enum.UserInputType.MouseWheel and w:_overNav(UIS:GetMouseLocation()) then
+            w:_scrollNav((w.NavScrollTarget or w.Nav.CanvasPosition.X)-input.Position.Z*130,true)
+        elseif w.NavDrag then local d=w.NavDrag
+            if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then
+                local delta=input.Position.X-d.Start
+                if math.abs(delta)>6 then w.NavConsumed=true end
+                if w.NavConsumed then w:_scrollNav(d.Origin-delta,false) end
+            end
+        elseif w.SliderDrag then local d=w.SliderDrag
             if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then d.Move(input.Position) end
         elseif w.Drag then local d=w.Drag
             if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then
@@ -767,30 +811,36 @@ function WinterSoul:CreateWindow(options)
         end
     end)
     w:_connect(UIS.InputEnded,function(input)
+        if w.NavDrag and ((w.NavDrag.Touch and input==w.NavDrag.Input) or (not w.NavDrag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1)) then w.NavDrag=nil end
         if w.SliderDrag and ((w.SliderDrag.Touch and input==w.SliderDrag.Input) or (not w.SliderDrag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1)) then w:_endSliderDrag() end
         if w.Drag and ((w.Drag.Touch and input==w.Drag.Input) or (not w.Drag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1)) then
             w.Drag=nil;w:_later(.05,function() w.DragConsumed=false end)
         end
     end)
-    w:_connect(UIS.WindowFocusReleased,function() w:_endSliderDrag();w.Drag=nil;w.DragConsumed=false end)
+    w:_connect(UIS.WindowFocusReleased,function() w:_endSliderDrag();w.NavDrag=nil;w.Drag=nil;w.DragConsumed=false end)
     w:_connect(UIS.InputBegan,function(input,processed)
+        if input.UserInputType==Enum.UserInputType.Keyboard then w.NavConsumed=false end
+        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+            w.NavConsumed=false
+            if not w.NavDrag and w:_overNav(input.Position) then
+                w.NavDrag={Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Start=input.Position.X,Origin=w.Nav.CanvasPosition.X}
+                w:_scrollNav(w.Nav.CanvasPosition.X,false)
+            end
+        end
         if not processed and not UIS:GetFocusedTextBox() and input.KeyCode==(options.ToggleKey or Enum.KeyCode.RightControl) then w:SetMinimized(not w.Minimized) end
     end)
     local cameraConnection
     local function bindCamera()
         if cameraConnection then cameraConnection:Disconnect() end
         if Workspace.CurrentCamera then cameraConnection=w:_connect(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"),function()
-            w.Main.Position=UDim2.fromScale(.5,.5);w:_endSliderDrag();w:_layout()
+            w.Main.Position=UDim2.fromScale(.5,.5);w:_endSliderDrag();w.NavDrag=nil;w:_layout()
         end) end
         w:_layout()
     end
     w:_connect(Workspace:GetPropertyChangedSignal("CurrentCamera"),bindCamera);bindCamera()
     w:_bindStats(player)
     w:_connect(w.Gui.Destroying,function() if not w.Destroyed then w:Destroy() end end)
-    if not w.ReducedMotion then
-        w.Main.GroupTransparency=1;w.MainScale.Scale=.94
-        w:_later(.06,function() w:_tween(w.Main,{GroupTransparency=0},.72);w:_tween(w.MainScale,{Scale=1},.85) end)
-    end
+    w:ReplayEntrance()
     if options.BackgroundBlur~=0 then
         w.Blur=new("BlurEffect",game:GetService("Lighting"),{Name="WinterSoulBlur",Size=w.ReducedMotion and (options.BackgroundBlur or 8) or 0})
         w:_tween(w.Blur,{Size=options.BackgroundBlur or 8},.7)

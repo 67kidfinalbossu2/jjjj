@@ -41,8 +41,8 @@ FFlagsPage.ScrollingEnabled = true
         end
     end
 
-    -- Card 1: Master Button (Activar FFlags)
-    local masterCard = CreateCard(FFlagsPage, "Optimizacion FFlags")
+    -- Card 1: Master Button (Apply graphics preset)
+    local masterCard = CreateCard(FFlagsPage, "Graphics preset")
     masterCard.LayoutOrder = 1
 
     local POTATO_JSON = [[{
@@ -60,15 +60,15 @@ FFlagsPage.ScrollingEnabled = true
     local descLabel = Scope:New("TextLabel", masterCard)
     descLabel.Size = UDim2.new(1, 0, 0, 32)
     descLabel.BackgroundTransparency = 1
-    descLabel.Text = "Activa todas las optimizaciones al maximo: 120 FPS, texturas SmoothPlastic, sin sombras y sin niebla."
+    descLabel.Text = "Reduce graphics detail, shadows and fog. Flag support depends on your runtime."
     descLabel.TextColor3 = Color3.fromRGB(180, 175, 200)
     descLabel.Font = Enum.Font.Gotham
     descLabel.TextSize = 10
     descLabel.TextWrapped = true
     descLabel.TextXAlignment = Enum.TextXAlignment.Left
-    RegisterTranslatable(descLabel, "Activa todas las optimizaciones al maximo: 120 FPS, texturas SmoothPlastic, sin sombras y sin niebla.")
+    RegisterTranslatable(descLabel, "Reduce graphics detail, shadows and fog. Flag support depends on your runtime.")
 
-    AddButton(masterCard, "Activar FFlags", function()
+    AddButton(masterCard, "Apply graphics preset", function()
         applyFlagsFromJson(POTATO_JSON)
         task.spawn(function()
             pcall(function()
@@ -141,11 +141,11 @@ FFlagsPage.ScrollingEnabled = true
     local editorCard = CreateCard(FFlagsPage, "Editor de FFlags Personalizadas")
     editorCard.LayoutOrder = 2
     local customJsonInput = ""
-    local jsonInputObj = AddInput(editorCard, "Pegar FFlags JSON", "{\"TextureQualityOverrideEnabled\":\"True\"}", "{\"TextureQualityOverrideEnabled\":\"True\"}", function(v)
+    local jsonInputObj = AddInput(editorCard, "FFlags JSON", "{\"TextureQualityOverrideEnabled\":\"True\"}", "{\"TextureQualityOverrideEnabled\":\"True\"}", function(v)
         customJsonInput = tostring(v or "")
     end)
 
-    AddButton(editorCard, "Aplicar FFlags", function()
+    AddButton(editorCard, "Apply FFlags JSON", function()
         local txt = (jsonInputObj and jsonInputObj.GetText and jsonInputObj.GetText()) or customJsonInput
         if txt and #txt > 5 then
             applyFlagsFromJson(txt)

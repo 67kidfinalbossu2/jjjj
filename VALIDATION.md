@@ -14,11 +14,11 @@ This is the first Monody migration for review and in-game testing, not a claim t
 | Measure | Result |
 |---|---:|
 | Startup UI Instances, earlier eager six-tab demo | 398 |
-| Startup UI Instances, current lazy 19-tab build | 186 |
+| Startup UI Instances, current lazy 19-tab build | 195 |
 | Tabs constructed at startup | 1 of 19 |
 | Shared UI UserInputService subscriptions | 4 |
 | UI frame polling loops | 0 |
-| Initial entry/library/catalog/runtime source | about 137 KB |
+| Initial entry/library/catalog/runtime source | about 142 KB |
 | Supplied original monolithic script | 2,710,690 bytes |
 | New three-photo PNG total | 1,503,148 bytes |
 
@@ -29,7 +29,9 @@ Instance and source counts come from the native headless runtime. They do not me
 - `tests/integration.luau`: 11 UI integration checks, including lazy pages, state/flags, slider quantization and touch input, dropdown creation, theme changes, late stat data, resize, minimization, reload, and teardown.
 - `tests/monody.luau`: construction of all 19 tabs; callback capture for all 16 feature page factories; no hidden renderable UI during capture; movement-setting and skin-selection dispatch; repeated Dungeon start/stop leaves no workers; listener cleanup.
 - `tests/features.luau`: reversible rendering profile, protection of character parts, event-based animation filtering, Action2/Action4 protection, fruit-attack loop gating, Right Control isolation, original-sky restoration, and final teardown.
-- All 67 production Luau files compile.
+- Remote loader and all production Luau files compile.
+- `tests/navigation.luau`: wheel, mouse drag, touch swipe, drag/click separation, bounds, automatic selected-tab reveal, entrance/minimize/reduced-motion interruption, and teardown.
+- `tests/loader.luau`: lazy source downloads, image cache, asset-ID fallback, and cleanup.
 - Offline font/geometry review covered 3,962 visible text bounds across 1440×960, 910×958, 390×844, 320×700, and 844×390. The one long JSON input intentionally scrolls horizontally inside a clipped field.
 - Browser review: updated home artwork, desktop control grid, light theme, and mobile home layout were inspected. Browser control was intermittently delayed; native tests cover the remaining interactions.
 
@@ -50,3 +52,7 @@ Instance and source counts come from the native headless runtime. They do not me
 Test actual combat, cooldowns, macros, Dungeon, executor hooks, audio permissions, and touch controls in Roblox. The local mock cannot validate remote acceptance, server anti-cheat behavior, physics, asset permissions, or device FPS. Original game-specific logic may need changes after those tests.
 
 One replacement attachment was fully transparent and was not used. No supplied images were uploaded to an external service.
+
+## Navigation and language update
+
+Tab scrolling uses the existing four shared input listeners; no frame loop was added. The brief snowflake entrance stops on minimization and respects reduced motion. Imported FFlags labels and cinematic errors are in English, and the companion defaults to English. Desktop wheel and mouse-drag navigation were exercised in the localhost preview; Roblox touch input remains subject to live validation.

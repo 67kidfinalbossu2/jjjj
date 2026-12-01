@@ -12,6 +12,7 @@ return function(window,config)
     local moduleInfo=config.ModuleInfo or loadstring(read(folder..'/ModuleInfo.lua'),'WinterSoulModuleInfo')()
     local runtime={Window=window,Modules={},Pending={},Pages={},Contexts=config.Contexts or {},Scopes={},Values={},Globals={},Destroyed=false,Bindings={}}
     local globals=runtime.Globals
+    globals.DarlingLanguage="English"
     local getters={getFastAttack='pvp/fast_attack',getFruitFastAttack='combat/fast_attack_fruits',getMacro='macro/macro_engine',getDragonGun='pvp/dragon_gun_m1',getSanguineBoost='pvp/sanguine_boost',getExtraWidgets='pvp/extra_widgets',getAutoCombat='pvp/auto_combat',getCamlock='pvp/camlock',getMoveMod='mobility/movement_engine',getMika='ai/mika',getKitOneShot='combat/kit_one_shot',getSaishiOneShot='combat/saishi_one_shot',getTracker='pvp/tracker',getBuddhaRainbow='visuals/buddha_rainbow'}
     local function notify(title,text) window:Notify(tostring(title or 'Winter Soul'),text and tostring(text) or '') end
     local function pathFor(path)
@@ -88,7 +89,7 @@ return function(window,config)
     end
     globals.DarlingHub={Require=function(_,path) return runtime:Load(path) end}
     globals.RequireModule=function(path) return runtime:Load(path) end
-    globals.DarlingX={Require=function(_,path) return runtime:Load(path) end,Settings={Aim={},FOV={},Tracers={}},Gui=window.Gui,Main=window.Main}
+    globals.DarlingX={Require=function(_,path) return runtime:Load(path) end,Settings={Aim={},FOV={},Tracers={}},CurrentLanguage="en",Gui=window.Gui,Main=window.Main}
     function runtime:Load(path)
         assert(not self.Destroyed,'Winter Soul has been destroyed')
         path=pathFor(path)
@@ -235,7 +236,7 @@ return function(window,config)
         env.Building=true
         local ok,err=pcall(function() local factory=compile(read(folder..'/factories/'..id..'.lua'),id,env)();factory() end)
         env.Building=false;env.ScreenGui=window.Gui
-        if id=='FFlags' then captured['Activar FFlags']=function()
+        if id=='FFlags' then captured['Apply graphics preset']=function()
             local graphics=self:Load('modules/misc/client_tweaks.lua');graphics.ApplyFastFFlags()
             self.Values['FFlags 1 (FPS Booster)']=true
             for _,group in pairs(self.Bindings) do local c=group['FFlags 1 (FPS Booster)'];if c then c:Set(true,true) end end

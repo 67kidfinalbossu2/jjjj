@@ -6,7 +6,7 @@ This is the interface foundation for a complete Blox Fruits script. It includes 
 
 ## Try the local preview
 
-Open **http://127.0.0.1:8768/** while the preview server is running. Use **Replay entrance** at the bottom-right to replay the animation without resetting your settings. Tabs scroll horizontally; swipe or scroll horizontally with a trackpad.
+Open **http://127.0.0.1:8768/** while the preview server is running. Use **Replay entrance** at the bottom-right to replay the animation without resetting your settings. Tabs support mouse-wheel scrolling, click-and-drag, touch swipes, and horizontal trackpad scrolling. Search also brings the selected tab into view.
 
 To start the included preview yourself, install [Lune](https://lune-org.github.io/docs), then run from this folder:
 
@@ -145,6 +145,8 @@ Run the checks from this folder:
 lune run tests/integration.luau
 lune run tests/monody.luau
 lune run tests/features.luau
+lune run tests/navigation.luau
+lune run tests/loader.luau
 ```
 
 The Script Hub tab is retained as a placeholder; external script execution is excluded. Promotional buttons and the old theme editor are replaced by the private project's simpler interface. HUD/keybind files use Winter Soul names rather than overwriting the old Monody profile.

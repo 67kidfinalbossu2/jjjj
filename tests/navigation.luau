@@ -1,0 +1,40 @@
+local Runtime = require('./runtime')
+local fs = require('@lune/fs')
+local rt = Runtime.new()
+local Soul = rt:Run(fs.readFile('WinterSoul.lua'))
+local w = Soul:CreateWindow({Images = {}})
+for i=1,19 do w:CreateTab({Name='Tab '..i}) end
+assert(w.Intro.Visible)
+rt.Env.advance(2)
+assert(not w.Intro.Visible and w.Main.GroupTransparency==0)
+local E, V, P = rt.Env.Enum.UserInputType, rt.Env.Vector2.new, rt.Env.Vector3.new
+local uis = rt.Services.UserInputService
+w.Nav.AbsolutePosition=V(100,100);w.Nav.AbsoluteSize=V(800,48)
+uis.GetMouseLocation=function() return V(400,120) end
+uis.InputChanged:Fire({UserInputType=E.MouseWheel,Position=P(0,0,-2)})
+assert(w.Nav.CanvasPosition.X==260, 'Mouse wheel must move tabs horizontally')
+local pointer={UserInputType=E.MouseButton1,Position=P(400,120,0)}
+uis.InputBegan:Fire(pointer,false)
+uis.InputChanged:Fire({UserInputType=E.MouseMovement,Position=P(200,120,0)})
+assert(w.Nav.CanvasPosition.X==460 and w.NavConsumed)
+uis.InputEnded:Fire(pointer)
+local active=w.ActivePage
+w.Pages[4].Button.Activated:Fire()
+assert(w.ActivePage==active, 'Dragging must not activate a tab')
+uis.InputBegan:Fire(pointer,false);uis.InputEnded:Fire(pointer)
+w.Pages[4].Button.Activated:Fire()
+assert(w.ActivePage==w.Pages[4], 'A click must still activate a tab')
+local touch={UserInputType=E.Touch,Position=P(400,120,0)}
+uis.InputBegan:Fire(touch,false)
+touch.Position=P(-4000,120,0);uis.InputChanged:Fire(touch)
+assert(w.Nav.CanvasPosition.X==w.Nav.CanvasSize.X.Offset-w.Nav.Size.X.Offset)
+uis.WindowFocusReleased:Fire();assert(w.NavDrag==nil)
+w:SelectPage('Tab 1');assert(w.Nav.CanvasPosition.X==0, 'Selected tab must become visible')
+w:SelectPage('Tab 19');assert(w.Nav.CanvasPosition.X>0)
+w:ReplayEntrance();w:SetMinimized(true);rt.Env.advance(2)
+assert(not w.Intro.Visible and not w.Main.Visible and w.Toggle.Visible)
+w:SetMinimized(false);w:ReplayEntrance();w:SetReducedMotion(true);rt.Env.advance(2)
+assert(not w.Intro.Visible and w.Main.GroupTransparency==0)
+assert(rt:CountInputListeners()==4)
+w:Destroy();assert(rt:CountInputListeners()==0)
+print('PASS wheel, mouse drag, touch swipe, drag click suppression, bounds, tab reveal, entrance cancellation and cleanup')

@@ -238,7 +238,7 @@ function MikaModule.Spawn(opts)
     }
 
     local function getLang()
-        local l = "es"
+        local l = "en"
         if _G.DarlingX and _G.DarlingX.CurrentLanguage then
             l = tostring(_G.DarlingX.CurrentLanguage):lower()
         elseif opts.Language then

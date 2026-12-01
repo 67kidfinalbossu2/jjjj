@@ -296,7 +296,7 @@ local function runAnimation(customConfig)
         local arch=character.Archivable; character.Archivable=true
         local ok,model=pcall(function() return character:Clone() end)
         character.Archivable=arch
-        if not ok or not model then error("No se pudo copiar tu avatar real.") end
+        if not ok or not model then error("Could not copy your Roblox avatar.") end
         return model
     end
     
@@ -1013,7 +1013,7 @@ local function runAnimation(customConfig)
         local playerGui=player:WaitForChild("PlayerGui",8)
         cam=Workspace.CurrentCamera
         if dead then return end
-        if not root or not humanoid or humanoid.Health<=0 or not playerGui or not cam then error("Espera a aparecer antes de ejecutar.") end
+        if not root or not humanoid or humanoid.Health<=0 or not playerGui or not cam then error("Wait for your character to spawn before running this.") end
         scene=keep(make("Folder",{Name="DarlingSovereign_Local"},Workspace))
         gui=keep(make("ScreenGui",{Name="SovereignFullScreenVFX",IgnoreGuiInset=true,ResetOnSpawn=false,DisplayOrder=999999},playerGui))
         -- Unico elemento 2D: pulso de luz blanca. Nada de bandas, texto o botones.
