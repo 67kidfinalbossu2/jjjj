@@ -29,7 +29,7 @@ Instance and source counts come from the native headless runtime. They do not me
 - `tests/integration.luau`: 11 UI integration checks, including lazy pages, state/flags, slider quantization and touch input, dropdown creation, theme changes, late stat data, resize, minimization, reload, and teardown.
 - `tests/monody.luau`: construction of all 22 tabs; callback capture for all 16 feature page factories; no hidden renderable UI during capture; movement-setting and skin-selection dispatch; repeated Dungeon start/stop leaves no workers; listener cleanup.
 - `tests/features.luau`: reversible rendering profile, protection of character parts, event-based animation filtering, Action2/Action4 protection, fruit-attack loop gating, Right Control isolation, original-sky restoration, and final teardown.
-- All 77 production Luau files compile.
+- All 78 production Luau files compile.
 - `tests/navigation.luau`: wheel, mouse drag, touch swipe, drag/click separation, bounds, automatic selected-tab reveal, entrance/minimize/reduced-motion interruption, and teardown.
 - `tests/loader.luau`: lazy source downloads, image cache, asset-ID fallback, and cleanup.
 - Offline font/geometry review covered 3,962 visible text bounds across 1440×960, 910×958, 390×844, 320×700, and 844×390. The one long JSON input intentionally scrolls horizontally inside a clipped field.
@@ -68,3 +68,13 @@ The browser preview connection was unavailable during this update; native phone/
 `tests/preferences.luau` covers automatic save, immediate rerun flush, callback-driven enabled-state restoration, lazy pages, live Dragon players and teleport-resume ordering. `tests/soru_action.luau` covers native action dispatch, immediate movement observation and exactly-once release. These mocked tests do not establish live phone compatibility.
 
 `tests/desktop_tabs.luau` verifies desktop direct input when global cursor coordinates are unavailable, wheel deduplication, last-tab selection through All tabs, native scrollbar enablement and unchanged touch controls. The preferences and keybind tests also cover fresh-runtime restoration.
+
+## Fruits and companion validation — 2026-12-01
+
+All 16 suites pass: integration, monody, features, navigation, loader, widgets, feature_controls, supplied, automation, responsive, revision, preferences, soru_action, desktop_tabs, companion and fruits. The full catalog now has 23 lazy tabs; the 22-tab counts above describe the earlier measured baseline.
+
+- `tests/fruits.luau` executes the real module with mocked game services: one cached ItemConfig scan, temporary quantity restoration (including absent originals and newer replication), original mesh selection, script/remote removal, local hand grip and bite, duplicate-action guard, tap-to-eat, respawn cancellation, fallback reel/winner/viewport resize, equip from reveal, native payload/model staging, thread-identity restoration and teardown. The real DevilFruit value stays unchanged throughout.
+- `tests/companion.luau` spawns the actual companion and exercises expression frames, resize, proportional sampling at 512/1024/1254 texture sizes, and cleanup. CanvasGroup retains clipping during the existing rotations. See [Roblox frame documentation](https://create.roblox.com/docs/ui/frames).
+- `tests/preferences.luau` additionally covers Dragon's external toggle/list, row reuse, joins/departures, backend selection, close behavior and migration of the old string selection.
+
+The native game spinner, held-prop alignment across actual avatar rigs and the reported companion appearance need a live Roblox check. These local tests do not measure GPU behavior or prove parity with every current game animation. Localhost displays the Fruits controls; its game actions remain preview-only.

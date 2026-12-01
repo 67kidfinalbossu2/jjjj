@@ -1,6 +1,6 @@
 # Winter Soul — feature integration
 
-- 22 lazy tabs. **Op Stuff** sits before Aimbot and contains Dragon poses, Dragon targeting/M1/Z, Gravity TP, Pain, and the relocated Kitsune sequence.
+- 23 lazy tabs. **Op Stuff** sits before Aimbot and contains Dragon poses, Dragon targeting/M1/Z, Gravity TP, Pain, and the relocated Kitsune sequence.
 - **Auto Bounty** uses the self-contained engine from the supplied `Sweet-Bounty-fixed.lua`; its start control requires Kitsune. Its timings, target checks, retreat, and attack loops remain in the supplied core. The old standalone interface is excluded.
 - **Tiki Kaitun** uses the supplied controller, including its combat, arena, safety, reconnect, and reporting logic. **Dungeon** uses the newly supplied targeting, boss-room, attack, and room-transition helpers.
 - **Skins** includes the supplied Buddha rainbow behavior and restoration. Its older duplicate in Visuals is removed.
@@ -34,7 +34,7 @@ Local runtime tests validate construction, callbacks, packet arguments/order, sc
 ## Automatic preferences update
 
 - Window dimensions remain unchanged as requested.
-- Dragon target is a live player dropdown, updated on join/leave.
+- Dragon target is a toggle opening an external player list, updated on join/leave.
 - Settings now autosave with a short debounce, flush before re-execution, and automatically restore parameters and last enabled states after character readiness. Saves are read back to detect failed writes. Explicit teleport resume is applied after saved settings.
 - Saved keybinds reconnect to their controls at startup.
 - Flashstep also checks named native Soru action handlers, releases inputs on unload, and provides a status report. It still requires live testing on the affected phone.
@@ -42,3 +42,13 @@ Local runtime tests validate construction, callbacks, packet arguments/order, sc
 ## Desktop navigation
 
 Desktop tabs now have native horizontal scrolling, direct tab input handling and an All tabs menu. Touch navigation and window dimensions are unchanged.
+
+## Fruits and companion update — 2026-12-01
+
+- **Fruits** combines temporary storage quantities, add-missing, equip, eat, selected/random gacha previews, and reset. The selected fruit and quantity use the existing automatic preferences.
+- Storage uses the supplied ItemConfig/ItemReplicationService approach. A single cached catalog scan replaces repeated 3,000-item lookups. Reset restores originals while preserving observed newer replicated quantities; there is no idle storage polling.
+- Equipping creates a local, script-free Tool with the replicated fruit geometry when available. A local grip animation lifts it to the mouth and fades it after a bite. Respawn, unequip, reset and unload cancel it. Real DevilFruit data, skills and inventory remotes are untouched. Missing replicated geometry uses a clearly reported generic prop.
+- Gacha retains the supplied native `SpinGacha` payload and stages a sanitized original model so the game's own final reveal can run. If the native handler or model is unavailable, a bounded local reel and 3D reveal fit the current viewport. An active real spinner is never replaced. Actual native rendering and executor compatibility still need live testing.
+- **Dragon target** matches the Dragon pose toggle/list pattern. The player list lives outside the main UI, updates on joins/departures, reuses buttons and migrates the old saved dropdown selection.
+- The companion now uses a clipped CanvasGroup and proportional 4×4 atlas positioning instead of fixed pixel rectangles. This targets the reported neighboring-frame bleed when the runtime resizes the bitmap; existing expressions and rotations remain.
+- Mobile window dimensions are unchanged. All 16 local suites pass, all 78 production files compile, and the ten supplied gameplay source proofs still match.

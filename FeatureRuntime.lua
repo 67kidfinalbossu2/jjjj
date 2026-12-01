@@ -29,6 +29,50 @@ return function(runtime,window,config)
  end
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
+  if f=='fruit_visuals'then
+   local m=runtime:Load('modules/visuals/fruit_visuals.lua')
+   local selected=window:ResolveControl('Fruit');local quantity=window:ResolveControl('Visual quantity')
+   if key=='fruit'or key=='quantity'then return end
+   if key=='refresh'then
+    local names={};for _,fruit in ipairs(m.GetFruits())do names[#names+1]=fruit.Name end
+    selected:SetOptions(names,selected:Get(),true);window:Notify('Fruits',tostring(#names)..' fruits available.');return
+   end
+   local name=selected:Get();local n=quantity:Get()
+   if key=='add'then m.SetQuantity(name,n)
+   elseif key=='missing'then m.AddMissing(n)
+   elseif key=='equip'then m.Equip(name)
+   elseif key=='eat'then m.Eat()
+   elseif key=='roll'then m.Roll(name)
+   elseif key=='random'then m.RollRandom()
+   elseif key=='reset'then m.ResetAll()end
+   return
+  end
+  if f=='dragon'and key=='panel'then
+   if value and not self.DragonTargets then
+    local players=game:GetService('Players')
+    local selected=window:ResolveControl('Dragon selected player')
+    local function choices(excluded)
+     local values={'None'}
+     for _,player in ipairs(players:GetPlayers())do if player~=players.LocalPlayer and player~=excluded then values[#values+1]=player.Name end end
+     table.sort(values,function(a,b)if a=='None'then return true elseif b=='None'then return false end;return a:lower()<b:lower()end)
+     return values
+    end
+    self.DragonTargets=window:CreateFloatingList({Id='DragonTargets',Name='Dragon target',Items=choices(),Current=selected:Get(),Callback=function(name)
+     selected:Set(name)
+    end,OnClose=function()
+     local control=window:ResolveControl('Dragon target');if control then control:Set(false)end
+    end})
+    local function refresh(excluded)
+     local values=choices(excluded);local current=selected:Get()
+     if not table.find(values,current)then selected:Set('None');current='None'end
+     self.DragonTargets:SetItems(values,current)
+    end
+    window:_connect(players.PlayerAdded,function()refresh()end)
+    window:_connect(players.PlayerRemoving,refresh)
+   end
+   if self.DragonTargets then self.DragonTargets:SetVisible(value)end
+   return
+  end
   if f=='soru'then
    if key=='step'then return runtime:Load('modules/soru/soru_controller.lua').Step()end
    if key=='status'then local d=runtime:Load('modules/soru/soru_controller.lua').GetDiagnostics();window:Notify('Flashstep',d.Path..' · '..(d.MovementObserved and 'movement observed'or 'movement not observed')..(d.Error and(' · '..d.Error)or ''));return end

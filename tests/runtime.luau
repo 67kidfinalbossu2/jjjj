@@ -44,7 +44,7 @@ function Runtime.new(options)
     end
     env.os=setmetatable({clock=function() return now end},{__index=os});env.tick=function() return now end
     env.warn=function(...) if options.verbose then print('WARN',...) end end
-    local eventNames={Event=true,TeleportInitFailed=true,OnTeleport=true,Seated=true,Idled=true,ChildAdded=true,ChildRemoved=true,Destroying=true,AncestryChanged=true,InputBegan=true,InputEnded=true,InputChanged=true,MouseButton1Click=true,Activated=true,MouseEnter=true,MouseLeave=true,FocusLost=true,Focused=true,Changed=true,WindowFocusReleased=true,RenderStepped=true,Heartbeat=true,PlayerAdded=true,PlayerRemoving=true,CharacterAdded=true,CharacterRemoving=true,Stepped=true,JumpRequest=true,AnimationPlayed=true,HealthChanged=true,DescendantAdded=true,DescendantRemoving=true,Completed=true}
+    local eventNames={Unequipped=true,Died=true,Event=true,TeleportInitFailed=true,OnTeleport=true,Seated=true,Idled=true,ChildAdded=true,ChildRemoved=true,Destroying=true,AncestryChanged=true,InputBegan=true,InputEnded=true,InputChanged=true,MouseButton1Click=true,Activated=true,MouseEnter=true,MouseLeave=true,FocusLost=true,Focused=true,Changed=true,WindowFocusReleased=true,RenderStepped=true,Heartbeat=true,PlayerAdded=true,PlayerRemoving=true,CharacterAdded=true,CharacterRemoving=true,Stepped=true,JumpRequest=true,AnimationPlayed=true,HealthChanged=true,DescendantAdded=true,DescendantRemoving=true,Completed=true}
     local methods,meta={},{}
     local allInstances = {}
     function methods:Fire(...)local event=self._events.Event;if event then event:Fire(...)end end
@@ -56,12 +56,46 @@ function Runtime.new(options)
     function methods:FindFirstChild(name,recursive) for _,child in ipairs(recursive and self:GetDescendants() or self._children) do if child.Name==name then return child end end end
     function methods:WaitForChild(name) return self:FindFirstChild(name) end
     function methods:FindFirstChildOfClass(class) for _,child in ipairs(self._children) do if child:IsA(class) then return child end end end
+    function methods:FindFirstChildWhichIsA(class,recursive)
+        for _,child in ipairs(recursive and self:GetDescendants()or self._children)do if child:IsA(class)then return child end end
+    end
+    function methods:Clone()
+        local mapping={}
+        local function copy(source)
+            local target=env.Instance.new(source.ClassName);mapping[source]=target
+            for key,value in pairs(source._properties)do if key~='Parent'and key~='ClassName'and key~='PreviewId'then target[key]=value end end
+            for key,value in pairs(source._attributes)do target:SetAttribute(key,value)end
+            for _,child in ipairs(source:GetChildren())do copy(child).Parent=target end
+            return target
+        end
+        local result=copy(self)
+        for source,target in pairs(mapping)do for key,value in pairs(source._properties)do if mapping[value]then target[key]=mapping[value]end end end
+        return result
+    end
+    function methods:GetPivot()return self.PrimaryPart and self.PrimaryPart.CFrame or env.CFrame.new()end
+    function methods:PivotTo(cf)
+        local delta=cf*self:GetPivot():Inverse()
+        for _,part in ipairs(self:GetDescendants())do if part:IsA('BasePart')then part.CFrame=delta*part.CFrame end end
+    end
+    function methods:GetBoundingBox()
+        local size=env.Vector3.zero
+        for _,part in ipairs(self:GetDescendants())do if part:IsA('BasePart')then size=env.Vector3.new(math.max(size.X,part.Size.X),math.max(size.Y,part.Size.Y),math.max(size.Z,part.Size.Z))end end
+        return self:GetPivot(),size
+    end
+    function methods:GetScale()return self._properties.ModelScale or 1 end
+    function methods:ScaleTo(scale)
+        local ratio=scale/self:GetScale();self.ModelScale=scale
+        for _,part in ipairs(self:GetDescendants())do if part:IsA('BasePart')then part.Size=part.Size*ratio end end
+    end
     function methods:FindFirstAncestorWhichIsA(class) local p=self.Parent;while p do if p:IsA(class) then return p end;p=p.Parent end end
     methods.FindFirstAncestorOfClass=methods.FindFirstAncestorWhichIsA
     function methods:IsA(class)
         if class=='BasePart' then return ({Part=true,MeshPart=true,UnionOperation=true,TrussPart=true,WedgePart=true,CornerWedgePart=true})[self.ClassName] or false end
+        if class=='LuaSourceContainer'then return self.ClassName=='LocalScript'or self.ClassName=='Script'or self.ClassName=='ModuleScript'end
+        if class=='JointInstance'then return self.ClassName=='Weld'or self.ClassName=='Motor6D'end
+        if class=='Constraint'then return self.ClassName=='WeldConstraint'end
         if class=='GuiButton' then return self.ClassName=='TextButton' or self.ClassName=='ImageButton' end
-        if class=='GuiObject' then return ({Frame=true,ScrollingFrame=true,TextButton=true,ImageButton=true,TextLabel=true,ImageLabel=true,TextBox=true})[self.ClassName] or false end
+        if class=='GuiObject' then return ({CanvasGroup=true,ViewportFrame=true,Frame=true,ScrollingFrame=true,TextButton=true,ImageButton=true,TextLabel=true,ImageLabel=true,TextBox=true})[self.ClassName] or false end
         return self.ClassName==class or class=='Instance'
     end
     function methods:GetPropertyChangedSignal(key) self._events[key]=self._events[key] or signal();return self._events[key] end

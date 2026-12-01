@@ -221,11 +221,11 @@ function MikaModule.Spawn(opts)
 
     local ATLAS_NAME = "companion-winter.png"
 
-    local rig = new("Frame", {Name = "ArteAnime", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = z + 1}, actor)
-    local sprite = new("ImageLabel", {Name = "PersonajeAnime", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ImageColor3 = Color3.fromRGB(255, 255, 255), ImageRectSize = Vector2.new(313, 313), ZIndex = z + 2}, rig)
+    local rig = new("CanvasGroup", {Name = "CompanionFrame", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, GroupTransparency = 0, GroupColor3 = Color3.new(1,1,1), ClipsDescendants = true, ZIndex = z + 1}, actor)
+    local sprite = new("ImageLabel", {Name = "CompanionArtwork", Size = UDim2.fromScale(4, 4), Position = UDim2.fromScale(0,-1), ScaleType = Enum.ScaleType.Stretch, BackgroundTransparency = 1, BorderSizePixel = 0, ImageColor3 = Color3.fromRGB(255, 255, 255), ImageRectSize = Vector2.zero, ImageRectOffset = Vector2.zero, ZIndex = z + 2}, rig)
     pet.Rig = rig
     pet.Sprite = sprite
-    pet.Renderer = "SpriteAtlas"
+    pet.Renderer = "NormalizedSpriteGrid"
     pet.Status = "loading"
 
     local function imageFailure(reason)
@@ -250,7 +250,8 @@ function MikaModule.Spawn(opts)
 
     local poseFrames = {wave = 12, happy = 11, think = 13, sleep = 14, angry = 15, surprised = 16, love = 11}
     local lastFrame, lastChange = 5, -1
-    sprite.ImageRectOffset = Vector2.new(0, 313)
+    -- Proportional frame selection survives texture downsampling by the runtime.
+    sprite.Position = UDim2.fromScale(0,-1)
     pet.CurrentFrame = 5
 
     local function renderArtwork(emotion, dx, dy, blink, t)
@@ -266,9 +267,7 @@ function MikaModule.Spawn(opts)
         if emotion == "idle" and not blink and os.clock() - lastChange < 0.1 then return end
         local index = frame - 1
         local column,row=index%4,math.floor(index/4)
-        local x,y=math.floor(column*1254/4),math.floor(row*1254/4)
-        sprite.ImageRectOffset=Vector2.new(x,y)
-        sprite.ImageRectSize=Vector2.new(math.floor((column+1)*1254/4)-x,math.floor((row+1)*1254/4)-y)
+        sprite.Position=UDim2.fromScale(-column,-row)
         lastFrame = frame
         lastChange = os.clock()
         pet.CurrentFrame = frame

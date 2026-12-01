@@ -346,12 +346,26 @@ function Window:CreateFloatingList(options)
         self.Selected=value
         for _,row in ipairs(self.Rows)do row.Button.BackgroundTransparency=row.Value==value and .12 or .68 end
     end
-    for i,value in ipairs(options.Items)do
-        local button=self:_button(scroll,'Choose_'..value,0,(i-1)*40,224,36,function()safe(options.Callback,value);panel:Select(value)end)
-        button.Size=UDim2.new(1,-6,0,36);button:SetAttribute('KeepOpacity',true)
-        local text=self:_text(button,'Choice',value,14,0,196,36,14,medium);text.Size=UDim2.new(1,-28,1,0)
-        panel.Rows[#panel.Rows+1]={Value=value,Button=button}
+    function panel:SetItems(values,current)
+        for i,value in ipairs(values)do
+            local row=self.Rows[i]
+            if not row then
+                row={};self.Rows[i]=row
+                row.Button=self.Window:_button(scroll,'Choice',0,(i-1)*40,224,36,function()
+                    safe(options.Callback,row.Value);panel:Select(row.Value)
+                end)
+                row.Button.Size=UDim2.new(1,-6,0,36);row.Button:SetAttribute('KeepOpacity',true)
+                row.Text=self.Window:_text(row.Button,'Choice','',14,0,196,36,14,medium);row.Text.Size=UDim2.new(1,-28,1,0)
+            end
+            row.Value=value;row.Text.Text=tostring(value);row.Button.Name='Choose_'..tostring(value);row.Button.Visible=true
+        end
+        for i=#values+1,#self.Rows do self.Rows[i].Button.Visible=false end
+        scroll.CanvasSize=U(0,#values*40)
+        local maximum=math.max(0,#values*40-math.max(1,root.Size.Y.Offset-66))
+        scroll.CanvasPosition=V(0,clamp(scroll.CanvasPosition.Y,0,maximum))
+        self:Select(current)
     end
+    panel:SetItems(options.Items,options.Current)
     function panel:Layout()
         local viewport=Workspace.CurrentCamera.ViewportSize
         local topInset=game:GetService('GuiService'):GetGuiInset();local top=math.max(12,topInset.Y+8)
@@ -423,6 +437,7 @@ function Window:LoadConfig()
     end)
     if not ok then return false,'No readable saved configuration was found.'end
     if type(saved)~='table'or saved.Version~=1 or saved.UserId~=Players.LocalPlayer.UserId or saved.GameId~=game.GameId or type(saved.Flags)~='table'then return false,'This configuration does not match your account and game.'end
+    if self.Options.MigrateConfig then local migrated,err=pcall(self.Options.MigrateConfig,saved);if not migrated then return false,'Saved settings could not be migrated.'end end
     self.ConfigLoading=true
     for flag,value in pairs(saved.Flags)do
         if type(flag)=='string'and #flag<=256 and(type(value)=='boolean'or type(value)=='string'or(type(value)=='number'and value==value and math.abs(value)<1e15))then

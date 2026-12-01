@@ -2,7 +2,7 @@
 
 A native Roblox interface inspired by Darling's supplied reference: a frosted gray shell, rounded navigation pills, a tall photo card, and a compact grid. The three original photos are included unchanged.
 
-This is the interface foundation for a complete Blox Fruits script. It includes working UI state, callbacks, themes, notifications, a minimized snowflake launcher, Roblox avatar loading, and account stat bindings. The Monody migration includes 22 tabs and a lazy bridge to its game feature modules and supplied feature cores. Local callback and lifecycle tests pass; actual combat, physics, executor APIs, and asset permissions still require Roblox testing. See VALIDATION.md for the exact scope and exclusions.
+This is the interface foundation for a complete Blox Fruits script. It includes working UI state, callbacks, themes, notifications, a minimized snowflake launcher, Roblox avatar loading, and account stat bindings. The Monody migration includes 23 tabs and a lazy bridge to its game feature modules and supplied feature cores. Local callback and lifecycle tests pass; actual combat, physics, executor APIs, and asset permissions still require Roblox testing. See VALIDATION.md for the exact scope and exclusions.
 
 ## Try the local preview
 

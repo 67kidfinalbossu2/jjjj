@@ -25,5 +25,6 @@
   ],
   "generation": "Built-in image_gen; original character, separate directed expressions.",
   "prompt": "Original cozy anime/chibi woman, silver bob, sage snowflake hair clip, green eyes, ivory high-neck sweater and sage scarf. Transparent 4 by 4 atlas; consistent proportions and baseline. Distinct gaze, blink, smile, wave, thinking, sleeping, determined and surprised frames. No text, borders, checkerboard, neon or watermarks.",
-  "cellNote": "1254/4 is fractional: runtime uses floor-aligned per-frame rectangles, alternating 313 and 314 pixels."
+  "cellNote": "Selection uses row/column fractions of the loaded image. It is independent of source texture resolution and runtime resampling.",
+  "renderer": "Normalized 4x4 image inside a clipped CanvasGroup; no pixel-coordinate atlas sampling."
 }

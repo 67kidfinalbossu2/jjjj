@@ -13,7 +13,7 @@ local function choice(n,f,k,values,index)return item('Dropdown',n,f,k,nil,{Optio
 local function input(n,f,k,d)return item('Input',n,f,k,d or '',{Placeholder='Enter a value'})end
 local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Dragon pose','dragon_pose','enabled'),
- item('Dropdown','Dragon target','dragon','target',nil,{Options={'None'},DefaultIndex=1,LivePlayers=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
+ toggle('Dragon target','dragon','panel'),item('Input','Dragon selected player','dragon','target','None',{Hidden=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
  toggle('Gravity TP','gravity','enabled'),
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
@@ -57,4 +57,16 @@ end
 for i,tab in ipairs(catalog)do if tab.Id=='Aimbot'then table.insert(catalog,i,op);break end end
 for i,tab in ipairs(catalog)do if tab.Id=='PvP'then table.insert(catalog,i+1,bounty);break end end
 catalog[#catalog+1]=tiki
+local fruitNames={'Rocket','Spin','Blade','Spring','Bomb','Smoke','Spike','Flame','Ice','Sand','Dark','Eagle','Diamond','Light','Rubber','Ghost','Magma','Quake','Buddha','Love','Creation','Spider','Sound','Phoenix','Portal','Lightning','Pain','Blizzard','Gravity','Mammoth','T-Rex','Dough','Shadow','Venom','Gas','Spirit','Tiger','Yeti','Magnet','Kitsune','Control','Dragon'}
+table.insert(catalog,6,{Id='Fruits',Name='Fruits',Icon='star',Controls={
+ choice('Fruit','fruit_visuals','fruit',fruitNames),
+ slider('Visual quantity','fruit_visuals','quantity',1,0,100,1),
+ button('Add visual fruit','fruit_visuals','add'),button('Add missing fruits','fruit_visuals','missing'),
+ button('Equip visual fruit','fruit_visuals','equip'),button('Eat visual fruit','fruit_visuals','eat'),
+ button('Roll selected fruit','fruit_visuals','roll'),button('Roll random fruit','fruit_visuals','random'),
+ button('Refresh fruit catalog','fruit_visuals','refresh'),button('Reset visual fruits','fruit_visuals','reset'),
+}})
+for _,tab in ipairs(catalog)do if tab.Id=='Fruits'then
+ for _,control in ipairs(tab.Controls)do control.Section='Fruit visuals'end
+end end
 return catalog

@@ -2,6 +2,14 @@
 return function(Soul,images,catalog,runtimeFactory,options)
     options=options or {}
     local w=Soul:CreateWindow({Name='Darling',Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true})
+    w.Options.MigrateConfig=function(saved)
+        local previous=saved.Flags['OpStuff/Dragon target']
+        if type(previous)=='string'then
+            saved.Flags['OpStuff/Dragon selected player']=previous
+            saved.Flags['OpStuff/Dragon target']=previous~='None'and previous~=''
+            saved.Pages=saved.Pages or {};saved.Pages['OpStuff/Dragon selected player']='Op Stuff'
+        end
+    end
     local runtime=runtimeFactory and runtimeFactory(w) or nil
     local featureValues={};local controlsByName={}
     function w:ResolveControl(name)
@@ -55,6 +63,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
             control=page:CreateButton(base) end
         if control then
             control.SourceItem=item
+            if item.Hidden then control:SetVisible(false)end
             if item.LivePlayers then
                 local function refresh(excluded)
                     local values={'None'}
