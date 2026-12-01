@@ -3,7 +3,7 @@ for _,size in ipairs({{320,700},{390,844},{844,390},{320,480}})do
  local rt=Runtime.new();rt.Services.Workspace.CurrentCamera.ViewportSize=rt.Env.Vector2.new(size[1],size[2])
  local w=rt:Run(fs.readFile('Monody.lua'))(rt:Run(fs.readFile('WinterSoul.lua')),{Rain='rain',Room='room',Night='night'},rt:Run(fs.readFile('MonodyCatalog.lua')),nil,{Preview=true})
  rt.Env.advance(3.2)
- assert(w.Width<=size[1]-16 and w.Height<=size[2]-16,'Window must fit within phone/landscape viewport')
+ assert(w.Width*(w.LayoutScale or 1)<=size[1]-16 and w.Height*(w.LayoutScale or 1)<=size[2]-16,'Window must fit within phone/landscape viewport')
  for _,page in ipairs(w.Pages)do
   w:SelectPage(page.Name)
   if not page.HomeLayout then

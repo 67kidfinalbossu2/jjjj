@@ -52,6 +52,7 @@ local medium = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight
 local bold = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold)
 local function new(class, parent, props)
     local item = Instance.new(class)
+    if item:IsA("GuiObject") or class=="ScreenGui" then item.AutoLocalize=false end
     if item:IsA("GuiObject") then item.BorderSizePixel=0; item.BackgroundTransparency=1; item.ZIndex=1 end
     if item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("TextBox") then
         item.FontFace=font; item.TextSize=16; item.Text=""; item.TextColor3=C(250,249,245)
@@ -148,6 +149,7 @@ function Window:_circle(parent,name,icon,x,y,size,fn,white)
 end
 function Window:SetTheme(theme)
     assert(palettes[theme],"Theme must be Dark or Light")
+    local selector=self.FlagMap.Theme;if selector and selector:Get()~=theme then selector:Set(theme,true)end
     if self.Theme==theme then return end
     self.Theme=theme;self.Palette=palettes[theme]
     local updates={}
@@ -162,10 +164,11 @@ function Window:SetTheme(theme)
 end
 function Window:SetReducedMotion(enabled)
     self.ReducedMotion=enabled==true
+    local selector=self.FlagMap.Motion;if selector and selector:Get()==self.ReducedMotion then selector:Set(not self.ReducedMotion,true)end
     if self.ReducedMotion then for o,t in pairs(self.Tweens) do t:Cancel();for k,v in pairs(self.TweenGoals[o] or {}) do o[k]=v end;self.Tweens[o]=nil;self.TweenGoals[o]=nil end end
     if self.ReducedMotion and self.Intro and self.Intro.Visible then
         self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false
-        self.Main.GroupTransparency=self.Minimized and 1 or 0;self.MainScale.Scale=1
+        self.Main.GroupTransparency=self.Minimized and 1 or 0;self.MainScale.Scale=self.LayoutScale or 1
     end
 end
 function Window:_scrollNav(x,smooth)
@@ -224,14 +227,14 @@ end
 function Window:ReplayEntrance()
     if self.Destroyed or self.Minimized then return end
     self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
-    if self.ReducedMotion then self.Intro.Visible=false;self.Main.GroupTransparency=0;self.MainScale.Scale=1;return end
+    if self.ReducedMotion then self.Intro.Visible=false;self.Main.GroupTransparency=0;self.MainScale.Scale=self.LayoutScale or 1;return end
     self.Intro.Visible=true;self.Intro.GroupTransparency=1;self.IntroScale.Scale=.9;self.IntroIcon.Rotation=-28
-    self.Main.GroupTransparency=1;self.MainScale.Scale=.94
+    self.Main.GroupTransparency=1;self.MainScale.Scale=.94*(self.LayoutScale or 1)
     self:_tween(self.Intro,{GroupTransparency=0},.35);self:_tween(self.IntroScale,{Scale=1},1.7);self:_tween(self.IntroIcon,{Rotation=0},2.2)
     self:_later(2.35,function()
         if self.EntranceVersion~=version or self.Minimized then return end
         self:_tween(self.Intro,{GroupTransparency=1},.3)
-        self:_tween(self.Main,{GroupTransparency=0},.65);self:_tween(self.MainScale,{Scale=1},.65)
+        self:_tween(self.Main,{GroupTransparency=0},.65);self:_tween(self.MainScale,{Scale=self.LayoutScale or 1},.65)
         self:_later(.32,function() if self.EntranceVersion==version then self.Intro.Visible=false end end)
     end)
 end
@@ -300,6 +303,44 @@ function Window:GetDiagnostics()
     for _ in pairs(self.Delays) do pending+=1 end
     return {BuiltPages=built,TotalPages=#self.Pages,Controls=#self.Controls,Instances=#self.Gui:GetDescendants()+1,Connections=#self.Connections,StatConnections=#self.StatsConnections,PendingTasks=pending,FrameLoops=0,Destroyed=self.Destroyed==true}
 end
+function Window:CreateFloatingList(options)
+    self.FloatingLists=self.FloatingLists or {}
+    local id=options.Id or options.Name
+    if self.FloatingLists[id]then return self.FloatingLists[id]end
+    local panel={Window=self,Rows={},Selected=options.Current}
+    local root=self:_surface(self.Gui,'FloatingList_'..id,0,0,250,400,26,'shade',.08);root.ZIndex=35;root.Active=true;self:_border(root,.5);panel.Root=root
+    local header=new('Frame',root,{Name='ListHeader',Size=UDim2.new(1,0,0,52),Active=true})
+    self:_text(header,'ListTitle',options.Name or 'Choose',18,0,170,52,16,medium)
+    self:_circle(header,'Close list','x',204,9,34,function()panel:SetVisible(false);safe(options.OnClose)end)
+    local scroll=new('ScrollingFrame',root,{Name='ListChoices',Position=U(10,54),Size=UDim2.new(1,-20,1,-66),CanvasSize=U(0,#options.Items*40),ScrollingDirection=Enum.ScrollingDirection.Y,ScrollingEnabled=true,Active=true,ScrollBarThickness=3,ClipsDescendants=true})
+    function panel:Select(value)
+        self.Selected=value
+        for _,row in ipairs(self.Rows)do row.Button.BackgroundTransparency=row.Value==value and .12 or .68 end
+    end
+    for i,value in ipairs(options.Items)do
+        local button=self:_button(scroll,'Choose_'..value,0,(i-1)*40,224,36,function()safe(options.Callback,value);panel:Select(value)end)
+        button.Size=UDim2.new(1,-6,0,36);button:SetAttribute('KeepOpacity',true)
+        local text=self:_text(button,'Choice',value,14,0,196,36,14,medium);text.Size=UDim2.new(1,-28,1,0)
+        panel.Rows[#panel.Rows+1]={Value=value,Button=button}
+    end
+    function panel:Layout()
+        local viewport=Workspace.CurrentCamera.ViewportSize
+        local topInset=game:GetService('GuiService'):GetGuiInset();local top=math.max(12,topInset.Y+8)
+        root.Size=U(250,math.max(160,math.min(440,viewport.Y-top-12)))
+        local position=root.Position
+        local x=self.Placed and position.X.Offset or viewport.X-262;local y=self.Placed and position.Y.Offset or math.max(top,48)
+        root.Position=U(clamp(x,8,math.max(8,viewport.X-258)),clamp(y,top,math.max(top,viewport.Y-root.Size.Y.Offset-8)));self.Placed=true
+    end
+    self:_connect(header.InputBegan,function(input)
+        if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+        local start,origin=input.Position,root.Position
+        self.WidgetDrag={Widget=panel,Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Move=function(position)local delta=position-start;root.Position=U(origin.X.Offset+delta.X,origin.Y.Offset+delta.Y);panel:Layout()end}
+    end)
+    function panel:SetVisible(value)root.Visible=value==true;if value then self:Layout()end end
+    function panel:Destroy()root:Destroy();self.Window.FloatingLists[id]=nil end
+    panel:Select(options.Current);panel:Layout();self.FloatingLists[id]=panel;return panel
+end
+
 function Window:_endSliderDrag()
     local drag=self.SliderDrag;self.SliderDrag=nil
     if drag and drag.Scroll and drag.Scroll.Parent then drag.Scroll.ScrollingEnabled=drag.ScrollEnabled end
@@ -312,16 +353,68 @@ function Window:SetMinimized(minimized)
     if minimized then
         if self.Blur then self:_tween(self.Blur,{Size=0},.22) end
         self:_tween(self.Main,{GroupTransparency=1},.22)
-        self:_tween(self.MainScale,{Scale=.97},.22)
+        self:_tween(self.MainScale,{Scale=.97*(self.LayoutScale or 1)},.22)
         self:_later(self.ReducedMotion and 0 or .23,function()
             if self.AnimationVersion==version then self.Main.Visible=false;self.Toggle.Visible=true;self.Toggle.ImageTransparency=0 end
         end)
     else
         self.Toggle.Visible=false;self.Main.Visible=true
         if self.Blur then self:_tween(self.Blur,{Size=self.Options.BackgroundBlur or 8},.4) end
-        self:_tween(self.Main,{GroupTransparency=0},.4);self:_tween(self.MainScale,{Scale=1},.4)
+        self:_tween(self.Main,{GroupTransparency=0},.4);self:_tween(self.MainScale,{Scale=self.LayoutScale or 1},.4)
     end
 end
+local function configPath(self)
+    local player=Players.LocalPlayer
+    return 'WinterSoul/config-'..tostring(player and player.UserId or 0)..'-'..tostring(game.GameId or 0)..'.json'
+end
+function Window:SaveConfig()
+    if type(writefile)~='function'or type(makefolder)~='function'then return false,'This runtime cannot save files.'end
+    local flags,owners={},{}
+    for flag,control in pairs(self.FlagMap)do
+        local value=control.Get and control:Get()
+        if type(value)=='boolean'or type(value)=='string'or(type(value)=='number'and value==value and math.abs(value)<1e15)then
+            flags[flag]=value;owners[flag]=control.Page.Name
+        end
+    end
+    local ok,err=pcall(function()
+        if type(isfolder)~='function'or not isfolder('WinterSoul')then makefolder('WinterSoul')end
+        local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,ReducedMotion=self.ReducedMotion,Blur=self.Options.BackgroundBlur or 8}
+        writefile(configPath(self),game:GetService('HttpService'):JSONEncode(data))
+    end)
+    if not ok then return false,'Could not save settings: '..tostring(err)end
+    return true,'Settings saved on this device.'
+end
+function Window:LoadConfig()
+    if type(readfile)~='function'then return false,'This runtime cannot read saved files.'end
+    local ok,saved=pcall(function()
+        local text=readfile(configPath(self));assert(#text<=524288,'Saved configuration is too large.')
+        return game:GetService('HttpService'):JSONDecode(text)
+    end)
+    if not ok then return false,'No readable saved configuration was found.'end
+    if type(saved)~='table'or saved.Version~=1 or saved.UserId~=Players.LocalPlayer.UserId or saved.GameId~=game.GameId or type(saved.Flags)~='table'then return false,'This configuration does not match your account and game.'end
+    for flag,value in pairs(saved.Flags)do
+        if type(flag)=='string'and #flag<=256 and(type(value)=='boolean'or type(value)=='string'or(type(value)=='number'and value==value and math.abs(value)<1e15))then
+            local page=type(saved.Pages)=='table'and saved.Pages[flag]
+            if type(page)=='string'and self.PageMap[page]then self:EnsurePage(page)end
+        end
+    end
+    local applied,skipped=0,0
+    -- Apply parameters first, then off states, then explicitly requested on states.
+    for phase=1,3 do for flag,value in pairs(saved.Flags)do
+        local control=self.FlagMap[flag]
+        local matches=control and control.Set and control.Get and type(control:Get())==type(value)
+        local turn=matches and(control.Kind=='Toggle'and(value and 3 or 2)or 1)or 0
+        if turn==phase then
+            local success=pcall(function()control:Set(value)end)
+            if success and control:Get()==value then applied+=1 else skipped+=1 end
+        elseif phase==1 and not matches then skipped+=1 end
+    end end
+    if saved.Theme=='Dark'or saved.Theme=='Light'then self:SetTheme(saved.Theme)end
+    if type(saved.ReducedMotion)=='boolean'then self:SetReducedMotion(saved.ReducedMotion)end
+    if type(saved.Blur)=='number'and saved.Blur==saved.Blur then self.Options.BackgroundBlur=clamp(saved.Blur,0,16);if self.Blur then self:_tween(self.Blur,{Size=self.Minimized and 0 or self.Options.BackgroundBlur})end end
+    return true,string.format('Restored %d settings%s.',applied,skipped>0 and(' · '..skipped..' unavailable')or'')
+end
+
 function Window:AddCleanup(callback)
     assert(type(callback)=="function","Cleanup must be a function")
     self.Cleanups[#self.Cleanups+1]=callback;return callback
@@ -329,6 +422,7 @@ end
 function Window:Destroy()
     if self.Destroyed then return end
     self:_endSliderDrag();self:ClearWidgets()
+    for _,panel in pairs(table.clone(self.FloatingLists or {}))do panel:Destroy()end
     self.Destroyed=true
     for i=#self.Cleanups,1,-1 do safe(self.Cleanups[i]) end;table.clear(self.Cleanups)
     for _,c in ipairs(self.Connections) do c:Disconnect() end
@@ -638,9 +732,22 @@ function Window:_layout()
     if self.BatchDepth>0 then self.LayoutDirty=true;return end
     self.LayoutDirty=false
     local viewport=Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or V(1280,800)
+    local fitted=viewport.X>=680 and viewport.Y<520
     local mobile=viewport.X<680
     local width=mobile and math.max(240,viewport.X-20) or math.min(1080,viewport.X-64)
     local height=mobile and math.max(200,viewport.Y-32) or math.min(720,viewport.Y-72,math.max(660,width*.667))
+    local scale=1
+    local safeTop=12
+    if fitted then
+        local topInset=game:GetService('GuiService'):GetGuiInset()
+        safeTop=math.max(UIS.TouchEnabled and 48 or 12,topInset.Y+8)
+        width,height=1280,640
+        scale=math.min((viewport.X-24)/width,(viewport.Y-safeTop-12)/height,1)
+    end
+    self.LayoutScale=scale;self.FittedLandscape=fitted
+    if self.MainScale then self.MainScale.Scale=scale end
+    if self.TweenGoals[self.MainScale]then self.TweenGoals[self.MainScale].Scale=scale end
+    if fitted and self.Main.Position.X.Scale~=0 then self.Main.Position=U(viewport.X/2,safeTop+(viewport.Y-safeTop-12)/2)end
     self.Mobile=mobile;self.Width=width;self.Height=height
     self.Main.Size=U(width,height)
     if self.Toast then
@@ -649,7 +756,7 @@ function Window:_layout()
     end
     local inset=mobile and 16 or 28
     local navY=mobile and 142 or 96
-    if viewport.Y<520 and not mobile then navY=78;height=viewport.Y-24;self.Height=height;self.Main.Size=U(width,height) end
+    if viewport.Y<520 and not mobile and not fitted then navY=78;height=viewport.Y-24;self.Height=height;self.Main.Size=U(width,height) end
     local top=navY+58
     rect(self.Header,0,0,width,mobile and 138 or 78)
     rect(self.Brand, inset,22,mobile and 166 or 184,44)
@@ -698,6 +805,7 @@ function Window:_layout()
     local toastW=math.min(350,viewport.X-32)
     self.Toast.Size=U(toastW,88)
     self.ToastTitle.Size=U(toastW-44,26);self.ToastDescription.Size=U(toastW-44,34)
+    for _,panel in pairs(self.FloatingLists or {})do panel:Layout()end
 end
 function Page:CreateHome(options)
     options=options or {};local w=self.Window
@@ -857,7 +965,7 @@ function WinterSoul:CreateWindow(options)
             if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then
                 local delta=input.Position.X-d.Start
                 if math.abs(delta)>6 then w.NavConsumed=true end
-                if w.NavConsumed then w:_scrollNav(d.Origin-delta,false) end
+                if w.NavConsumed then w:_scrollNav(d.Origin-delta/(w.LayoutScale or 1),false) end
             end
         elseif w.SliderDrag then local d=w.SliderDrag
             if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then d.Move(input.Position) end
@@ -871,7 +979,7 @@ function WinterSoul:CreateWindow(options)
                     local x=d.Origin.X.Scale*viewport.X+d.Origin.X.Offset+delta.X
                     local y=d.Origin.Y.Scale*viewport.Y+d.Origin.Y.Offset+delta.Y
                     if d.Window then
-                        x=clamp(x,w.Width*.5,viewport.X-w.Width*.5);y=clamp(y,w.Height*.5,viewport.Y-w.Height*.5)
+                        x=clamp(x,w.Width*(w.LayoutScale or 1)*.5,viewport.X-w.Width*(w.LayoutScale or 1)*.5);y=clamp(y,w.Height*(w.LayoutScale or 1)*.5,viewport.Y-w.Height*(w.LayoutScale or 1)*.5)
                     else x=clamp(x,8,viewport.X-66);y=clamp(y,8,viewport.Y-66);w.ToggleDragged=true end
                     target.Position=U(x,y)
                 end

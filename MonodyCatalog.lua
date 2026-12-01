@@ -3,7 +3,7 @@ local catalog = {{["Id"]="Home",["Name"]="Home",["Icon"]="house",["Controls"]={{
 
 -- Stable internal IDs keep the original callback routing intact.
 local function item(kind,name,feature,key,default,extra)
- local out={Kind=kind,Name=name,Feature=feature,Key=key,Default=default,Section=feature}
+ local out={Kind=kind,Name=name,Feature=feature,Key=key,Default=default,Section=({dragon_pose='Dragon',dragon='Dragon',gravity='Gravity',pain='Pain',bounty='Auto Bounty',tiki='Tiki Kaitun',dungeon='Dungeon',soru='Flashstep',buddha='Skins',graphics='Graphics'})[feature]or feature}
  for k,v in pairs(extra or {})do out[k]=v end;return out
 end
 local function toggle(n,f,k,d)return item('Toggle',n,f,k,d==true)end
@@ -12,10 +12,9 @@ local function slider(n,f,k,d,min,max,step)return item('Slider',n,f,k,d,{Min=min
 local function choice(n,f,k,values,index)return item('Dropdown',n,f,k,nil,{Options=values,DefaultIndex=index or 1})end
 local function input(n,f,k,d)return item('Input',n,f,k,d or '',{Placeholder='Enter a value'})end
 local op={Id='OpStuff',Name='Op Stuff',Controls={
- toggle('Dragon pose','dragon_pose','enabled'),choice('Pose','dragon_pose','pose',{'Pillar','Ring','Spiral','Helix DNA','Heart','Star','Wave','Ball','Dot','Tornado','Infinity','Flower','Cone','Cube','Zigzag','Halo','EZ','GG EZ','67','Crown','Chaos plane','Chaos 3D','Solid cube','Arrow','Stick man','Sphere coil'}),
- slider('Pose size','dragon_pose','size',45,5,200),slider('Pose speed','dragon_pose','speed',1.5,.1,5,.1),
- input('Dragon target','dragon','target'),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),slider('Z hold','dragon','hold',1.5,.1,5,.1),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
- toggle('Gravity TP','gravity','enabled'),slider('Gravity cooldown','gravity','FCooldown',1.4,.1,8,.1),
+ toggle('Dragon pose','dragon_pose','enabled'),
+ input('Dragon target','dragon','target'),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
+ toggle('Gravity TP','gravity','enabled'),
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
 local bounty={Id='AutoBounty',Name='Auto Bounty',Controls={
@@ -33,7 +32,9 @@ local tiki={Id='TikiKaitun',Name='Tiki Kaitun',Controls={
 for _,tab in ipairs(catalog)do
  local kept={}
  for _,entry in ipairs(tab.Controls)do
-  if tab.Id=='PvP' and (entry.Name=='Kit One Shot' or entry.Name=='M1 Delay' or entry.Name=='Kit One Shot Floating Widget')then
+  if tab.Id=='PvP'and entry.Name=='M1 Delay'then
+   -- Supplied attack timings are fixed, never user-editable here.
+  elseif tab.Id=='PvP' and (entry.Name=='Kit One Shot' or entry.Name=='Kit One Shot Floating Widget')then
    entry.SourceTab='PvP';entry.Section='Kitsune';entry.DisplayName=entry.Name:gsub('Kit One Shot','Kitsune sequence'):gsub('Floating Widget','widget');op.Controls[#op.Controls+1]=entry
   elseif not(tab.Id=='Visuals'and(entry.Name=='Buddha Rainbow Circle'or entry.Name=='Only My Buddha Circle'))and entry.Name~='Interface Language' and not entry.Name:find('Discord',1,true) and not entry.Name:find('TikTok',1,true)then
    entry.DisplayName=entry.DisplayName or entry.Name:gsub('%s*%[Ban Risk%]',''):gsub('Floating Widget','widget'):gsub('One Shot','sequence'):gsub('One%-Shot','sequence')
@@ -54,5 +55,6 @@ for _,tab in ipairs(catalog)do
  end
 end
 for i,tab in ipairs(catalog)do if tab.Id=='Aimbot'then table.insert(catalog,i,op);break end end
-catalog[#catalog+1]=bounty;catalog[#catalog+1]=tiki
+for i,tab in ipairs(catalog)do if tab.Id=='PvP'then table.insert(catalog,i+1,bounty);break end end
+catalog[#catalog+1]=tiki
 return catalog

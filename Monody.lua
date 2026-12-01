@@ -69,6 +69,11 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     page:CreateButton({Name='Replay entrance',Icon='sparkles',Callback=function() w:ReplayEntrance() end})
                     return
                 end
+                if tab.Id=='Config'then
+                    page:CreateSection({Name='Configuration'})
+                    page:CreateButton({Name='Save configuration',Icon='check',Callback=function()local ok,message=w:SaveConfig();w:Notify(ok and 'Saved'or'Configuration',message)end})
+                    page:CreateButton({Name='Load configuration',Icon='rotate-ccw',Callback=function()local ok,message=w:LoadConfig();w:Notify(ok and 'Loaded'or'Configuration',message)end})
+                end
                 if tab.Id=='ScriptHub' then
                     page:CreateSection({Name='Script Hub'})
                     local entries={{'Dragon tools','Op Stuff'},{'Gravity TP','Op Stuff'},{'Pain sequence','Op Stuff'},{'Auto Bounty','Auto Bounty'},{'Tiki Kaitun','Tiki Kaitun'},{'Dungeon','Dungeon'},{'Skins','Skins'}}

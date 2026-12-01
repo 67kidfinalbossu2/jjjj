@@ -263,16 +263,66 @@ Scope:Connect(LocalPlayer.CharacterAdded,setupCharacter)
 
 local nextStep=0
 local stepHeld=false
+local nativeCharacter,nativeHandlers
+local function sourceIsFlashstep(fn)
+ if type(getfenv)~='function'then return false end
+ local ok,env=pcall(getfenv,fn);local owner=ok and env and env.script
+ if not owner then return false end
+ local name=tostring(owner.Name):lower():gsub('[%s_%-]','')
+ return name=='soru'or name:find('flashstep',1,true)~=nil
+end
+local function nativeInputHandlers(character)
+ if nativeCharacter==character and nativeHandlers and #nativeHandlers>0 then return nativeHandlers end
+ nativeCharacter=character;nativeHandlers={}
+ if type(getconnections)=='function'then
+  local ok,connections=pcall(getconnections,UserInputService.InputBegan)
+  if ok then for _,connection in ipairs(connections)do
+   local fn=connection.Function or connection.Callback
+   if type(fn)=='function'and sourceIsFlashstep(fn)then nativeHandlers[#nativeHandlers+1]=fn end
+  end end
+ end
+ return nativeHandlers
+end
+local function activateNativeMobileButton()
+ if type(firesignal)~='function'then return false end
+ local pg=LocalPlayer:FindFirstChildOfClass('PlayerGui');if not pg then return false end
+ for _,object in ipairs(pg:GetDescendants())do
+  if not object:IsA('GuiButton')then continue end
+  local name=object.Name:lower():gsub('[%s_%-]','')
+  if name~='boundactionsoru'and name~='boundactionflashstep'and name~='soru'and name~='flashstep'then continue end
+  local signal=object.Activated
+  if type(getconnections)=='function'then
+   for _,candidate in ipairs({object.MouseButton1Down,object.Activated,object.MouseButton1Click})do
+    local ok,list=pcall(getconnections,candidate);if ok and #list>0 then signal=candidate;break end
+   end
+  end
+  local ok=pcall(firesignal,signal)
+  if ok then Scope.Task.delay(.04,function()pcall(firesignal,object.MouseButton1Up)end);return true end
+ end
+ return false
+end
 function SoruController.Step()
  if os.clock()<nextStep then return false end
  local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
  if not hum or hum.Health<=0 then return false end
  nextStep=os.clock()+.15
+ -- Call only the game's own Soru input handler, preserving its effects/cooldown.
+ local handlers=nativeInputHandlers(char)
+ if #handlers>0 then
+  local changed=Scope:New('BindableEvent')
+  local input={KeyCode=Enum.KeyCode.R,UserInputType=Enum.UserInputType.Keyboard,UserInputState=Enum.UserInputState.Begin,Position=UserInputService:GetMouseLocation(),Delta=Vector3.zero,Changed=changed.Event}
+  input.GetPropertyChangedSignal=function()return changed.Event end
+  input.IsModifierKeyDown=function()return false end
+  local accepted=false
+  for _,fn in ipairs(handlers)do local ok=pcall(fn,input,false);accepted=accepted or ok end
+  Scope.Task.delay(.04,function()input.UserInputState=Enum.UserInputState.End;changed:Fire('UserInputState');changed:Destroy()end)
+  if accepted then SoruController.LastStepPath='Native input handler';return true end
+ end
+ if activateNativeMobileButton()then SoruController.LastStepPath='Native mobile button';return true end
  local vim=game:GetService('VirtualInputManager')
- -- The game's R binding supplies its own flashstep animation, sound and cooldown.
  local ok,err=pcall(function()vim:SendKeyEvent(true,Enum.KeyCode.R,false,game);stepHeld=true end)
  Scope.Task.delay(.04,function()pcall(function()vim:SendKeyEvent(false,Enum.KeyCode.R,false,game);stepHeld=false end)end)
- assert(ok,err);return true
+ assert(ok,'Native Flashstep input is unavailable: '..tostring(err));SoruController.LastStepPath='Keyboard fallback';return true
 end
 function SoruController.Destroy()
  SoruController.InfiniteEnabled=false;SoruController.AimbotEnabled=false;SoruController.SkillComboEnabled=false

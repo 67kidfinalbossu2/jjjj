@@ -47,7 +47,7 @@ return function(runtime,window,config)
   if key=='enabled'then
    if value and (f=='gravity'or f=='bounty'or f=='tiki'or f=='dungeon')then stopOthers(f)end
    if value and f=='dragon_pose' and modules.dragon then modules.dragon.SetEnabled(false);for _,c in ipairs(window.Controls)do if c.Options.FeatureOwner=='dragon'and c.Options.FeatureKey=='enabled'then c:Set(false,true)end end end
-   if value and f=='dragon' and modules.dragon_pose then modules.dragon_pose.SetEnabled(false);for _,c in ipairs(window.Controls)do if c.Options.FeatureOwner=='dragon_pose'and c.Options.FeatureKey=='enabled'then c:Set(false,true)end end end
+   if value and f=='dragon' and modules.dragon_pose then modules.dragon_pose.SetEnabled(false);if self.DragonList then self.DragonList:SetVisible(false)end;for _,c in ipairs(window.Controls)do if c.Options.FeatureOwner=='dragon_pose'and c.Options.FeatureKey=='enabled'then c:Set(false,true)end end end
    if f=='bounty'then
     local m=get(f)
     if value then
@@ -56,6 +56,15 @@ return function(runtime,window,config)
      m.Start()
     else m.Stop()end
    else enabled(f,value)end
+   if f=='dragon_pose'then
+    if value and not self.DragonList then
+     local m=get('dragon_pose')
+     self.DragonList=window:CreateFloatingList({Id='DragonPoses',Name='Dragon poses',Items=m.Names,Current=m.Names[1],Callback=m.Select,OnClose=function()
+      local control=window:ResolveControl('Dragon pose');if control then control:Set(false)end
+     end})
+    end
+    if self.DragonList then self.DragonList:SetVisible(value)end
+   end
    return
   end
   local m=get(f)

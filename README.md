@@ -124,7 +124,7 @@ Tabs build once on demand, dropdown choices build on first expansion, and hidden
 
 The main window and small toast use CanvasGroup for fading. Individual pages use ordinary Frames to avoid a separate offscreen texture for every tab. The original photos, glass compositing, and game blur still consume GPU/memory. Disable `BackgroundBlur` and enable `ReducedMotion` when needed. Roblox device profiling is required before making FPS claims.
 
-Preferences currently last for the window session; disk persistence and game features are separate integration work. Only one Winter Soul window is active at a time.
+Use Config → Save configuration and Load configuration for a local account/game profile. Loading is manual and can restore saved toggles. No saved feature automatically starts when opening the interface. Only one Winter Soul window is active at a time.
 
 ## Credits
 
@@ -160,3 +160,7 @@ Script Hub provides searchable shortcuts to the integrated scripts. See CHANGES.
 ## New controls
 
 Op Stuff contains the supplied Dragon, Gravity and Pain features. Auto Bounty is Kitsune-only; its separate Kitsune sequence remains optional. Tiki Kaitun and Dungeon have dedicated tabs. Keybinds supports keyboard bindings and both shared floating control types. The interface has no language selector. The native flashstep action asks the game to execute R, including its own sounds and animation.
+
+## Phone and quick controls update
+
+Short landscape screens fit the complete desktop composition below Roblox controls. Narrow portrait screens retain vertical scrolling. Dragon pose opens a separate draggable pose list. Op Stuff exposes no cooldown, charge-duration, pose-speed or Kitsune interval control. Auto Bounty sits immediately after PvP. Text objects disable Roblox automatic translation. Soru first tries the native game handler or mobile button, with keyboard input as a fallback; live support depends on executor capabilities.

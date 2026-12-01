@@ -62,3 +62,5 @@ Tab scrolling uses the existing four shared input listeners; no frame loop was a
 See CHANGES.md. New tests cover shared widgets, real keybind dispatch, Script Hub, Pain packet order/cooldown, Gravity hold/release/cooldown, Dragon pose generation and external override restoration, rebuilt visual startup/render/stop, and supplied Dungeon/Bounty/Tiki load/configuration/teardown. Ten critical algorithm spans match the supplied sources after documented ownership normalization. The three-second entrance completes at 3.0 seconds.
 
 The browser preview connection was unavailable during this update; native phone/landscape render and geometry checks were used. This does not claim live Roblox or device testing.
+
+`tests/revision.luau` covers fitted 853×393 touch landscape, fixed timing controls, Auto Bounty placement, untranslated labels, the external Dragon list, explicit configuration persistence, and native Soru handler dispatch. Native game behavior still requires live validation.

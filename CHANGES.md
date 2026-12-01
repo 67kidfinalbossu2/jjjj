@@ -21,3 +21,12 @@ The supplied Gravity config referenced `PostTpLockDuration` without defining it.
 ## Validation limits
 
 Local runtime tests validate construction, callbacks, packet arguments/order, scheduling, cancellation and cleanup. They cannot verify server acceptance, live game cooldowns, anti-cheat responses, avatar/audio permissions or actual phone FPS. Test these in Roblox before treating this as a verified gameplay release.
+
+## Follow-up fixes
+
+- Removed editable Op Stuff timings and moved Auto Bounty directly after PvP.
+- Dragon pose opens a draggable list outside the main window; closing it disables the pose toggle.
+- Short landscape screens now fit a full desktop composition below the Roblox top controls.
+- Disabled automatic localization on native and imported UI objects.
+- Flashstep tries the game’s Soru input handler or native mobile button before keyboard fallback. This still needs live phone testing.
+- Config now has explicit per-account/game Save and Load buttons. Loading settings is manual; saved attack toggles never auto-start on ordinary UI launch.
