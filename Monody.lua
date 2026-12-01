@@ -43,6 +43,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
         end
         if not runtime then error('Feature runtime is unavailable') end
         local ok,err=pcall(function() runtime:Dispatch(tab,item,value) end)
+        if w.Destroyed then return false end
         if not ok then
             if item.Feature=='tiki'or item.Feature=='dungeon'or item.Feature=='bounty'then w:LogAutomation(item.Feature,'ERROR',err)end
             if control and control.Set then local previous=featureValues[item.Name];if previous==nil then previous=item.Default end;control:Set(previous,true) end

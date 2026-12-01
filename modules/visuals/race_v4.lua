@@ -1,6 +1,6 @@
 -- Supplied Race V4 visual sequence, with owned assets and native Winter Soul controls.
 local owned,activeTweens,activeTracks={},{},{}
-local accessoryTween,hudTween
+local accessoryTween
 local generation=0;local savedCamera,savedFOV;local MoveWithSkills=false
 local threadGeneration=setmetatable({},{__mode='k'})
 local nativeTask=task
@@ -124,7 +124,6 @@ local CurrentSelectedRace = "Human"
 local IsV4Active = false
 local PermanentAura = false
 local Enable3DModels = true
-local EnableScreenHUD = true
 local EnableSound = true
 local UseCustomColor = false
 local CustomColor = Color3.fromRGB(255, 255, 255)
@@ -361,8 +360,8 @@ local function attachBodyAura(raceKey)
     fire.LightEmission = 0.85
     fire.LightInfluence = 0
     fire.Size = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 1.2),
-        NumberSequenceKeypoint.new(0.6, 2.5),
+        NumberSequenceKeypoint.new(0, 0.5),
+        NumberSequenceKeypoint.new(0.6, 1.1),
         NumberSequenceKeypoint.new(1, 0)
     })
     fire.Transparency = NumberSequence.new({
@@ -370,8 +369,8 @@ local function attachBodyAura(raceKey)
         NumberSequenceKeypoint.new(0.8, 0.4),
         NumberSequenceKeypoint.new(1, 1)
     })
-    fire.Lifetime = NumberRange.new(0.6, 1.2)
-    fire.Rate = 45
+    fire.Lifetime = NumberRange.new(0.35, 0.65)
+    fire.Rate = 12
     fire.Speed = NumberRange.new(2, 5)
     fire.SpreadAngle = Vector2.new(45, 45)
     fire.EmissionDirection = Enum.NormalId.Top
@@ -384,9 +383,9 @@ local function attachBodyAura(raceKey)
     sparks.Texture = "rbxassetid://258129523"
     sparks.Color = ColorSequence.new(col1)
     sparks.LightEmission = 1
-    sparks.Size = NumberSequence.new(0.6, 0.1)
+    sparks.Size = NumberSequence.new(0.25, 0)
     sparks.Lifetime = NumberRange.new(0.3, 0.7)
-    sparks.Rate = 35
+    sparks.Rate = 8
     sparks.Speed = NumberRange.new(4, 9)
     sparks.SpreadAngle = Vector2.new(180, 180)
     sparks.Parent = attachment
@@ -395,8 +394,8 @@ local function attachBodyAura(raceKey)
     -- Luz Dinámica
     local light = new("PointLight")
     light.Color = col1
-    light.Range = 18
-    light.Brightness = 2.5
+    light.Range = 8
+    light.Brightness = 0.6
     light.Shadows = false
     light.Parent = torso
     table.insert(ActiveEmitters, light)
@@ -414,7 +413,7 @@ local function attachBodyAura(raceKey)
         eyeGlow.LightEmission = 1
         eyeGlow.Size = NumberSequence.new(0.4, 0.1)
         eyeGlow.Lifetime = NumberRange.new(0.15, 0.3)
-        eyeGlow.Rate = 20
+        eyeGlow.Rate = 4
         eyeGlow.Speed = NumberRange.new(0.5, 1)
         eyeGlow.LockedToPart = true
         eyeGlow.Parent = eyeAttach
@@ -425,7 +424,7 @@ local function attachBodyAura(raceKey)
     if EnableSound then
         local sound = new("Sound")
         sound.SoundId = "rbxassetid://18605584930"
-        sound.Volume = 1.2
+        sound.Volume = 0.35
         sound.Looped = true
         sound.RollOffMaxDistance = 100
         sound.RollOffMinDistance = 15
@@ -435,85 +434,6 @@ local function attachBodyAura(raceKey)
     end
 end
 
--- ========================================================================
--- HUD / MEDIDOR DE DESPERTAR V4 EN PANTALLA
--- ========================================================================
-
-local ScreenGuiHUD = nil
-
-local function toggleScreenHUD(enabled, raceKey)
-    if hudTween then hudTween:Cancel();hudTween=nil end
-    if not enabled then
-        if ScreenGuiHUD then
-            pcall(function() ScreenGuiHUD:Destroy() end)
-            ScreenGuiHUD = nil
-        end
-        return
-    end
-
-    local playerGui = LocalPlayer:WaitForChild("PlayerGui", 5)
-    if not playerGui then return end
-
-    if ScreenGuiHUD then
-        ScreenGuiHUD:Destroy()
-    end
-
-    local info = RaceConfig[raceKey] or RaceConfig["Human"]
-    local col = UseCustomColor and CustomColor or info.Color1
-
-    ScreenGuiHUD = new("ScreenGui")
-    ScreenGuiHUD.Name = "ClientV4_AwakeningHUD"
-    ScreenGuiHUD.ResetOnSpawn = false
-    ScreenGuiHUD.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-
-    local vignette = new("ImageLabel")
-    vignette.BackgroundTransparency = 1
-    vignette.Size = UDim2.new(1, 0, 1, 0)
-    vignette.Image = "http://www.roblox.com/asset/?id=7299611278"
-    vignette.ImageColor3 = col
-    vignette.ImageTransparency = 0.55
-    vignette.ScaleType = Enum.ScaleType.Stretch
-    vignette.Parent = ScreenGuiHUD
-
-    local pulseTween = TweenService:Create(vignette, TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-        ImageTransparency = 0.8
-    })
-    hudTween=pulseTween;pulseTween:Play()
-
-    local indicator = new("Frame")
-    indicator.AnchorPoint = Vector2.new(0.5, 1)
-    indicator.Position = UDim2.new(0.5, 0, 1, -85)
-    indicator.Size = UDim2.new(0, 220, 0, 28)
-    indicator.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
-    indicator.BackgroundTransparency = 0.3
-    indicator.BorderSizePixel = 0
-
-    local uiCorner = new("UICorner")
-    uiCorner.CornerRadius = UDim.new(0, 8)
-    uiCorner.Parent = indicator
-
-    local uiStroke = new("UIStroke")
-    uiStroke.Color = col
-    uiStroke.Thickness = 2
-    uiStroke.Parent = indicator
-
-    local label = new("TextLabel")
-    label.Size = UDim2.new(1, 0, 1, 0)
-    label.BackgroundTransparency = 1
-    label.Text = "⚡ " .. string.upper(info.RaceName) .. " V4 PREVIEW"
-    label.TextColor3 = col
-    label.Font = Enum.Font.GothamBold
-    label.TextSize = 13
-    label.Parent = indicator
-
-    indicator.Parent = ScreenGuiHUD
-    ScreenGuiHUD.Parent = playerGui
-end
-
--- ========================================================================
--- FUNCIONES DE TRANSFORMACIÓN Y REINICIO
--- ========================================================================
-
 local function setRaceValues(active,raceKey)
     local char=LocalPlayer.Character;if char then char:SetAttribute("WinterSoulV4Preview",active and raceKey or nil)end
 end
@@ -521,7 +441,7 @@ local function cleanupAll()
     generation+=1;IsV4Active=false;PermanentAura=false
     for tween in pairs(table.clone(activeTweens))do pcall(function()tween:Cancel()end)end;table.clear(activeTweens)
     for _,track in ipairs(activeTracks)do pcall(function()track:Stop(.15)end)end;table.clear(activeTracks)
-    clearAccessories();clearAuras();toggleScreenHUD(false);setRaceValues(false)
+    clearAccessories();clearAuras();setRaceValues(false)
     for object in pairs(table.clone(owned))do pcall(function()object:Destroy()end)end;table.clear(owned)
     if savedCamera and savedFOV then pcall(function()savedCamera.FieldOfView=savedFOV end)end;savedCamera=nil;savedFOV=nil
 end
@@ -627,7 +547,6 @@ local function triggerFullV4Transformation(raceKey, isFast)
     task.delay(isFast and 1.6 or 3.2, function()
         if not isCurrent() then return end
         attachBodyAura(raceKey)
-        toggleScreenHUD(EnableScreenHUD, raceKey)
 
         if raceKey == "Mink" and EffectModule then
             pcall(function() EffectModule.new("RaceAwakenings.LightningRing"):play({ Character = char }) end)
@@ -645,7 +564,6 @@ local function setPermanentV4Mode(active, raceKey)
         setRaceValues(true, raceKey)
         spawnRaceAccessories(raceKey)
         attachBodyAura(raceKey)
-        toggleScreenHUD(EnableScreenHUD, raceKey)
 
         local char = getCharacter()
         if raceKey == "Mink" and EffectModule then
@@ -781,13 +699,13 @@ function API.Select(race)assert(RaceConfig[race],"Unknown visual race");CurrentS
 function API.Play(fast)triggerFullV4Transformation(CurrentSelectedRace,fast==true)end
 function API.SetPermanent(value)setPermanentV4Mode(value,CurrentSelectedRace)end
 function API.SetModels(value)Enable3DModels=value;if IsV4Active then if value then spawnRaceAccessories(CurrentSelectedRace)else clearAccessories()end end end
-function API.SetHUD(value)EnableScreenHUD=value;if IsV4Active then toggleScreenHUD(value,CurrentSelectedRace)end end
-function API.SetSound(value)EnableSound=value;for _,sound in ipairs(ActiveSounds)do sound.Volume=value and 1.2 or 0 end end
+function API.SetHUD()end -- Compatibility for older saved settings; the extra HUD was removed.
+function API.SetSound(value)EnableSound=value;for _,sound in ipairs(ActiveSounds)do sound.Volume=value and .35 or 0 end end
 function API.SetScale(value)WingsScale=math.clamp(tonumber(value)or 1,.5,2);if IsV4Active then spawnRaceAccessories(CurrentSelectedRace)end end
 function API.SetColor(hex)
  hex=tostring(hex):gsub('#','');assert(hex:match('^%x%x%x%x%x%x$'),"Use a six-digit color.")
  CustomColor=Color3.fromRGB(tonumber(hex:sub(1,2),16),tonumber(hex:sub(3,4),16),tonumber(hex:sub(5,6),16))
- if IsV4Active and UseCustomColor then attachBodyAura(CurrentSelectedRace);spawnRaceAccessories(CurrentSelectedRace);toggleScreenHUD(EnableScreenHUD,CurrentSelectedRace)end
+ if IsV4Active and UseCustomColor then attachBodyAura(CurrentSelectedRace);spawnRaceAccessories(CurrentSelectedRace)end
 end
 function API.SetCustom(value)UseCustomColor=value;if IsV4Active then attachBodyAura(CurrentSelectedRace);spawnRaceAccessories(CurrentSelectedRace)end end
 function API.SetMovement(value)MoveWithSkills=value==true end

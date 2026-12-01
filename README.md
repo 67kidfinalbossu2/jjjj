@@ -188,6 +188,17 @@ Streaming Mode combines the supplied self-only/all-player identity covers, overh
 
 ESP adds corner/full boxes, skeletons, minimal tags and overhead labels, plus team filters/head markers and separate NPC, boss, chest and dropped-fruit markers with range/count limits.
 
-Visuals includes the supplied Race V4 sequence and accessories, custom color/scale/HUD/sound controls, race-skill previews, Dragon M1 preview, and boat detection/size/paint/rainbow/reset. V4 previews do not replace real race data. Skill movement is an explicit separate option. Boat resets restore the captured size and appearance.
+Visuals includes the supplied Race V4 sequence and accessories, custom color/scale/sound controls, race-skill previews, Dragon M1 preview, and boat detection/size/paint/rainbow/reset. V4 previews do not replace real race data. Skill movement is an explicit separate option. Boat resets restore the captured size and appearance.
 
 Shop exposes stat reset, race reroll, Cyborg/Ghoul requests and the native Dragon Wizard race request. No shop request runs automatically. The game still decides eligibility, cost and outcome. PvP includes the Project Spooky NPC Magnet at its original 250-stud range, offset and 0.15-second cadence. The subsequently cancelled boost script is excluded.
+
+
+## Fruit previews, Pulse tracker and HUD
+
+Visuals → Fruit skill previews offers Flame eruption, Flame burst, Ice burst, Light arrow and Magma hound. These are finite, local game-effect previews; they do not equip fruit, grant abilities or send attack requests. The existing Dragon M1 visual remains separate. A preview guard prevents repeated overlapping requests. Native particles finish their own short lifetime; temporary Magma anchors are removed after the preview, on respawn and on unload.
+
+PvP starts with NPC Magnet, followed by Pulse tracker. Enabling Pulse tracker creates a draggable floating toggle. It follows for 0.4 seconds, releases for 0.4 seconds, and repeats while enabled. The floating toggle remains available when off and when the main UI is minimized. It shares the original tracker's range, offset and velocity behavior, honors player blacklists, and hands off movement when the original tracker is activated. It does not issue attacks; actual hit acceptance depends on the game.
+
+The extra V4 bottom status panel has been removed. The added aura uses smaller, fewer particles and softer lighting. The transformation animation is unchanged.
+
+HUD controls now call their module directly. Unlock Dragging minimizes the main window and opens the editor above the game; Save, Discard and Reset close editing and restore the window. Discard returns to the positions at the start of that edit. The GitHub loader retries failed/empty downloads up to three times and reports the failing source path. HUD still needs the game's skill or mobile controls to exist; equip a fruit or weapon before editing.

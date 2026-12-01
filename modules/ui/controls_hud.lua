@@ -26,6 +26,12 @@ local ControlsHUD = {
     EditTopBanner = nil,
     OnModeChanged = nil,
 }
+local editPositions={}
+local editLayout
+local function copyLayout(layout)
+    local result={};for key,value in pairs(layout)do result[key]=type(value)=='table'and table.clone(value)or value end
+    return result
+end
 
 _G.Darling_ControlsLayout = _G.Darling_ControlsLayout or {}
 
@@ -197,6 +203,7 @@ local function loadControlsLayoutFromFile()
                 ControlsHUD.GlobalScale = globalScale
 
                 for _, btn in ipairs(getBloxFruitsControlButtons()) do
+                    if not ControlsHUD.OriginalLayout[btn.Name]then ControlsHUD.OriginalLayout[btn.Name]=btn.Position end
                     local saved = _G.Darling_ControlsLayout[btn.Name]
                     if saved then
                         if saved.scaleX and saved.scaleY then
@@ -226,13 +233,9 @@ local function cancelEditControlsMode()
         ControlsHUD.EditTopBanner.Visible = false
     end
 
-    for name, pos in pairs(ControlsHUD.OriginalLayout) do
-        for _, b in ipairs(getBloxFruitsControlButtons()) do
-            if b.Name == name then
-                b.Position = pos
-            end
-        end
-    end
+    for button,pos in pairs(editPositions)do if button.Parent then button.Position=pos end end
+    if editLayout then _G.Darling_ControlsLayout=editLayout end
+    editPositions={};editLayout=nil
 
     if ControlsHUD.OnModeChanged then
         pcall(ControlsHUD.OnModeChanged, false, "discarded")
@@ -241,6 +244,7 @@ end
 ControlsHUD.CancelEdit = cancelEditControlsMode
 
 local function setEditControlsMode(enabled)
+    if enabled and ControlsHUD.IsEditing then return end
     ControlsHUD.IsEditing = enabled
     cleanupHudOverlays()
 
@@ -249,11 +253,13 @@ local function setEditControlsMode(enabled)
             ControlsHUD.EditTopBanner.Visible = false
         end
         saveControlsLayoutToFile()
+        editPositions={};editLayout=nil
         if ControlsHUD.OnModeChanged then
             pcall(ControlsHUD.OnModeChanged, false, "saved")
         end
         return
     end
+    editPositions={};editLayout=copyLayout(_G.Darling_ControlsLayout)
 
     local overlayGui = ControlsHUD.EditOverlayGui
     if not overlayGui or not overlayGui.Parent then
@@ -261,6 +267,7 @@ local function setEditControlsMode(enabled)
         sg.Name = "Darling_HUDOverlay"
         sg.ResetOnSpawn = false
         sg.IgnoreGuiInset = true
+        sg.DisplayOrder = WinterSoulWindow.Gui.DisplayOrder + 10
         safeParent(sg)
         ControlsHUD.EditOverlayGui = sg
         overlayGui = sg
@@ -269,8 +276,9 @@ local function setEditControlsMode(enabled)
     if not ControlsHUD.EditTopBanner or not ControlsHUD.EditTopBanner.Parent then
         local bar = Scope:New("Frame")
         bar.Name = "TopBanner"
-        bar.Size = UDim2.new(0, 440, 0, 42)
-        bar.Position = UDim2.new(0.5, -220, 0, 15)
+        local width=math.min(440,Workspace.CurrentCamera.ViewportSize.X-24)
+        bar.Size = UDim2.new(0, width, 0, 42)
+        bar.Position = UDim2.new(0.5, -width/2, 0, 15)
         bar.BackgroundColor3 = Color3.fromRGB(14, 14, 18)
         bar.BackgroundTransparency = 0.15
         bar.BorderSizePixel = 0
@@ -296,6 +304,7 @@ local function setEditControlsMode(enabled)
         lbl.TextSize = 11.5
         lbl.TextColor3 = Color3.fromRGB(240, 240, 250)
         lbl.TextXAlignment = Enum.TextXAlignment.Left
+        lbl.Visible = width >= 400
         lbl.Parent = bar
 
         local cancelBtn = Scope:New("TextButton")
@@ -368,6 +377,7 @@ local function setEditControlsMode(enabled)
     local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
 
     for _, btn in ipairs(targetButtons) do
+        editPositions[btn]=btn.Position
         if not ControlsHUD.OriginalLayout[btn.Name] then
             ControlsHUD.OriginalLayout[btn.Name] = btn.Position
         end
@@ -439,8 +449,7 @@ local function setEditControlsMode(enabled)
         local c1 = Scope:Connect(ov.InputBegan,function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
                 dragging = true
-                local mPos = UserInputService:GetMouseLocation()
-                dragStart = Vector3.new(mPos.X, mPos.Y, 0)
+                dragStart = input.Position
                 startBtnPos = btn.Position
                 startOvPos = ov.Position
             end
@@ -448,8 +457,7 @@ local function setEditControlsMode(enabled)
 
         local c2 = Scope:Connect(UserInputService.InputChanged,function(input)
             if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-                local mPos = UserInputService:GetMouseLocation()
-                local curPos = Vector3.new(mPos.X, mPos.Y, 0)
+                local curPos = input.Position
                 local deltaX = curPos.X - dragStart.X
                 local deltaY = curPos.Y - dragStart.Y
                 btn.Position = UDim2.new(
@@ -490,6 +498,9 @@ end
 ControlsHUD.SetEditMode = setEditControlsMode
 
 local function resetControlsLayout()
+    ControlsHUD.IsEditing=false
+    cleanupHudOverlays();editPositions={};editLayout=nil
+    if ControlsHUD.EditTopBanner then ControlsHUD.EditTopBanner.Visible=false end
     for _, path in ipairs(getLayoutConfigPaths()) do
         if isfile and isfile(path) and delfile then
             pcall(function() delfile(path) end)
@@ -552,9 +563,8 @@ pcall(function()
     end
 end)
 
-task.spawn(function()
-    task.wait(1.5)
-    loadControlsLayoutFromFile()
-end)
+loadControlsLayoutFromFile()
+
+Scope.Hooks[#Scope.Hooks+1]=function()if ControlsHUD.IsEditing then cancelEditControlsMode()else cleanupHudOverlays()end end
 
 return ControlsHUD

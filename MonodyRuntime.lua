@@ -140,8 +140,13 @@ return function(window,config)
             globals.TikiKaitunResume=real.TikiKaitunResume;real.TikiKaitunResume=nil
             globals.TikiKaitunSource="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeTiki=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/wintersoul002x/justme/main/Loader.lua'))()"
         end
-        local ok,result=pcall(function() return compile(read(folder..'/'..path),path,env)() end)
+        local ok,result=pcall(function()
+            local source=read(folder..'/'..path)
+            assert(not self.Destroyed,'Winter Soul was closed while downloading '..path)
+            return compile(source,path,env)()
+        end)
         if not ok then if channel then window:LogAutomation(channel,'ERROR',result)end;scope:Destroy();error(result,0) end
+        if self.Destroyed then scope:Destroy();error('Winter Soul has been destroyed',0)end
         assert(result~=nil,'Module returned no API: '..path)
         if (path=='modules/supplied/dragon.lua'or path=='modules/supplied/dragon_pose.lua')and type(result)=='table'then
             for key,fn in pairs(result)do if type(fn)=='function'then result[key]=function(...)
@@ -332,6 +337,7 @@ return function(window,config)
         assert(not self.Destroyed,'Winter Soul has been destroyed')
         if item.Feature then
             if not self.Features then local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope;self.Features=compile(read(folder..'/FeatureRuntime.lua'),'WinterSoulFeatures',self:Environment(scope))()(self,window,config)end
+            assert(not self.Destroyed,'Winter Soul has been destroyed')
             local result=self.Features:Invoke(tab,item,value);self.Values[item.Name]=value;return result
         end
         if item.SourceTab then local original=table.clone(item);original.SourceTab=nil;return self:Dispatch({Id=item.SourceTab},original,value)end

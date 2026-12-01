@@ -98,3 +98,14 @@ All 19 local Luau suites pass; all 80 production files compile. Both complete or
 - Added NPC Magnet from Project Spooky without its unrelated features, preserving range, destination offset and cadence. It stops scheduling when disabled.
 
 All 21 local Luau suites pass; 88 production files compile. Native game effects, asset availability, server acceptance and actual capture/privacy coverage still require live Roblox testing. Existing critical gameplay and complete fruit-body proofs remain intact.
+
+
+## Pulse tracker, fruit previews and HUD loading
+
+- Added a separate Pulse tracker with a shared floating toggle, fixed 0.4-second follow/release phases, retained target lock, blacklist/range/life checks, bounded phase subscriptions and immediate cancellation. Normal and pulse tracking hand off movement; both restore captured collision settings when stopping.
+- Added five source-backed native fruit-effect previews under Visuals. Game clock fields and native payload geometry follow the supplied local effect source. Repeated clicks are guarded; preview anchors are owned and cleaned. Existing Dragon M1 and attack algorithms are unchanged.
+- Removed the added V4 status HUD and its infinite vignette tween. Reduced supplemental aura particle size/rate/lifetime, glow and sound volume; kept the working transformation sequence. NPC Magnet is first in PvP.
+- Verified every production file from the previous pinned release is present in GitHub's tree, including both HUD files. HUD controls now use the direct native bridge, minimize the main window during editing, restore it when done, and render above it. Touch dragging uses the input position. Discard restores the latest edit snapshot, Reset closes overlays, and saved layouts load before editing, preserving default positions for Reset.
+- The loader retries failed/empty HTTP responses and retains the source path in errors. A failed lazy module download rolls back its toggle and remains retryable.
+
+Validation: 23 local Luau suites; 90 production files compile; all ten critical source proofs and both complete original Fruits-body proofs pass. Native effect appearance, physics and accepted hit rates still require Roblox testing.

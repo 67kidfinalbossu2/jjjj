@@ -58,6 +58,26 @@ return function(runtime,window,config)
  end
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
+  if f=='controls_hud'then
+   if key=='lock'then window.WidgetsLocked=value==true;runtime.Globals.DarlingX.LockWidgets=value==true;return end
+   local m=runtime:Load('modules/ui/controls_hud.lua')
+   if not self.HUDConnected then
+    self.HUDConnected=true
+    m.OnModeChanged=function(active)
+     if window.Destroyed then return end
+     local c=window:ResolveControl('Unlock Dragging (Edit Controls)');if c and c:Get()~=active then c:Set(active,true)end
+     if active then self.HUDWasMinimized=window.Minimized==true;window:SetMinimized(true)
+     elseif self.HUDWasMinimized~=nil then window:SetMinimized(self.HUDWasMinimized);self.HUDWasMinimized=nil end
+    end
+   end
+   if key=='edit'then
+    if value then assert(#m.GetButtons()>0,'No game skill or mobile controls are available yet. Equip a fruit or weapon and try again.')end
+    m.SetEditMode(value)
+   elseif key=='save'then m.SetEditMode(false)
+   elseif key=='discard'then m.CancelEdit()
+   elseif key=='reset'then m.ResetLayout()end
+   return
+  end
   if f=='streaming'then
    local m=runtime:Load('modules/utility/streaming_mode.lua')
    if key=='enabled'then m.SetEnabled(value)elseif key=='status'then window:Notify('Streaming Mode',m.GetStatus())else m.SetOption(key,value)end;return
@@ -77,6 +97,8 @@ return function(runtime,window,config)
    elseif methods[key]then m[methods[key]](value)else m.Skill(key)end;return
   end
   if f=='dragon_visual'then local m=runtime:Load('modules/visuals/dragon_m1.lua');if key=='play'then m.Play()else m.Reset()end;return end
+  if f=='fruit_visual'then local m=runtime:Load('modules/visuals/fruit_skills.lua');if key=='select'then m.Select(value)else m.Play()end;return end
+  if f=='pulse_tracker'then local m=runtime:Load('modules/pvp/pulse_tracker.lua');m.AttachControl(window:ResolveControl('Pulse tracker'));m.SetEnabled(value);return end
   if f=='npc_magnet'then runtime:Load('modules/combat/npc_magnet.lua').SetEnabled(value);return end
   if f=='esp_options'then
    local m=runtime:Load('modules/esp/esp_pvp.lua');if key=='DepthMode'then m.DepthMode=value=='Occluded'and Enum.HighlightDepthMode.Occluded or Enum.HighlightDepthMode.AlwaysOnTop else m[key]=value end;return

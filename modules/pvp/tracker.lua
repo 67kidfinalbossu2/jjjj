@@ -23,6 +23,14 @@ local floatBtn = nil
 local fStroke = nil
 local trackerConn = nil
 local trackerLockedChar = nil
+local collisionRoot, collisionBefore
+local function restoreCollision()
+    if collisionRoot and collisionRoot.Parent then
+        local noclip=WinterSoulWindow:ResolveControl("Noclip Wallpass")
+        if not(noclip and noclip:Get())then collisionRoot.CanCollide=collisionBefore end
+    end
+    collisionRoot=nil;collisionBefore=nil
+end
 
 local function isPlayerBlacklisted(player)
     if not player then return false end
@@ -103,6 +111,7 @@ end
 
 local function stopTracker()
     Tracker.StickEnabled = false
+    restoreCollision()
     trackerLockedChar = nil
     if trackerConn then
         trackerConn:Disconnect()
@@ -127,7 +136,8 @@ local function startTrackingLoop()
 
         local char = LocalPlayer.Character
         local myHRP = char and char:FindFirstChild("HumanoidRootPart")
-        if not myHRP then return end
+        if not myHRP then restoreCollision();return end
+        if collisionRoot~=myHRP then restoreCollision();collisionRoot=myHRP;collisionBefore=myHRP.CanCollide end
 
         myHRP.CanCollide = false
 
@@ -179,6 +189,7 @@ end
 function Tracker.CreateWidget()
     if trackerGui then trackerGui:Destroy()end
     trackerGui=WinterSoulWindow:CreateWidget({Id='Tracker',Label='Tracker',Type='Toggle',Default=Tracker.StickEnabled,Callback=function(value)
+        if value and _G.WinterSoulPulseTracker then _G.WinterSoulPulseTracker.SetEnabled(false)end
         Tracker.StickEnabled=value
         if value then startTrackingLoop()else stopTracker()end
     end})
@@ -204,5 +215,7 @@ function Tracker.SetEnabled(state)
     end
 end
 
+Tracker.Destroy=Tracker.RemoveWidget
+Scope.Hooks[#Scope.Hooks+1]=Tracker.RemoveWidget
 _G.DarlingX_Tracker = Tracker
 return Tracker

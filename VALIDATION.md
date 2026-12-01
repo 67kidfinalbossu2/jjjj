@@ -112,3 +112,15 @@ The supplied Home portrait was copied byte-for-byte. No new raster image was gen
 - Existing automation checks exercise every new player ESP style and head marker. Organization/loader tests cover the 25-tab order and lazy startup. All prior source parity checks continue to pass.
 
 The source-derived Draco request comes from the local `ReplicatedStorage.DialoguesList.NPCs.DragonWizard` dump; no guessed endpoint is used. Shop tests call mocked remotes and make no live purchase. Tests do not establish account eligibility, mesh/audio permissions, native VFX correctness or protection of every streaming overlay.
+
+
+## Pulse tracking, fruit skills and remote HUD loading
+
+23 local suites pass; 90 production files compile. All critical source and complete original Fruits-body parity proofs remain unchanged.
+
+- `tests/pulse_visuals.luau` exercises exact 0.4-second phases, the native main/floating toggle, target lock and blacklist checks, root collision restoration, respawn, normal-tracker handoff, 120 phase changes with bounded subscriptions, five native effect payloads/clock/geometry, duplicate-preview rejection, temporary-anchor cleanup and the removed V4 HUD. These tests do not simulate server hit acceptance.
+- `tests/hud_loader.luau` uses the actual Loader and default compiler/environment path with a controlled HTTP fixture. It exercises two failed requests followed by success, a complete failed download and retry, lazy source fetching, editor DisplayOrder, main-window minimize/restore, touch dragging, saved edit snapshots, reset, widget locking, closing during a pending download and listener cleanup.
+- GitHub's public tree for the previous pinned runtime contained every one of its 88 production sources, including `factories/HUD.lua` and `modules/ui/controls_hud.lua`; both public HUD files matched the local bytes. The user's device-specific download failure has not been reproduced against a live Roblox executor. Retries and explicit path errors improve recovery and diagnosis.
+- Fruit schemas were checked against the user's local game-source dump: `Effect.Container.FlameEruption`, `FlameExplosionMesh`, `IceRockExplosion`, `LightArrow` and `MagmaC`. No source dump is bundled. Local previews call the native effect player, use the native MasterClock where required, and never write fruit ownership or send attack requests. Native game-owned effect particles finish their existing lifetimes; the wrapper only owns its temporary Magma anchor.
+
+V4 transformation logic remains unchanged following the user's correction that its animation works. Supplemental aura reductions and HUD removal are code-verified; their appearance still needs a live in-game check. No screenshot or live Roblox performance claim is implied.

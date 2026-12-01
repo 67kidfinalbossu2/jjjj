@@ -5,9 +5,14 @@ local config = (getgenv and getgenv().WinterSoulConfig) or {}
 assert(type(loadstring) == "function", "Winter Soul requires loadstring support.")
 local sources = {}
 local function fetch(path)
-    local ok, body = pcall(function() return game:HttpGet(base .. path) end)
-    assert(ok and type(body) == "string" and #body > 0, "Winter Soul download failed: " .. path)
-    return body
+    local lastError
+    for attempt=1,3 do
+        local ok, body = pcall(function() return game:HttpGet(base .. path) end)
+        if ok and type(body)=="string" and #body>0 then return body end
+        lastError=ok and "Empty response" or tostring(body)
+        if attempt<3 then task.wait(.2*attempt) end
+    end
+    error("Winter Soul download failed: " .. path .. " (3 attempts). " .. tostring(lastError):sub(1,180),0)
 end
 local function read(path)
     path = path:gsub("^WinterSoul/", "")
