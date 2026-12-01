@@ -74,3 +74,13 @@ All 17 local suites pass and all 79 production Luau files compile. Native game c
 - Seven real palettes: Dark, Light, Obsidian, Midnight, Rose, Frost and Latte. Theme save/load supports every palette. Moved settings and old Players/Dungeon page names are migrated or aliased.
 
 This supersedes the previous fruit integration and its equip/eat behavior. Original gameplay source proofs remain unchanged. Live rendering and available opponent data still depend on Roblox/game replication.
+
+## Fruit presentation, automation logs and Home portrait — 2026-12-01
+
+- Both original fruit tools now receive a Winter Soul presentation adapter: rounded glass surfaces, the same fonts/palettes, snowflake header, compact uniform actions, centered quantities, larger fruit icons and readable gacha cards. Responsive layouts keep their list and footer separate; minimize, drag, close/reopen and entrance motion remain usable. Geometry is cached so dragging does not repeatedly lay out every fruit row.
+- The adapter runs after the complete original bodies. Storage quantities, filters, native gacha protocol, reveal, timing and callbacks are unchanged. No equip/eat additions return.
+- Tiki Kaitun, Dungeons and Auto Bounty have timestamped activity panels with Copy/Clear, duplicate folding and a 100-entry limit per controller. Display refresh is limited to five times per second and pauses for inactive/minimized pages while collection continues. URL/token strings are redacted from diagnostic text.
+- Bounty forwards its existing OnLog stream; Tiki forwards its existing UI notification hook. Tiki and Dungeon sample read-only progress once per second while enabled, and report changed phases, rooms, targets, recovery and errors. Existing scoped worker failures are recorded. Stopping or handing off cancels the corresponding monitor. The Bounty handoff now uses its actual Start/Stop API.
+- The supplied monochrome portrait replaces only the lower-right Home card. Existing Rain/Room/Night assets remain in their other positions. The new image has its own optional HomePortrait asset override and release-specific local cache.
+
+All 19 local Luau suites pass; all 80 production files compile. Both complete original fruit bodies and the ten supplied gameplay proofs still match after the documented ownership normalization. Live Roblox rendering remains a separate validation step.

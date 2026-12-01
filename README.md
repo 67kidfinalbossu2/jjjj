@@ -1,6 +1,6 @@
 # Winter Soul — by Darling
 
-A native Roblox interface inspired by Darling's supplied reference: a frosted gray shell, rounded navigation pills, a tall photo card, and a compact grid. The three original photos are included unchanged.
+A native Roblox interface inspired by Darling's supplied reference: a frosted gray shell, rounded navigation pills, a tall photo card, and a compact grid. The supplied photos and lower-right Home portrait are included as separate assets.
 
 This is the interface foundation for a complete Blox Fruits script. It includes working UI state, callbacks, themes, notifications, a minimized snowflake launcher, Roblox avatar loading, and account stat bindings. The Monody migration includes 23 tabs and a lazy bridge to its game feature modules and supplied feature cores. Local callback and lifecycle tests pass; actual combat, physics, executor APIs, and asset permissions still require Roblox testing. See VALIDATION.md for the exact scope and exclusions.
 
@@ -28,7 +28,9 @@ The loader pins runtime sources to one release, keeps source downloads in memory
 
 ## Fruits
 
-**Fruit storage editor** and **Gacha simulator** run the two supplied original scripts. Their original storage, quantity controls, native gacha and fallback reveal logic are retained. Only window reopening and resource ownership are adapted. The added equip/eat props and custom replacement fruit browser are removed.
+**Fruit storage editor** and **Gacha simulator** run the two supplied original scripts. Their original storage, quantity controls, native gacha and fallback reveal logic are retained. A presentation adapter supplies matching rounded glass windows, responsive lists/cards, native fonts and theme colors; the original callbacks and algorithms stay intact. The added equip/eat props and custom replacement fruit browser are removed.
+
+Activity logs are available in **Tiki Kaitun**, **Dungeons**, and **Auto Bounty**. Each panel keeps the latest 100 entries with timestamps and Copy/Clear controls. Bounty uses its original event log; Tiki/Dungeon report controller progress and errors without changing attack timing.
 
 ## Player List and appearance
 

@@ -92,3 +92,13 @@ The native game spinner, held-prop alignment across actual avatar rigs and the r
 `tests/original_fruits.luau` exercises the supplied storage maintenance/reset and close/reopen, original native gacha payload, supplied fallback reveal, teardown and absence of equip props. `tests/fruit_source_parity.py` compares **both complete script bodies** to their supplied originals after ownership and reopen normalization. The earlier custom fruit module and browser tests are removed with that implementation. The original ten gameplay proofs still match.
 
 These checks use mocked services. They do not establish live device performance or access to inventory that the server does not replicate. Full-body view, native original fruit windows and opponent fields still need an in-game check. Main mobile window dimensions remain unchanged.
+
+## Fruit presentation and automation logs
+
+19 Luau suites pass and 80 production files compile. The fruit-body parity check still compares both complete original bodies; styling is appended outside those bodies.
+
+- `tests/original_fruits.luau` also verifies the redesigned original windows at 320×700, 390×844, 853×393 and 1440×960, centered quantities, footer clearance, native minimize/reopen, palettes and original plus-button callbacks.
+- `tests/automation_logs.luau` checks native panel rendering, changed-phase/target/room reporting, controller handoff/stop, duplicate folding, bounded history, worker errors, URL redaction and Clear. `tests/automation.luau` verifies forwarding from the actual extracted Bounty notification/log source.
+- `tests/loader.luau` checks the fourth photo's cache, correct lower-right assignment, unchanged Rain usage and the existing asset-ID-only fallback.
+
+The supplied Home portrait was copied byte-for-byte. No new raster image was generated. These are local mocked runtime/geometry checks, not screenshots from a live Roblox session.

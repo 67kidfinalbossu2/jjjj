@@ -119,13 +119,19 @@ return function(window,config)
         if path=='modules/utility/music_engine.lua' then return self:Music() end
         if self.Modules[path] then return self.Modules[path].Value end
         local scope=Scope.new();local env=self:Environment(scope)
+        local channel=({['modules/supplied/tiki.lua']='tiki',['modules/supplied/dungeon.lua']='dungeon',['modules/supplied/bounty.lua']='bounty'})[path]
+        if channel then
+            env.AutomationLog=function(level,message)window:LogAutomation(channel,level,message)end
+            scope.OnError=function(message)window:LogAutomation(channel,'ERROR',message)end
+            window:LogAutomation(channel,'INFO','Loading controller.')
+        end
         if path=='modules/supplied/tiki.lua'then
             local real=base.getgenv and base.getgenv()or {}
             globals.TikiKaitunResume=real.TikiKaitunResume;real.TikiKaitunResume=nil
             globals.TikiKaitunSource="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeTiki=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/wintersoul002x/justme/main/Loader.lua'))()"
         end
         local ok,result=pcall(function() return compile(read(folder..'/'..path),path,env)() end)
-        if not ok then scope:Destroy();error(result,0) end
+        if not ok then if channel then window:LogAutomation(channel,'ERROR',result)end;scope:Destroy();error(result,0) end
         assert(result~=nil,'Module returned no API: '..path)
         if (path=='modules/supplied/dragon.lua'or path=='modules/supplied/dragon_pose.lua')and type(result)=='table'then
             for key,fn in pairs(result)do if type(fn)=='function'then result[key]=function(...)
@@ -134,6 +140,17 @@ return function(window,config)
         end
         self.Modules[path]={Value=result,Scope=scope}
         if path=='modules/supplied/bounty.lua' and result.OnNotify then result.OnNotify(function(text)notify('Auto Bounty',text)end)end
+        if channel=='bounty'and result.OnLog and result.GetLogs then
+            local lastEntry,lastCount
+            local function flush()
+                local entries=result.GetLogs();local entry=entries[#entries]
+                if not entry then lastEntry=nil;lastCount=0;return end
+                if entry~=lastEntry or entry.Count~=lastCount then
+                    window:LogAutomation('bounty',entry.Kind,entry.Message);lastEntry=entry;lastCount=entry.Count
+                end
+            end
+            result.OnLog(flush);flush()
+        end
         for key,value in pairs(self.Pending[path] or {}) do result[key]=value end;self.Pending[path]=nil
         return result
     end

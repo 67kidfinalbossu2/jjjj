@@ -43,6 +43,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
         if not runtime then error('Feature runtime is unavailable') end
         local ok,err=pcall(function() runtime:Dispatch(tab,item,value) end)
         if not ok then
+            if item.Feature=='tiki'or item.Feature=='dungeon'or item.Feature=='bounty'then w:LogAutomation(item.Feature,'ERROR',err)end
             if control and control.Set then local previous=featureValues[item.Name];if previous==nil then previous=item.Default end;control:Set(previous,true) end
             w:Notify('Feature unavailable',tostring(err):sub(1,170));return false
         end
@@ -185,6 +186,8 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     page:CreateButton({Name='Remove floating controls',Icon='x',Callback=function()w:ClearWidgets()end})
                     return
                 end
+                local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty'}
+                if logChannels[tab.Id]then page:CreateAutomationLog({Channel=logChannels[tab.Id]})end
                 local section
                 for _,item in ipairs(tab.Controls) do
                     if item.Name=='Launch Universal YouTube Player' or item.Name=='Show Top Music Bar' or item.Name=='Interface Language' or item.Name:find('Discord') or item.Name:find('TikTok') then continue end

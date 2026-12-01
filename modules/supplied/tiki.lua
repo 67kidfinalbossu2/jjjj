@@ -1969,7 +1969,7 @@ function ctx.SaveWebhook(url,interval)
     report.Tick();saveSettings(true)
     return true,url==""and "Reports disabled"or "Webhook settings saved"
 end
-ctx.UI={Log=function()end,Refresh=function()end,Destroy=function()end}
+ctx.UI={Log=function(_,message)if AutomationLog then AutomationLog('INFO',message)end end,Refresh=function()end,Destroy=function()end}
 controller.UI=ctx.UI;window=ctx.UI
 masterToggle={Set=function(_,value)ctx.SetFarming(value)end}
 controller.SetEnabled=ctx.SetFarming;controller.SetWeapon=ctx.SetWeapon;controller.SaveWebhook=ctx.SaveWebhook

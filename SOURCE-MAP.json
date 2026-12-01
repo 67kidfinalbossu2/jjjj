@@ -41,7 +41,7 @@
         "bytes": 5110
       }
     ],
-    "moduleSha256": "22c6fd7e852ac72a9bf4669ba3d4e5e4884fc781865d1c5bda66f745e19e829c"
+    "moduleSha256": "58b1e849de186d1941987d97a2f3ed127e4abbddb1f21db39263031c56f1c59a"
   },
   "buddha": {
     "sha256": "1083e0870e10a609b2b4cb8ad9d249a0a430e79ecd0e178a061d051ba03776ce",
@@ -67,7 +67,7 @@
         "bytes": 5855
       }
     ],
-    "moduleSha256": "083fca2627d8fce2432bbb91e3b435b1f67ad3ee805dba94e47d905cf0e86e50"
+    "moduleSha256": "591f6c08e93d0c5ac2e8b3c249128aafe56fb74cdf00900924f5fc53dffee9d5"
   },
   "dragon": {
     "sha256": "77aeeae9956ffa6d8380f9ae745bc81ced1eabea4d9074743a5d704afed49a9b",
@@ -98,13 +98,13 @@
   "fruit_storage": {
     "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
     "bytes": 13429,
-    "moduleSha256": "4e35a9b0baa0f782c59d8f38c65b089a19d9d57a6c24661c8f36f1850ae92de0",
+    "moduleSha256": "450cfa538fdebeae1ad551b6cb3336447b7043a11238acf7aa60112cc0fe1faf",
     "preservation": "Complete original body; only resource ownership and close/reopen adaptation. See tests/fruit_source_parity.py."
   },
   "fruit_gacha": {
     "sha256": "1b86bd839384bedb671eee982b184621c8022e115f03ed476887c16f2281cec1",
     "bytes": 22698,
-    "moduleSha256": "34b42d8dfc2fe50020445c087e2e2e34db48e2ea3a59a33995a12552ef1a6649",
+    "moduleSha256": "c700d7433b4738ae9e9af48bcc2ee93887389becf973e842ce0fcbffa5bb530e",
     "preservation": "Complete original body; only resource ownership and close/reopen adaptation. See tests/fruit_source_parity.py."
   }
 }

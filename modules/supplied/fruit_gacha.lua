@@ -750,7 +750,8 @@ end
 
 print("[GachaVisual] Loaded, fruits: " .. #FRUITS)
 local api = {}
-function api.Open() gui.Enabled = true end
+local skin=RequireModule('modules/ui/fruit_windows.lua').Attach({Kind='gacha',Gui=gui,Main=main,Body=body,Title=title,Close=closeBtn,Minimize=minBtn,Search=search,Status=status,Scroll=scroll,Random=randBtn,Grid=grid,Cards=cards,RarityColors=RARITY_COLOR})
+function api.Open() gui.Enabled = true;skin:Show() end
 function api.Destroy() G.GachaVisualScanId = (G.GachaVisualScanId or 0) + 1; gui:Destroy() end
 Scope.Hooks[#Scope.Hooks+1] = api.Destroy
 return api

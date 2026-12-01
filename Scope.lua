@@ -12,7 +12,7 @@ function Scope.new()
         local args=table.pack(...);local token={};self.Threads[token]=true
         local function run()
             if not self.Destroyed then
-                local ok,err=pcall(fn,table.unpack(args,1,args.n));if not ok and not self.Destroyed then warn('[Winter Soul feature] '..tostring(err)) end
+                local ok,err=pcall(fn,table.unpack(args,1,args.n));if not ok and not self.Destroyed then if self.OnError then pcall(self.OnError,err)end;warn('[Winter Soul feature] '..tostring(err)) end
             end
             self.Threads[token]=nil;if token.Thread then self.ThreadByRef[token.Thread]=nil end
         end

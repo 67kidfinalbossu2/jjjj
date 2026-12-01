@@ -530,5 +530,8 @@ function API.SetV4(value)autoV4Active=value end
 function API.SetVoid(value)VoidConfig.Enabled=value;if value then VoidLoop()end end
 function API.SetBossOnly(value)VoidConfig.VoidOnlyBossRoom=value;lastRoomNum=-1 end
 function API.SetInterval(value)VoidConfig.Interval=value end
+function API.GetLogStatus()
+ return {Running=autoDungeonActive,Room=GetCurrentRoomNumber(),Target=currentTarget and currentTarget.Name or 'None',Recovering=justDied}
+end
 function API.Destroy()API.SetEnabled(false);autoV4Active=false;VoidConfig.Enabled=false end
 return API

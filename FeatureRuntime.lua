@@ -14,11 +14,40 @@ return function(runtime,window,config)
   end
   return modules[name]
  end
+ local monitorVersions={}
+ local function monitor(name,m,value)
+  if name~='tiki'and name~='dungeon'then return end
+  monitorVersions[name]=(monitorVersions[name]or 0)+1;local token=monitorVersions[name]
+  window:LogAutomation(name,'INFO',value and 'Start requested.'or'Stopped.')
+  if not value then return end
+  local previous={};local lastReadError
+  local function tick()
+   if window.Destroyed or monitorVersions[name]~=token then return end
+   local ok,state=pcall(function()
+    if name=='dungeon'then return m.GetLogStatus()end
+    local state=m.State or {}
+    return {Running=m.Config and m.Config.Enabled,Phase=state.Phase,Target=state.Target and state.Target.Name or 'None',Recovery=state.RecoveryStatus,Error=state.LastError,BossDefeats=state.BossDefeats,Webhook=state.WebhookStatus}
+   end)
+   if ok then
+    for _,key in ipairs({'Phase','Room','Target','Recovering','Recovery','BossDefeats','Webhook','Error'})do
+     local current=state[key]
+     if current~=nil and current~=previous[key]then
+      if not(key=='Error'and(current==''or current=='None'))then window:LogAutomation(name,key=='Error'and'ERROR'or'INFO',key..': '..tostring(current))end
+      previous[key]=current
+     end
+    end
+    if state.Running==false then window:LogAutomation(name,'INFO','Stopped by the controller.');return end
+   elseif tostring(state)~=lastReadError then lastReadError=tostring(state);window:LogAutomation(name,'ERROR','Status read: '..lastReadError)end
+   window:_later(1,tick)
+  end
+  window:_later(1,tick)
+ end
  local function enabled(name,value)
   local m=get(name)
   if name=='pain'then if value then m.Start()else m.Stop()end
-  elseif name=='buddha'then if value then m.Start()else m.Stop()end
+  elseif name=='buddha'or name=='bounty'then if value then m.Start()else m.Stop()end
   else m.SetEnabled(value)end
+  monitor(name,m,value)
  end
  local function stopOthers(name)
   if movementOwner and movementOwner~=name then

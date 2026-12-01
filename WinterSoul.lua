@@ -826,6 +826,66 @@ function Page:CreateParagraph(options)
     end
     w:_layout();return {Set=function(_,text) desc.Text=tostring(text);w:_layout() end,Root=row.Root}
 end
+function Window:LogAutomation(channel,level,message)
+    if self.Destroyed then return end
+    self.AutomationLogs=self.AutomationLogs or {}
+    local log=self.AutomationLogs[channel]or {Entries={},Version=0};self.AutomationLogs[channel]=log
+    level=tostring(level or 'INFO'):upper()
+    message=tostring(message or ''):gsub('https?://[^%s]+','[URL]'):gsub('gh[pousr]_[%w]+','[token]'):sub(1,700)
+    local last=log.Entries[#log.Entries]
+    if last and last.Level==level and last.Message==message then last.Count+=1;last.Time=os.date('%H:%M:%S')
+    else log.Entries[#log.Entries+1]={Level=level,Message=message,Count=1,Time=os.date('%H:%M:%S')};if #log.Entries>100 then table.remove(log.Entries,1)end end
+    log.Version+=1
+    if log.View then log.View:RequestRefresh()end
+end
+function Window:GetAutomationLogs(channel)
+    return self.AutomationLogs and self.AutomationLogs[channel]and self.AutomationLogs[channel].Entries or {}
+end
+function Page:CreateAutomationLog(options)
+    local w=self.Window;local channel=options.Channel
+    w.AutomationLogs=w.AutomationLogs or {};local log=w.AutomationLogs[channel]or {Entries={},Version=0};w.AutomationLogs[channel]=log
+    local row=self:_row('AutomationLog_'..channel,254);row.FullWidth=true
+    local title=w:_text(row.Root,'LogTitle','Activity log',18,12,180,30,16,medium)
+    local copy=w:_circle(row.Root,'Copy logs','copy',0,12,32,function()
+        local lines={};for _,entry in ipairs(log.Entries)do lines[#lines+1]=entry.Time..' ['..entry.Level..'] '..entry.Message..(entry.Count>1 and(' ×'..entry.Count)or'')end
+        local fn=setclipboard or toclipboard or set_clipboard
+        if type(fn)=='function'then local ok=pcall(fn,table.concat(lines,'\n'));w:Notify('Logs',ok and 'Copied to clipboard.'or'Copy failed.')else w:Notify('Logs','Clipboard is unavailable in this runtime.')end
+    end)
+    local copyText=w:_text(copy,'CopyLabel','Copy',0,0,32,32,10,medium);copyText.TextXAlignment=Enum.TextXAlignment.Center
+    local clear=w:_circle(row.Root,'Clear logs','x',0,12,32,function()table.clear(log.Entries);log.Version+=1;if log.View then log.View:Refresh()end end)
+    local scroll=new('ScrollingFrame',row.Root,{Name='LogScroll',CanvasSize=U(0,0),Position=U(14,54),Size=U(400,182),BackgroundTransparency=1,BorderSizePixel=0,ScrollingDirection=Enum.ScrollingDirection.Y,ScrollingEnabled=true,Active=true,ScrollBarThickness=3,ClipsDescendants=true})
+    local content=w:_text(scroll,'LogContents','No activity yet.',4,0,380,180,12,nil,'muted');content.TextWrapped=true;content.TextYAlignment=Enum.TextYAlignment.Top
+    local view={Width=400,Scroll=scroll,Content=content}
+    function view:RequestRefresh()
+        if w.ActivePage~=self.Page or w.Minimized then return end
+        if self.Queued then return end
+        if os.clock()-(self.LastRefresh or -1)>=.2 then self:Refresh();return end
+        self.Queued=true
+        w:_later(.2,function()self.Queued=false;if w.ActivePage==self.Page and not w.Minimized then self:Refresh()end end)
+    end
+    view.Page=self
+    function view:Refresh()
+        if self.LastVersion==log.Version and self.LastWidth==self.Width then return end
+        local nearBottom=scroll.CanvasPosition.Y>=math.max(0,scroll.CanvasSize.Y.Offset-scroll.Size.Y.Offset-36)
+        self.LastVersion=log.Version;self.LastWidth=self.Width;self.LastRefresh=os.clock()
+        local lines={};local height=0;local chars=math.max(20,math.floor((self.Width-16)/6.5))
+        for _,entry in ipairs(log.Entries)do
+            local line=entry.Time..'  '..entry.Level..'  '..entry.Message..(entry.Count>1 and(' ×'..entry.Count)or'')
+            lines[#lines+1]=line
+            for part in (line..'\n'):gmatch('(.-)\n')do height+=math.max(1,math.ceil(#part/chars))*18 end
+            height+=7
+        end
+        content.Text=#lines>0 and table.concat(lines,'\n\n')or'No activity yet.'
+        content.Size=U(self.Width-12,math.max(176,height));scroll.CanvasSize=U(0,math.max(182,height+8))
+        if nearBottom then scroll.CanvasPosition=V(0,math.max(0,scroll.CanvasSize.Y.Offset-scroll.Size.Y.Offset))end
+    end
+    row.Layout=function(width)
+        title.Size=U(width-112,30);copy.Position=U(width-94,12);clear.Position=U(width-52,12)
+        scroll.Size=U(width-28,182);view.Width=width-28;view:Refresh()
+    end
+    log.View=view;w:_layout();return view
+end
+
 function Page:CreatePlayerInspector(options)
     options=options or {};local w=self.Window;local page=self
     local row=self:_row('PlayerInspector',470);row.FullWidth=true;row.Root.ClipsDescendants=true
@@ -1101,7 +1161,7 @@ function Page:CreateHome(options)
     w:_icon(badge,"anchor",10,8,18,C(240,240,235))
     local sea=label(badge,"Sea",options.Sea or "Blox Fruits",36,0,96,34,13,medium)
     local lower=w:_surface(self.Scroll,"CityArtwork",0,0,320,166,28,"shade");lower.ClipsDescendants=true
-    local lowerImage=image(lower,"City",w.Images.Rain,0,0,320,166,28)
+    local lowerImage=image(lower,"HomePortrait",w.Images.HomePortrait or w.Images.Rain,0,0,320,166,28)
     local account=w:_surface(self.Scroll,"Account",0,0,220,148,26,"card",.18)
     w:_text(account,"AccountLabel","ACCOUNT",16,14,170,24,10,medium,"muted")
     local avatar=image(account,"Avatar",w.Avatar.Image,16,59,44,44,22)

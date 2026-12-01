@@ -447,7 +447,8 @@ end
 
 print("[FruitStorageVisual] Loaded, fruits: " .. #FRUITS)
 local api = {}
-function api.Open() gui.Enabled = true end
+local skin=RequireModule('modules/ui/fruit_windows.lua').Attach({Kind='storage',Gui=gui,Main=main,Body=body,Title=title,Close=closeBtn,Minimize=minBtn,Search=search,Status=status,Scroll=scroll,Filter=filterBtn,Amount=bulkAmt,Missing=addMissingBtn,All=addAllBtn,Reset=resetBtn,Help=helpLbl,List=list,Rows=rows})
+function api.Open() gui.Enabled = true;skin:Show() end
 function api.Destroy() STATE.LoopId = STATE.LoopId + 1; resetAll(); gui:Destroy() end
 Scope.Hooks[#Scope.Hooks+1] = api.Destroy
 return api

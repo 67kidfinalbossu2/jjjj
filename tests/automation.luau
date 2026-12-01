@@ -40,7 +40,7 @@ local dungeon=bridge:Load('modules/supplied/dungeon.lua');dungeon.SetWeapon('Mel
 for i=1,4 do dungeon.SetEnabled(true);dungeon.SetEnabled(false)end
 e.advance(.6);dungeon.Destroy()
 print('PASS supplied Dungeon controller load and rapid start/stop')
-local bounty=bridge:Load('modules/supplied/bounty.lua');assert(type(bounty.Start)=='function'and not bounty.State.Running);bounty.SetOption('MinBounty',2500000);assert(bounty.Settings.MinBounty==2500000);bounty.Destroy()
+local bounty=bridge:Load('modules/supplied/bounty.lua');assert(type(bounty.Start)=='function'and not bounty.State.Running);bounty.SetOption('MinBounty',2500000);assert(bounty.Settings.MinBounty==2500000);bounty.Notify('Native bounty log test',true);local logs=w:GetAutomationLogs('bounty');assert(logs[#logs].Message=='Native bounty log test');bounty.Destroy()
 print('PASS extracted Bounty controller configuration and teardown')
 local tiki=bridge:Load('modules/supplied/tiki.lua');assert(type(tiki.SetEnabled)=='function'and not tiki.Config.Enabled);tiki.SetWeapon('Sword');assert(tiki.Config.WeaponType=='Sword');tiki:Destroy()
 print('PASS supplied Tiki controller configuration and teardown')
