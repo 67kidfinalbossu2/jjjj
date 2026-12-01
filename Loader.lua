@@ -1,5 +1,5 @@
 -- Winter Soul — by Darling. Runtime sources are pinned to one reviewed release.
-local release = "86c872b0ee84558783f9f1dadea01b54d96730b0"
+local release = "2f2ececed8a00760930131c475a5edd440c91581"
 local base = "https://raw.githubusercontent.com/wintersoul002x/justme/" .. release .. "/"
 local config = (getgenv and getgenv().WinterSoulConfig) or {}
 assert(type(loadstring) == "function", "Winter Soul requires loadstring support.")
@@ -49,7 +49,10 @@ local window = create(Soul, images, catalog, function(window)
 end, {Preview = false})
 
 local global=(getgenv and getgenv())or _G
+window:EnableAutoConfig(function()
+if window.MonodyRuntime then window.MonodyRuntime:RestoreKeybinds()end
 for flag,name in pairs({WinterSoulResumeTiki='Tiki Kaitun',WinterSoulResumeBounty='Auto bounty'})do
  if global[flag] then global[flag]=nil;local control=window:ResolveControl(name);if control then control:Set(true)end end
 end
+end)
 return window
