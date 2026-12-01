@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+preview/server.log
+preview/server.pid
+tests/text-bounds.json
+tests/text-audit.json

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#3a3b38"><title>Winter Soul — by Darling</title>
+<style>
+@font-face{font-family:Roboto;src:url('/assets/Roboto-Regular.ttf');font-weight:400;font-display:swap}@font-face{font-family:Roboto;src:url('/assets/Roboto-Medium.ttf');font-weight:500;font-display:swap}@font-face{font-family:Roboto;src:url('/assets/Roboto-Bold.ttf');font-weight:700;font-display:swap}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}body{font-family:Roboto,Arial,sans-serif;background:#171c1b;color:#faf9f5}body:before{content:"";position:fixed;inset:-8px;background:linear-gradient(110deg,#0e161438,#0a131a4d),url('/assets/rain.png') center 50%/cover;filter:blur(2px)}body:after{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 30% 40%,transparent 15%,#080d1266 100%);pointer-events:none}#stage{position:fixed;inset:0;z-index:1}.object{position:absolute;box-sizing:border-box;border:0;margin:0;padding:0;min-width:0;min-height:0;outline:none;font:inherit;transition:background-color .28s,color .28s,box-shadow .2s;isolation:auto}.text{display:flex;white-space:pre;overflow:hidden;line-height:1.25}.object.photo{overflow:hidden}.object.photo>img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;border-radius:inherit}.object.icon{mask-size:contain;mask-repeat:no-repeat;mask-position:center}.object:focus-visible{outline:2px solid #f5f3df;outline-offset:3px}button.object{cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}button.object:hover{filter:brightness(1.1)}button.object:active{filter:brightness(.95)}input.object{outline:none}input.object::placeholder{color:var(--placeholder,#bbbdb0)}input.object:focus,input.object:focus-visible{outline:none;box-shadow:none}.object[data-name=Search]:focus-within{box-shadow:inset 0 0 0 1px #edeed166}.scroll{scrollbar-width:thin;scrollbar-color:#b5ba9a60 transparent;overscroll-behavior:contain;touch-action:pan-y}.horizontal{scrollbar-width:none;touch-action:pan-x}.horizontal::-webkit-scrollbar{display:none}.object[data-name="WinterSoulWindow"]{box-shadow:0 36px 90px #0005,0 2px 6px #0002}.object[data-name="FrostedGlass"]{backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px)}.object[data-name="MemoryCard"]{box-shadow:0 20px 35px #0003}.object[data-name="Open Winter Soul"]{box-shadow:0 7px 24px #0005;transition:transform .25s}.object[data-name="Open Winter Soul"]:hover{filter:brightness(1.15)}.object[data-name="Carousel"]{backdrop-filter:blur(16px)}
+#tools{position:fixed;bottom:9px;right:16px;z-index:99;display:flex;gap:10px;align-items:center;color:#e0e4d29c;font-size:10px;letter-spacing:.04em}#replay{border:0;background:#272d2870;color:#efefe4b8;padding:7px 11px;border-radius:14px;font:12px Roboto;min-height:36px;padding:8px 15px;cursor:pointer;backdrop-filter:blur(15px)}#error{display:none;position:fixed;inset:20px;z-index:9000;padding:24px;background:#211d1d;color:#ffe1d4;white-space:pre-wrap;overflow:auto}#loading{position:fixed;inset:0;z-index:5;display:grid;place-content:center;background:#151d1b;letter-spacing:.05em;font-size:18px;transition:opacity .35s;pointer-events:none}#loading small{margin-top:9px;font-size:11px;color:#b3bba9;text-align:center}.entrance{animation:arrive .85s cubic-bezier(.2,.8,.2,1) both}@keyframes arrive{from{opacity:0;filter:blur(5px)}to{opacity:1;filter:blur(0)}}.card-entrance{animation:unfold .8s cubic-bezier(.2,.8,.2,1) both}@keyframes unfold{from{opacity:0;translate:0 20px}to{opacity:1;translate:0 0}}.page-entrance{animation:arrive .3s ease-out both}.minimize-out{animation:leave .23s ease both}@keyframes leave{to{opacity:0;scale:.97;translate:0 7px}}.restore-in{animation:restore .4s cubic-bezier(.2,.8,.2,1) both}@keyframes restore{from{opacity:0;scale:.97}to{opacity:1;scale:1}}.slider-hit{touch-action:none;cursor:ew-resize}
+@media(max-width:679px){#tools span{display:none}#tools{bottom:5px;right:12px}#replay{font-size:10px;padding:5px 9px}.object[data-name="WinterSoulWindow"]{box-shadow:0 16px 45px #0005}}
+[data-motion="reduced"] .object{animation-duration:.001ms!important;transition-duration:.001ms!important}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+</style></head><body><div id="loading">Winter Soul<small>by Darling</small></div><main id="stage" aria-label="Winter Soul interface"></main><div id="tools"><span>ROBLOX UI · LOCAL PREVIEW</span><button id="replay" aria-label="Replay entrance">↻ Replay entrance</button></div><pre id="error"></pre>
+<script>
+let actions=[],current,queue=Promise.resolve(),first=true;
+const stage=document.querySelector('#stage'),error=document.querySelector('#error'),nodes=new Map();
+const rgba=(c,a=1)=>c?`rgba(${Math.round(c.r*255)},${Math.round(c.g*255)},${Math.round(c.b*255)},${Math.max(0,a)})`:'transparent';
+const dim=d=>d?`calc(${d.scale*100}% + ${d.offset}px)`:'0px';
+const mul=(a,b)=>({r:a.r*b.r,g:a.g*b.g,b:a.b*b.b});
+function update(node,parent,alive){
+ const p=node.props,k=p.ClassName,children=Array.isArray(node.children)?node.children:[],attr=node.attributes||{};
+ if(k.startsWith('UI')||k==='BlurEffect')return;
+ alive.add(String(node.id));let el=nodes.get(String(node.id));
+ const box=k==='TextBox',button=k==='TextButton'||k==='ImageButton',icon=attr.SoulIcon;
+ if(!el){el=document.createElement(box?'input':button?'button':'div');el.className='object';el.dataset.node=node.id;el.dataset.name=p.Name;el.id='node-'+node.id;nodes.set(String(node.id),el);parent.append(el)}
+ else if(el.parentElement!==parent)parent.append(el);
+ el.dataset.name=p.Name;el.dataset.flag=attr.flag||'';if(attr.SoulPage)el.dataset.page=attr.SoulPage;
+ const style={display:p.Visible===false||p.Enabled===false?'none':'',width:dim(p.Size?.x),height:dim(p.Size?.y),left:dim(p.Position?.x),top:dim(p.Position?.y),zIndex:p.ZIndex||1,backgroundColor:rgba(p.BackgroundColor3,1-(p.BackgroundTransparency||0)),color:rgba(p.TextColor3,1-(p.TextTransparency||0)),fontSize:(p.TextSize||14)+'px',fontWeight:String(p.FontFace||'').includes('Bold')?'700':String(p.FontFace||'').includes('Medium')?'500':'400',pointerEvents:button||box||k==='ScrollingFrame'||node.events.InputBegan?'auto':'none',overflow:p.ClipsDescendants?'hidden':'visible',opacity:k==='CanvasGroup'?1-(p.GroupTransparency||0):1};
+ const anchor=p.AnchorPoint||{x:0,y:0};let transform=`translate(${-anchor.x*100}%,${-anchor.y*100}%)`;
+ if(p.Rotation)transform+=` rotate(${p.Rotation}deg)`;
+ const scale=children.find(c=>c.props.ClassName==='UIScale')?.props.Scale||1;
+ if(scale!==1)transform+=` scale(${scale})`;style.transform=transform;style.transformOrigin='center';
+ for(const child of children){const c=child.props;
+  if(c.ClassName==='UICorner')style.borderRadius=c.CornerRadius?.scale?`${c.CornerRadius.scale*100}%`:(c.CornerRadius?.offset||0)+'px';
+  if(c.ClassName==='UIStroke'&&c.Enabled!==false)style.boxShadow=`inset 0 0 0 ${c.Thickness||1}px ${rgba(c.Color,1-(c.Transparency||0))}`;
+  if(c.ClassName==='UIGradient'&&Array.isArray(c.Color)&&p.BackgroundColor3)style.backgroundImage=`linear-gradient(${(c.Rotation||0)+90}deg,${c.Color.map(s=>`${rgba(mul(p.BackgroundColor3,s.value),1-(p.BackgroundTransparency||0))} ${s.time*100}%`).join(',')})`;
+ }
+ if(k==='ScreenGui')Object.assign(style,{inset:'0',width:'100%',height:'100%',background:'transparent'});
+ if(k==='TextLabel'){
+  el.classList.add('text');el.textContent=p.Text||'';Object.assign(style,{pointerEvents:'none',justifyContent:p.TextXAlignment==='Center'?'center':p.TextXAlignment==='Right'?'flex-end':'flex-start',alignItems:p.TextYAlignment==='Top'?'flex-start':'center',whiteSpace:p.TextWrapped?'pre-wrap':'pre',overflow:'hidden'});
+ }
+ if(button){
+  el.setAttribute('aria-label',p.Text||p.Name);el.disabled=p.Interactable===false;
+  el.onclick=e=>{e.stopPropagation();if(!node.events.Activated)return;
+    if(p.Name==='Button_Replay entrance'){replayEntrance();return;}
+    if(p.Name==='Minimize Winter Soul'||p.Name==='Button_Take a little break'){
+      stage.querySelector('[data-name="WinterSoulWindow"]')?.classList.add('minimize-out');setTimeout(()=>act({type:'click',id:node.id}),220);
+    }else act({type:'click',id:node.id});
+  };
+ }
+ if(k==='ImageLabel'||k==='ImageButton'){
+   if(icon){el.classList.add('icon');style.maskImage=`url('/assets/icons/${icon}.svg')`;style.backgroundColor=rgba(p.ImageColor3||{r:1,g:1,b:1},1-(p.ImageTransparency||0));}
+   else if(p.Image?.startsWith('/assets/')){el.classList.add('photo');style.overflow='hidden';let img=el.querySelector(':scope > img');if(!img){img=document.createElement('img');img.alt='';el.prepend(img)}if(img.getAttribute('src')!==p.Image)img.src=p.Image;img.style.objectFit=p.ScaleType==='Fit'?'contain':'cover';img.style.opacity=1-(p.ImageTransparency||0);if(p.ImageRectSize?.x){const rw=p.ImageRectSize.x,rh=p.ImageRectSize.y,ox=p.ImageRectOffset?.x||0,oy=p.ImageRectOffset?.y||0;const nw=p.Image.includes('night')?736:p.Image.includes('room')?736:1125,nh=p.Image.includes('night')?1307:p.Image.includes('room')?1197:1829;Object.assign(img.style,{position:'absolute',width:nw/rw*100+'%',height:nh/rh*100+'%',left:-ox/rw*100+'%',top:-oy/rh*100+'%',maxWidth:'none',objectFit:'fill'})}}
+ }
+ if(box){
+   if(document.activeElement!==el)el.value=p.Text||'';
+   el.placeholder=p.PlaceholderText||'';el.setAttribute('aria-label',p.Name);style['--placeholder']=rgba(p.PlaceholderColor3);
+   el.oninput=()=>el._enterSubmitted=false;
+   el.onchange=()=>{if(el._enterSubmitted){el._enterSubmitted=false;return;}act({type:'text',id:node.id,value:el.value,commit:true,enter:false})};
+   el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el._enterSubmitted=true;act({type:'text',id:node.id,value:el.value,commit:true,enter:true});el.blur()}};
+ }
+ if(attr.SoulSlider){
+  el.classList.add('slider-hit');el.setAttribute('role','slider');el.setAttribute('aria-label',p.Name.replace('Slider_',''));el.tabIndex=0;
+  const flag=attr.flag;
+  el.onpointerdown=e=>{e.stopPropagation();e.preventDefault();el.setPointerCapture(e.pointerId);
+    const move=ev=>{const r=el.getBoundingClientRect(),ratio=Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width));const row=el.parentElement,fill=row.querySelector('[data-name="Fill"]'),thumb=row.querySelector('[data-name="Thumb"]');if(fill)fill.style.width=ratio*100+'%';if(thumb)thumb.style.left=ratio*100+'%';el._ratio=ratio};
+    move(e);el.onpointermove=move;el.onpointerup=ev=>{move(ev);el.onpointermove=null;el.onpointerup=null;act({type:'slider',id:node.id,flag,ratio:el._ratio})};
+  };
+ }
+ let content=el;
+ if(k==='ScrollingFrame'){
+  el.classList.add('scroll');const horiz=p.ScrollingDirection==='X';el.classList.toggle('horizontal',horiz);
+  style.overflowX=horiz?'auto':'hidden';style.overflowY=horiz?'hidden':'auto';
+  content=el.querySelector(':scope > .canvas');if(!content){content=document.createElement('div');content.className='canvas';Object.assign(content.style,{position:'relative'});el.append(content)}
+  const cx=p.CanvasPosition?.x||0,cy=p.CanvasPosition?.y||0;
+  if(el._nativeX!==cx||el._nativeY!==cy){el._nativeX=cx;el._nativeY=cy;requestAnimationFrame(()=>{el._programScroll=true;el.scrollLeft=cx;el.scrollTop=cy;setTimeout(()=>el._programScroll=false,120)})}
+  el.onscroll=()=>{if(el._programScroll)return;clearTimeout(el._scrollTimer);el._scrollTimer=setTimeout(()=>act({type:'scroll',id:node.id,x:el.scrollLeft,y:el.scrollTop}),160)};
+  content.style.width=horiz&&p.CanvasSize?.x?.offset?`${p.CanvasSize.x.offset}px`:'100%';content.style.height=!horiz&&p.CanvasSize?.y?.offset?`${p.CanvasSize.y.offset}px`:'100%';
+ }
+ for(const [key,val] of Object.entries(style)){if(key.startsWith('--'))el.style.setProperty(key,val);else el.style[key]=val}
+ for(const child of children)update(child,content,alive);
+}
+async function load(){
+ const response=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({width:innerWidth,height:innerHeight,actions,build:current?.build})});
+ const result=await response.json();if(!response.ok)throw new Error(result.error);
+ if(current?.build&&current.build!==result.build){current=null;first=true;nodes.clear();stage.replaceChildren()}
+ const alive=new Set();update(result.tree,stage,alive);
+ for(const [id,el] of nodes)if(!alive.has(id)){el.remove();nodes.delete(id)}
+ const win=stage.querySelector('[data-name="WinterSoulWindow"]');
+ if(first){win?.classList.add('entrance');const cards=Array.from(stage.querySelector('[data-name="HomeScroll"] > .canvas')?.children||[]);cards.forEach((card,i)=>{card.classList.add('card-entrance');card.style.animationDelay=(.08+i*.045)+'s'});first=false}
+ if(current&&current.page!==result.page){const page=stage.querySelector(`[data-name="${result.page}"]`);page?.classList.remove('page-entrance');requestAnimationFrame(()=>page?.classList.add('page-entrance'))}
+ if(current?.minimized&&!result.minimized){win?.classList.remove('minimize-out','restore-in');requestAnimationFrame(()=>win?.classList.add('restore-in'))}
+ document.body.dataset.theme=result.theme;document.body.dataset.motion=result.flags.Motion===false?'reduced':'full';current=result;
+ const loading=document.querySelector('#loading');loading.style.opacity=0;setTimeout(()=>loading.style.display='none',350);
+ error.style.display='none';
+}
+function act(a){if(a.id){const el=nodes.get(String(a.id));if(el){a.name=el.dataset.name;a.flag=a.flag||el.dataset.flag||undefined;a.page=el.closest('[data-page]')?.dataset.page}}actions.push(a);queue=queue.then(load).catch(fail);return queue}
+function fail(e){error.textContent=e.message;error.style.display='block'}
+function replayEntrance(){
+ const win=stage.querySelector('[data-name="WinterSoulWindow"]');if(!win||win.style.display==='none')return;
+ win.classList.remove('entrance','restore-in','minimize-out');
+ const cards=Array.from(stage.querySelector('[data-name="HomeScroll"] > .canvas')?.children||[]);
+ cards.forEach(card=>card.classList.remove('card-entrance'));void win.offsetWidth;win.classList.add('entrance');
+ cards.forEach((card,i)=>{card.classList.add('card-entrance');card.style.animationDelay=(.08+i*.045)+'s'});
+}
+document.querySelector('#replay').onclick=replayEntrance;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='ControlRight'){e.preventDefault();act({type:'key',key:'RightControl'})}});
+let timer;addEventListener('resize',()=>{clearTimeout(timer);timer=setTimeout(()=>queue=queue.then(load).catch(fail),140)});
+queue=load().catch(fail);
+</script></body></html>

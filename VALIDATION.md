@@ -1,0 +1,52 @@
+# Winter Soul validation — 2026-11-30
+
+This is the first Monody migration for review and in-game testing, not a claim that every game-specific action is verified against a live Blox Fruits server.
+
+## Completed
+
+- Native Winter Soul interface, dark/light themes, supplied replacement artwork, horizontal tabs, search, compact controls, touch sliders, notifications, entrance replay, and upper-left snowflake launcher.
+- Monody's 19-tab structure. Static extraction found 209 controls; expansion of its six-step macro produces 246 source definitions. Home and Themes use Winter Soul's own layout; Players and Keybinds have dedicated native controls. Community promotions, external script loaders, and unused legacy UI are excluded.
+- Original callback closures and their local helper functions are collected from isolated page factories. Collecting callbacks creates no hidden Roblox UI. Modules compile/load only when an action needs them.
+- Player avatar uses LocalPlayer.UserId in Roblox. Account stats listen for Data/leaderstats changes. The localhost avatar/art and numerical stats are preview fixtures, not a connection to your Roblox session.
+
+## Measured locally
+
+| Measure | Result |
+|---|---:|
+| Startup UI Instances, earlier eager six-tab demo | 398 |
+| Startup UI Instances, current lazy 19-tab build | 186 |
+| Tabs constructed at startup | 1 of 19 |
+| Shared UI UserInputService subscriptions | 4 |
+| UI frame polling loops | 0 |
+| Initial entry/library/catalog/runtime source | about 137 KB |
+| Supplied original monolithic script | 2,710,690 bytes |
+| New three-photo PNG total | 1,503,148 bytes |
+
+Instance and source counts come from the native headless runtime. They do not measure Roblox FPS, GPU memory, or active-feature costs. The photos, blur, and enabled game features still have a cost.
+
+## Tests
+
+- `tests/integration.luau`: 11 UI integration checks, including lazy pages, state/flags, slider quantization and touch input, dropdown creation, theme changes, late stat data, resize, minimization, reload, and teardown.
+- `tests/monody.luau`: construction of all 19 tabs; callback capture for all 16 feature page factories; no hidden renderable UI during capture; movement-setting and skin-selection dispatch; repeated Dungeon start/stop leaves no workers; listener cleanup.
+- `tests/features.luau`: reversible rendering profile, protection of character parts, event-based animation filtering, Action2/Action4 protection, fruit-attack loop gating, Right Control isolation, original-sky restoration, and final teardown.
+- All 67 production Luau files compile.
+- Offline font/geometry review covered 3,962 visible text bounds across 1440×960, 910×958, 390×844, 320×700, and 844×390. The one long JSON input intentionally scrolls horizontally inside a clipped field.
+- Browser review: updated home artwork, desktop control grid, light theme, and mobile home layout were inspected. Browser control was intermittently delayed; native tests cover the remaining interactions.
+
+## Important fixes
+
+- The original button helper contained a WebSocket command listener, including execution of received code. That entrypoint is never run or included in the release.
+- No old Delta executor UI, unused auto-bounty handoff, YouTube script loader, or cinematic remote hub handoff is executed.
+- Fruit fast attack starts off, disconnects its Heartbeat when disabled, avoids duplicate tool hooks, and no longer shares Right Control with the UI. Attack packet ordering and configured delays are retained.
+- Graphics changes use a batched initial pass and descendant events. They retain original values for restoration, skip characters and Winter Soul-owned effects, and report flag requests separately from read-back verification.
+- Non-attack animation filtering uses AnimationPlayed events instead of a Stepped scan, protecting Action2/Action4 tracks and late-configured priorities.
+- Sky changes use ClockTime events and restore the same original Sky instances.
+- Dungeon workers use cancellation versions; invisible telemetry polling and duplicate delayed startup are removed.
+- Dropdowns create at most seven option buttons and reuse them while scrolling.
+- Touch sliders temporarily suspend their page's scrolling and restore it on release, focus loss, minimization, or destruction.
+
+## Remaining live validation
+
+Test actual combat, cooldowns, macros, Dungeon, executor hooks, audio permissions, and touch controls in Roblox. The local mock cannot validate remote acceptance, server anti-cheat behavior, physics, asset permissions, or device FPS. Original game-specific logic may need changes after those tests.
+
+One replacement attachment was fully transparent and was not used. No supplied images were uploaded to an external service.

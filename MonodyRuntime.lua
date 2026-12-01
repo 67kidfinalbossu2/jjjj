@@ -1,0 +1,297 @@
+-- Reviewable bridge from Winter Soul controls to isolated Monody feature modules.
+-- The monolithic source, WebSocket listener and old startup UI are never run.
+return function(window,config)
+    config=config or {}
+    local base=config.BaseEnvironment or getfenv();local folder=config.Folder or 'WinterSoul'
+    local read=config.Read or readfile
+    local compile=config.Compile or function(source,name,env)
+        local fn,err=loadstring(source,name);assert(fn,err);setfenv(fn,env);return fn
+    end
+    local Scope=config.Scope or loadstring(read(folder..'/Scope.lua'),'WinterSoulScope')()
+    local Capture=config.Capture or loadstring(read(folder..'/Capture.lua'),'WinterSoulCapture')()
+    local moduleInfo=config.ModuleInfo or loadstring(read(folder..'/ModuleInfo.lua'),'WinterSoulModuleInfo')()
+    local runtime={Window=window,Modules={},Pending={},Pages={},Contexts=config.Contexts or {},Scopes={},Values={},Globals={},Destroyed=false,Bindings={}}
+    local globals=runtime.Globals
+    local getters={getFastAttack='pvp/fast_attack',getFruitFastAttack='combat/fast_attack_fruits',getMacro='macro/macro_engine',getDragonGun='pvp/dragon_gun_m1',getSanguineBoost='pvp/sanguine_boost',getExtraWidgets='pvp/extra_widgets',getAutoCombat='pvp/auto_combat',getCamlock='pvp/camlock',getMoveMod='mobility/movement_engine',getMika='ai/mika',getKitOneShot='combat/kit_one_shot',getSaishiOneShot='combat/saishi_one_shot',getTracker='pvp/tracker',getBuddhaRainbow='visuals/buddha_rainbow'}
+    local function notify(title,text) window:Notify(tostring(title or 'Winter Soul'),text and tostring(text) or '') end
+    local function pathFor(path)
+        path=tostring(path):gsub('\\','/'):gsub('^WinterSoul/',''):gsub('^modules/','')
+        if path:sub(-4)~='.lua' then path..='.lua' end
+        assert(not path:find('..',1,true) and path:match('^[%w_/-]+%.lua$'),'Invalid module path')
+        if path=='visuals/esp.lua' then path='esp/esp_pvp.lua' end
+        assert(path~='special/delta_ui.lua' and path~='combat/auto_bounty.lua' and path~='core/embedded_assets.lua','This legacy loader is excluded from Winter Soul')
+        return 'modules/'..path
+    end
+    local skyNames={'Realistic','Cloudy','FPS Boost','Mountains','Midnight','Galaxy','Purple Night','Blue Space','Flaming Sunset','Winter','Beach','Red Night','Nebula'}
+    local function proxy(path)
+        path=pathFor(path)
+        return setmetatable({}, {
+            __index=function(_,key)
+                if runtime.Modules[path] then return runtime.Modules[path].Value[key] end
+                if path=='modules/visuals/sky_changer.lua' and key=='PresetNames' then return skyNames end
+                if (moduleInfo[path] or {})[key] then
+                    return function(...) return runtime:Load(path)[key](...) end
+                end
+                return runtime:Load(path)[key]
+            end,
+            __newindex=function(_,key,value)
+                if runtime.Modules[path] then runtime.Modules[path].Value[key]=value
+                else runtime.Pending[path]=runtime.Pending[path] or {};runtime.Pending[path][key]=value end
+            end,
+        })
+    end
+    function runtime:Environment(scope)
+        local env=setmetatable({Scope=scope,_G=globals,shared=globals,task=scope.Task,Instance={new=function(class,parent) return scope:New(class,parent) end}}, {__index=base})
+        if base.Drawing and type(base.Drawing.new)=='function' then
+            env.Drawing=setmetatable({new=function(kind)
+                local object=base.Drawing.new(kind);scope.Drawings[object]=true;return object
+            end},{__index=base.Drawing})
+        end
+        env.getgenv=function() return globals end
+        env.TweenService=scope.TweenService
+        env.RequireModule=function(path) return env.Building and proxy(path) or self:Load(path) end
+        env.Notify=notify;env.ScreenGui=window.Gui;env.Main=window.Main
+        env.Players=game:GetService('Players');env.lp=env.Players.LocalPlayer;env.LocalPlayer=env.lp
+        env.Workspace=game:GetService('Workspace');env.RunService=game:GetService('RunService');env.UserInputService=game:GetService('UserInputService');env.TweenService=scope.TweenService;env.HttpService=game:GetService('HttpService')
+        env.CurrentAccent=window.Palette.accent;env.CurrentLanguage='English';env.TRANSLATIONS_DICT={}
+        env.GetCreatorAsset=function() return window.Avatar.Image end
+        env.GetLogoAsset=function() return window.Avatar.Image end
+        env.THEMES={White=Color3.new(1,1,1),Purple=Color3.fromRGB(186,115,255),Blue=Color3.fromRGB(56,175,255),Pink=Color3.fromRGB(255,118,188),Green=Color3.fromRGB(34,219,155),Yellow=Color3.fromRGB(255,198,45),Orange=Color3.fromRGB(255,138,55),Red=Color3.fromRGB(255,59,85),Cyan=Color3.fromRGB(18,225,245)}
+        env.M={get=function(path) return self:Load(path) end}
+        for getter,path in pairs(getters) do local fullPath='modules/'..path..'.lua';env.M[getter]=function() return self:Load(fullPath) end end
+        env.getSoruMod=function() return self:Load('modules/soru/soru_controller.lua') end
+        env.getEspMod=function() return self:Load('modules/esp/esp_pvp.lua') end
+        env.getHUDMod=function() return self:Load('modules/ui/controls_hud.lua') end
+        env.getSkinsMod=function() return self:Load('modules/visuals/skins_system.lua') end
+        env.getMikaModule=function() return self:Load('modules/ai/mika.lua') end
+        env.getClientTweaks=function() return self:Load('modules/misc/client_tweaks.lua') end
+        env.SaveConfigProfile=function() return self:Save() end
+        env.TriggerAutoSave=env.SaveConfigProfile
+        env.ApplyTheme=function(name) window:SetTheme(name=='Light' and 'Light' or 'Dark') end
+        env.ResetTheme=function() window:SetTheme('Dark') end
+        env.RejoinServer=function() game:GetService('TeleportService'):TeleportToPlaceInstance(game.PlaceId,game.JobId,env.lp) end
+        env.FormatNumber=function(n) return tostring(n or '—') end
+        env.espControls={};env.espConfig={};env.UI_TOGGLES={};env.UI_SLIDERS={};env.UI_CHOICES={};env.UI_INPUTS={}
+        env.SetFFlags1=function(v) return env.getClientTweaks().SetFFlags1(v) end
+        env.ApplyFastFFlags=function() return env.getClientTweaks().ApplyFastFFlags() end
+        env.SetNoAnimations=function(v) return env.getClientTweaks().SetNoAnimations(v) end
+        if type(base.hookmetamethod)=='function' then
+            env.hookmetamethod=function(object,method,replacement)
+                local previous=base.hookmetamethod(object,method,replacement)
+                scope.Hooks[#scope.Hooks+1]=function()
+                    if type(base.getrawmetatable)=='function' and base.getrawmetatable(object)[method]==replacement then base.hookmetamethod(object,method,previous) end
+                end
+                return previous
+            end
+        end
+        return env
+    end
+    globals.DarlingHub={Require=function(_,path) return runtime:Load(path) end}
+    globals.RequireModule=function(path) return runtime:Load(path) end
+    globals.DarlingX={Require=function(_,path) return runtime:Load(path) end,Settings={Aim={},FOV={},Tracers={}},Gui=window.Gui,Main=window.Main}
+    function runtime:Load(path)
+        assert(not self.Destroyed,'Winter Soul has been destroyed')
+        path=pathFor(path)
+        if path=='modules/utility/music_engine.lua' then return self:Music() end
+        if self.Modules[path] then return self.Modules[path].Value end
+        local scope=Scope.new();local env=self:Environment(scope)
+        local ok,result=pcall(function() return compile(read(folder..'/'..path),path,env)() end)
+        if not ok then scope:Destroy();error(result,0) end
+        assert(result~=nil,'Module returned no API: '..path)
+        self.Modules[path]={Value=result,Scope=scope}
+        for key,value in pairs(self.Pending[path] or {}) do result[key]=value end;self.Pending[path]=nil
+        return result
+    end
+    local function selectedPlayer(name)
+        local players=game:GetService('Players')
+        for _,p in ipairs(players:GetPlayers()) do if p.Name==name and p~=players.LocalPlayer then return p end end
+    end
+    function runtime:IsBlacklisted(name)
+        local p=selectedPlayer(name);local list=globals.DarlingBlacklistedPlayers
+        return p and list and (list[p.UserId] or list[p.Name])==true or false
+    end
+    function runtime:Blacklist(name,value)
+        local p=assert(selectedPlayer(name),'Select a player first')
+        globals.DarlingBlacklistedPlayers=globals.DarlingBlacklistedPlayers or {}
+        globals.DarlingBlacklistedPlayers[p.UserId]=value==true;globals.DarlingBlacklistedPlayers[p.Name]=value==true
+    end
+    function runtime:Spectate(name,enabled)
+        local camera=game:GetService('Workspace').CurrentCamera
+        if not enabled then
+            local player=game:GetService('Players').LocalPlayer
+            local humanoid=player.Character and player.Character:FindFirstChildOfClass('Humanoid')
+            if camera and humanoid and (not self.SpectatedSubject or camera.CameraSubject==self.SpectatedSubject) then camera.CameraSubject=humanoid end
+            self.SpectatedSubject=nil;return
+        end
+        local p=assert(selectedPlayer(name),'Select a player first')
+        local humanoid=p.Character and p.Character:FindFirstChildOfClass('Humanoid')
+        assert(humanoid and camera,'Player character is unavailable')
+        camera.CameraSubject=humanoid;self.SpectatedSubject=humanoid
+    end
+    function runtime:AddKeybind(name,key,mode)
+        local control=assert(window:ResolveControl(name),'This control is unavailable')
+        assert(Enum.KeyCode[key] and key~='RightControl','Choose a valid key')
+        local module=self:Load('modules/ui/keybinds_system.lua')
+        module.RegisterBindable(name,control.Kind=='Button' and 'Button' or 'Toggle',{
+            get=function() return control.Get and control:Get() end,
+            set=function(v) if control.Set then control:Set(v) end end,
+            toggle=function() if control.Set then control:Set(not control:Get()) end end,
+            trigger=function() if control.Click then control.Click() end end,
+        })
+        module.Init();module.AddKeybind(name,key,mode)
+    end
+    function runtime:ClearKeybinds() self:Load('modules/ui/keybinds_system.lua').ClearAll() end
+    function runtime:KeybindSummary()
+        local rows={}
+        for _,entry in ipairs(self:Load('modules/ui/keybinds_system.lua').List) do rows[#rows+1]=entry.target..' · '..entry.key..' · '..entry.mode end
+        return #rows>0 and table.concat(rows,'\n') or 'None'
+    end
+    function runtime:Music()
+        if globals.MonodyMusic then return globals.MonodyMusic end
+        local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
+        local sound=scope:New('Sound',game:GetService('SoundService'));sound.Name='MonodyBGM';sound.Volume=1;sound.Looped=true
+        local music={Sound=sound}
+        function music.Play(raw)
+            local id=tostring(raw):match('^rbxassetid://(%d+)$') or tostring(raw):match('^(%d+)$')
+            assert(id,'Enter a numeric Roblox audio asset ID')
+            sound.SoundId='rbxassetid://'..id;sound:Play()
+        end
+        function music.Pause() sound:Pause() end
+        function music.Resume() sound:Resume() end
+        function music.Stop() sound:Stop() end
+        function music.SetVolume(n) sound.Volume=math.clamp(tonumber(n) or 1,0,1) end
+        function music.SetPitch(n) sound.PlaybackSpeed=math.clamp(tonumber(n) or 1,.5,2) end
+        function music.SetLooped(value) sound.Looped=value==true end
+        globals.MonodyMusic=music;return music
+    end
+    function runtime:Page(id)
+        if self.Pages[id] then return self.Pages[id] end
+        if id=='Music' then self:Music() end
+        local scope=Scope.new();local env=self:Environment(scope)
+        local context=self.Contexts[id] or {};local captured={};local deferred={}
+        local page={Scope=scope,Environment=env,Handlers=captured,Deferred=deferred};self.Pages[id]=page
+        local dummy=Capture.new('ScreenGui');dummy.Name='WinterSoulCapture'
+        local captureScope=setmetatable({}, {__index=scope})
+        local uiClasses={Frame=true,TextLabel=true,TextButton=true,TextBox=true,ImageLabel=true,ImageButton=true,ScrollingFrame=true,ScreenGui=true,CanvasGroup=true,UICorner=true,UIStroke=true,UIScale=true,UIPadding=true,UIListLayout=true,UIGridLayout=true}
+        function captureScope:New(class,parent)
+            if env.Building and uiClasses[class] then return Capture.new(class,parent) end
+            return scope:New(class,parent)
+        end
+        function captureScope:Connect(event,fn)
+            if type(event)=='table' and event._CaptureSignal then return event:Connect(fn) end
+            return scope:Connect(event,fn)
+        end
+        env.Scope=captureScope
+        env.ScreenGui=dummy;env.parentGui=dummy;env.ParentGui=dummy;env.Pages={};env.UI_BINDABLES={};env.DockButtons={}
+        env.ApplyLanguage=function(language) assert(language=='English','Language migration currently supports English') end
+        env.SetFPSPingVisible=function() notify('Telemetry','The event-based account stats are on Home.') end
+        env.ResetConfigProfile=function()
+            for _,group in pairs(self.Bindings) do for _,control in pairs(group) do if control.Kind=='Toggle' then control:Set(false) end end end
+        end
+        env.RuntimeBuilding=true
+        env.RegisterTab=function(tabId)
+            local frame=Capture.new('ScrollingFrame',dummy);frame.Name=tabId;env.Pages[tabId]=frame;return frame
+        end
+        env.CreateCard=function(parent,title) local frame=Capture.new('Frame',parent);frame.Name=tostring(title or 'Section');return frame end
+        env.UpdateCardGeometry=function() end;env.UpdatePageCanvas=function() end
+        env.RegisterTranslatable=function(label,text) label.Text=tostring(text or '') end
+        env.RegisterThemeStroke=function(o) o.Color=window.Palette.accent end
+        env.RegisterThemeText=function(o) o.TextColor3=window.Palette.text end
+        env.RegisterThemeFill=function(o) o.BackgroundColor3=window.Palette.accent end
+        env.RegisterThemeImage=function(o) o.ImageColor3=window.Palette.text end
+        env.ConnectButton=function(button,fn) return captureScope:Connect(button.Activated,fn) end
+        local function facade(name,default,choices)
+            local f={}
+            local function control() return (self.Bindings[id] or {})[name] end
+            function f.get() local c=control();return c and c.Get and c:Get() or default end
+            function f.set(value,run)
+                if choices and type(value)=='number' then value=choices[value] end
+                local c=control();if c and c.Set then c:Set(value,not run) else default=value end
+            end
+            f.GetText=f.get;f.SetText=f.set;f.SetState=f.set;f.SetValue=f.set
+            function f.SetValues(values,index)
+                choices=values;default=values[index or 1]
+                local c=control();if c and c.SetOptions then c:SetOptions(values,default,true) end
+            end
+            return setmetatable(f,{__index=function(_,key) if key=='Text' or key=='Value' then return f.get() end end,__newindex=function(_,key,value) if key=='Text' or key=='Value' then f.set(value,false) else rawset(f,key,value) end end})
+        end
+        local function capture(name,callback,default,choices,kind)
+            if callback then captured[name]=callback end
+            local f=facade(name,default,choices)
+            local group=kind=='Toggle' and env.UI_TOGGLES or kind=='Slider' and env.UI_SLIDERS or kind=='Choice' and env.UI_CHOICES or env.UI_INPUTS
+            group[name]=f;return f
+        end
+        env.AddToggle=function(_,name,_,default,callback) return capture(name,callback,default,nil,'Toggle') end
+        env.AddSlider=function(_,name,_,_,default,_,callback) return capture(name,callback,default,nil,'Slider') end
+        env.AddChoice=function(_,name,choices,index,callback)
+            local f=capture(name,callback,choices[index or 1],choices,'Choice')
+            local c=(self.Bindings[id] or {})[name];if c and c.SetOptions then local value=c:Get();c:SetOptions(choices,table.find(choices,value) and value or choices[index or 1],true) end
+            return f
+        end
+        env.AddInput=function(_,name,_,default,callback) local f=capture(name,callback,default,nil,'Input');return f,f end
+        env.AddButton=function(_,name,callback) captured[name]=callback;return facade(name) end
+        local ordinaryTasks=env.task
+        env.task=setmetatable({spawn=function(fn,...) if env.Building then deferred[#deferred+1]={fn,table.pack(...)};return nil end;return ordinaryTasks.spawn(fn,...) end,defer=function(fn,...) if env.Building then deferred[#deferred+1]={fn,table.pack(...)};return nil end;return ordinaryTasks.defer(fn,...) end},{__index=ordinaryTasks})
+        env.Building=true
+        local ok,err=pcall(function() local factory=compile(read(folder..'/factories/'..id..'.lua'),id,env)();factory() end)
+        env.Building=false;env.ScreenGui=window.Gui
+        if id=='FFlags' then captured['Activar FFlags']=function()
+            local graphics=self:Load('modules/misc/client_tweaks.lua');graphics.ApplyFastFFlags()
+            self.Values['FFlags 1 (FPS Booster)']=true
+            for _,group in pairs(self.Bindings) do local c=group['FFlags 1 (FPS Booster)'];if c then c:Set(true,true) end end
+            local result=graphics.LastFlagResult
+            notify('Graphics',result.Supported and string.format('Profile enabled. Flag requests: %d accepted, %d rejected; %d read back.',result.Accepted,result.Rejected,result.Verified) or 'Graphics profile enabled. This runtime does not support flag changes.')
+        end end
+        if not ok then self.Pages[id]=nil;scope:Destroy();error('Cannot initialize '..id..': '..tostring(err),0) end
+        return page
+    end
+    function runtime:Register(tab,item,control)
+        self.Bindings[tab.Id]=self.Bindings[tab.Id] or {};self.Bindings[tab.Id][item.Name]=control
+    end
+    function runtime:Dispatch(tab,item,value)
+        assert(not self.Destroyed,'Winter Soul has been destroyed')
+        local page=self:Page(tab.Id);local env=page.Environment
+        local bound=(self.Bindings[tab.Id] or {})[item.Name]
+        if item.Kind=='Dropdown' and bound and bound.Options.Options and not table.find(bound.Options.Options,value) then value=bound:Get() end
+        local handler=page.Handlers[item.Name]
+        if not handler then error('This control needs a dedicated migration: '..item.Name,0) end
+        self.Values[item.Name]=value
+        local index=item.Options and table.find(item.Options,value)
+        local result=handler(value,index)
+        if value==true and not page.Started then
+            page.Started=true
+            for _,entry in ipairs(page.Deferred) do page.Scope.Task.spawn(entry[1],table.unpack(entry[2],1,entry[2].n)) end
+            table.clear(page.Deferred)
+        end
+        return result
+    end
+    function runtime:Save()
+        if not config.Save then return false,'Session preferences only' end
+        return config.Save(self.Values)
+    end
+    function runtime:Destroy()
+        if self.Destroyed then return end
+        pcall(function() self:Spectate('',false) end)
+        for id,page in pairs(self.Pages) do
+            for name,control in pairs(self.Bindings[id] or {}) do
+                if control.Kind=='Toggle' and self.Values[name]==true and page.Handlers[name] then pcall(page.Handlers[name],false) end
+            end
+        end
+        self.Destroyed=true
+        for _,record in pairs(self.Modules) do
+            local m=record.Value
+            if type(m)=='table' then
+                if m.PlayerAimEnabled~=nil then m.PlayerAimEnabled=false;m.NPCAimEnabled=false;m.PlayerLockEnabled=false;m.LockPlayer=false end
+                for _,name in ipairs({'ResetAll','SetEnabled','disable','stop','stopMacro','stopLoop','StopLoop','Unlock','SetPlayerLock','destroy','Destroy','dismiss'}) do
+                    if type(m[name])=='function' then pcall(m[name],false) end
+                end
+            end
+            record.Scope:Destroy()
+        end
+        for _,page in pairs(self.Pages) do page.Scope:Destroy() end
+        for _,scope in ipairs(self.Scopes) do scope:Destroy() end
+        table.clear(self.Scopes)
+        table.clear(self.Modules);table.clear(self.Pages);table.clear(self.Bindings);table.clear(globals)
+    end
+    return runtime
+end

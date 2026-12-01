@@ -1,0 +1,800 @@
+-- Winter Soul · by Darling
+-- Native Roblox UI. No game remotes, automation, or per-frame polling.
+local WinterSoul = { Version = "0.1.0" }
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+local C, U, V = Color3.fromRGB, UDim2.fromOffset, Vector2.new
+local Icons = {
+    ["snowflake"] = "rbxassetid://101235206534566",
+    ["search"] = "rbxassetid://121018724060431",
+    ["heart"] = "rbxassetid://116559368303288",
+    ["sun"] = "rbxassetid://110150589884127",
+    ["moon"] = "rbxassetid://83380517901735",
+    ["sliders-horizontal"] = "rbxassetid://85538382643347",
+    ["arrow-up-right"] = "rbxassetid://129280608535523",
+    ["arrow-left"] = "rbxassetid://102531941843733",
+    ["arrow-right"] = "rbxassetid://113692007244654",
+    ["chevron-down"] = "rbxassetid://134243273101015",
+    ["swords"] = "rbxassetid://81872698913435",
+    ["map"] = "rbxassetid://95107167260947",
+    ["eye"] = "rbxassetid://100033680381365",
+    ["user"] = "rbxassetid://81589895647169",
+    ["settings-2"] = "rbxassetid://135684703553372",
+    ["play"] = "rbxassetid://135609604299893",
+    ["pause"] = "rbxassetid://74873705394436",
+    ["x"] = "rbxassetid://110786993356448",
+    ["minus"] = "rbxassetid://118026365011536",
+    ["check"] = "rbxassetid://93898873302694",
+    ["star"] = "rbxassetid://136141469398409",
+    ["anchor"] = "rbxassetid://92181172123618",
+    ["compass"] = "rbxassetid://115123411028382",
+    ["sparkles"] = "rbxassetid://138635884129147",
+    ["volume-2"] = "rbxassetid://89344380902620",
+    ["leaf"] = "rbxassetid://119951075637174",
+    ["bookmark"] = "rbxassetid://121093149326239",
+    ["chevron-right"] = "rbxassetid://92473583511724",
+    ["menu"] = "rbxassetid://77021539815611",
+    ["rotate-ccw"] = "rbxassetid://110116685948665",
+    ["cloud-rain"] = "rbxassetid://105547081967408",
+    ["shield"] = "rbxassetid://110987169760162",
+    ["bell"] = "rbxassetid://97392696311902",
+    ["check-check"] = "rbxassetid://95183312173858",
+    ["music-2"] = "rbxassetid://134397426600888",
+}
+local palettes = {
+    Dark = { shell=C(105,107,99), shade=C(29,31,28), card=C(103,105,96), field=C(139,142,129), text=C(250,249,245), muted=C(204,205,194), line=C(226,227,215), ink=C(36,38,34), accent=C(233,235,218), toggle=C(212,220,193), switchOff=C(139,142,129), white=C(250,249,245) },
+    Light = { shell=C(217,218,206), shade=C(191,195,183), card=C(240,239,230), field=C(255,254,248), text=C(39,43,36), muted=C(91,98,83), line=C(107,117,97), ink=C(33,38,29), accent=C(62,76,54), toggle=C(72,91,59), switchOff=C(142,150,132), white=C(250,249,245) },
+}
+local font = Font.new("rbxasset://fonts/families/Roboto.json")
+local medium = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Medium)
+local bold = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Bold)
+local function new(class, parent, props)
+    local item = Instance.new(class)
+    if item:IsA("GuiObject") then item.BorderSizePixel=0; item.BackgroundTransparency=1; item.ZIndex=1 end
+    if item:IsA("TextLabel") or item:IsA("TextButton") or item:IsA("TextBox") then
+        item.FontFace=font; item.TextSize=16; item.Text=""; item.TextColor3=C(250,249,245)
+    end
+    for k,v in pairs(props or {}) do item[k]=v end
+    item.Parent=parent
+    return item
+end
+local function corner(item,radius)
+    local o=item:FindFirstChildOfClass("UICorner") or new("UICorner",item)
+    o.CornerRadius=UDim.new(0,radius or 20);return o
+end
+local function rect(item,x,y,w,h) item.Position=U(x,y); item.Size=U(w,h) end
+local function label(parent,name,text,x,y,w,h,size,weight,color)
+    return new("TextLabel",parent,{Name=name,Text=text,Position=U(x,y),Size=U(w,h),TextSize=size or 16,FontFace=weight or font,TextColor3=color or C(250,249,245),TextXAlignment=Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd})
+end
+local function image(parent,name,url,x,y,w,h,radius)
+    local o=new("ImageLabel",parent,{Name=name,Image=url or "",Position=U(x,y),Size=U(w,h),ScaleType=Enum.ScaleType.Crop})
+    if radius then corner(o,radius) end
+    return o
+end
+local function clamp(n,a,b) return math.clamp(n,a,b) end
+local function safe(fn,...)
+    if not fn then return end
+    local ok,err=pcall(fn,...); if not ok then warn("[Winter Soul callback] "..tostring(err)) end
+end
+local registry = shared or _G
+local Window={};Window.__index=Window
+local Page={};Page.__index=Page
+function Window:_connect(signal,fn)
+    local c=signal:Connect(function(...) if not self.Destroyed then fn(...) end end)
+    self.Connections[#self.Connections+1]=c;return c
+end
+function Window:_later(delay,fn)
+    local token={};self.Delays[token]=true
+    token.thread=task.delay(delay,function()
+        if not self.Destroyed then local ok,err=pcall(fn);if not ok then warn("[Winter Soul task] "..tostring(err)) end end
+        self.Delays[token]=nil
+    end)
+    return token
+end
+function Window:_tween(o,props,duration)
+    if self.Destroyed then return end
+    if self.Tweens[o] then self.Tweens[o]:Cancel();self.Tweens[o]=nil;self.TweenGoals[o]=nil end
+    local changed={}
+    for key,v in pairs(props) do if o[key]~=v then changed[key]=v end end
+    if not next(changed) then return end
+    if self.ReducedMotion then for key,v in pairs(changed) do o[key]=v end;return end
+    local t=TweenService:Create(o,TweenInfo.new(duration or .24,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),changed)
+    self.Tweens[o]=t;self.TweenGoals[o]=changed
+    t.Completed:Once(function() if self.Tweens[o]==t then self.Tweens[o]=nil;self.TweenGoals[o]=nil end end)
+    t:Play()
+end
+function Window:_bind(o,property,key,alpha)
+    local owner=o.Parent;local pageName
+    while owner and owner~=self.Gui do pageName=owner:GetAttribute("SoulPage");if pageName then break end;owner=owner.Parent end
+    local record={o=o,property=property,key=key,page=pageName};self.Bindings[#self.Bindings+1]=record
+    o[property]=self.Palette[key]
+    if alpha then o.BackgroundTransparency=alpha end
+    return o
+end
+function Window:_text(parent,name,text,x,y,w,h,size,weight,key)
+    return self:_bind(label(parent,name,text,x,y,w,h,size,weight),"TextColor3",key or "text")
+end
+function Window:_surface(parent,name,x,y,w,h,radius,key,alpha)
+    local o=new("Frame",parent,{Name=name,Position=U(x,y),Size=U(w,h),BackgroundTransparency=alpha or 0})
+    corner(o,radius);self:_bind(o,"BackgroundColor3",key or "card")
+    return o
+end
+function Window:_border(o,alpha)
+    local line=new("UIStroke",o,{Thickness=1,Transparency=alpha or .78,ApplyStrokeMode=Enum.ApplyStrokeMode.Border})
+    self:_bind(line,"Color","line");return line
+end
+function Window:_icon(parent,name,x,y,size,color)
+    local o=new("ImageLabel",parent,{Name="Icon_"..name,Image=Icons[name] or "",Position=U(x,y),Size=U(size,size),ImageColor3=color or self.Palette.text})
+    o:SetAttribute("SoulIcon",name)
+    if not color then self:_bind(o,"ImageColor3","text") end
+    return o
+end
+function Window:_button(parent,name,x,y,w,h,onClick,style)
+    local o=new("TextButton",parent,{Name=name,Position=U(x,y),Size=U(w,h),AutoButtonColor=false,BackgroundTransparency=style=="clear" and 1 or 0})
+    corner(o,math.min(h/2,24))
+    local key=style=="primary" and "white" or "field"
+    if style~="clear" then self:_bind(o,"BackgroundColor3",key);o.BackgroundTransparency=style=="primary" and 0 or .4 end
+    if onClick then self:_connect(o.Activated,function() if self.DragConsumed then return end;safe(onClick) end) end
+    if style~="clear" then self:_connect(o.MouseEnter,function() if style~="clear" and not o:GetAttribute("KeepOpacity") then self:_tween(o,{BackgroundTransparency=style=="primary" and .13 or .16},.16) end end)
+    self:_connect(o.MouseLeave,function() if style~="clear" and not o:GetAttribute("KeepOpacity") then self:_tween(o,{BackgroundTransparency=style=="primary" and 0 or .4},.2) end end) end
+    return o
+end
+function Window:_circle(parent,name,icon,x,y,size,fn,white)
+    local o=self:_button(parent,name,x,y,size,size,fn,white and "primary" or nil)
+    self:_icon(o,icon,math.floor((size-20)/2),math.floor((size-20)/2),20,white and C(40,43,37) or nil)
+    return o
+end
+function Window:SetTheme(theme)
+    assert(palettes[theme],"Theme must be Dark or Light")
+    if self.Theme==theme then return end
+    self.Theme=theme;self.Palette=palettes[theme]
+    local updates={}
+    for _,b in ipairs(self.Bindings) do if b.o.Parent then if b.page and (not self.ActivePage or b.page~=self.ActivePage.Name) then b.o[b.property]=self.Palette[b.key]
+        else updates[b.o]=updates[b.o] or {};updates[b.o][b.property]=self.Palette[b.key] end end end
+    for o,properties in pairs(updates) do self:_tween(o,properties,.3) end
+    self.ThemeIcon.Image=Icons[theme=="Dark" and "sun" or "moon"]
+    self.ThemeIcon:SetAttribute("SoulIcon",theme=="Dark" and "sun" or "moon")
+    self:_refreshTabs();self:_refreshControls()
+    safe(self.Options.OnThemeChanged,theme)
+end
+function Window:SetReducedMotion(enabled)
+    self.ReducedMotion=enabled==true
+    if self.ReducedMotion then for o,t in pairs(self.Tweens) do t:Cancel();for k,v in pairs(self.TweenGoals[o] or {}) do o[k]=v end;self.Tweens[o]=nil;self.TweenGoals[o]=nil end end
+end
+function Window:_refreshTabs()
+    for _,page in ipairs(self.Pages) do
+        page.Button.BackgroundTransparency=page==self.ActivePage and .1 or .65
+        page.TabText.TextColor3=self.Palette.text
+    end
+end
+function Window:_refreshControls()
+    for _,control in ipairs(self.Controls) do if control.Page==self.ActivePage and control.Refresh then control.Refresh() end end
+end
+function Window:SelectPage(name)
+    local target=self.PageMap[name];if not target then return false end
+    if target==self.ActivePage then return true end
+    if target.Factory and not target.Built then
+        target.Built=true
+        self:Batch(function() target.Factory(target) end)
+    end
+    self.ActivePage=target
+    self:_layout();self:_refreshControls()
+    for _,p in ipairs(self.Pages) do p.Body.Visible=p==target end
+    self:_refreshTabs()
+    if not self.ReducedMotion then
+        target.Body.Position=U(0,6)
+        self:_tween(target.Body,{Position=U(0,0)},.24)
+    end
+    return true
+end
+function Window:Notify(title,description)
+    if self.Destroyed or self.Flags.Quiet then return end
+    self.ToastTitle.Text=title;self.ToastDescription.Text=description or ""
+    self.Toast.Visible=true;self.Toast.GroupTransparency=0
+    self.ToastVersion+=1;local version=self.ToastVersion
+    self:_later(3.2,function() if self.ToastVersion==version then
+        self:_tween(self.Toast,{GroupTransparency=1},.25)
+        self:_later(.25,function() if self.ToastVersion==version then self.Toast.Visible=false end end)
+    end end)
+end
+function Window:ReplayEntrance()
+    if self.Destroyed or self.Minimized then return end
+    self.Main.GroupTransparency=1;self.MainScale.Scale=.94
+    self:_tween(self.Main,{GroupTransparency=0},.72);self:_tween(self.MainScale,{Scale=1},.85)
+end
+function Window:GetDiagnostics()
+    local built,pending=0,0
+    for _,page in ipairs(self.Pages) do if page.Built then built+=1 end end
+    for _ in pairs(self.Delays) do pending+=1 end
+    return {BuiltPages=built,TotalPages=#self.Pages,Controls=#self.Controls,Instances=#self.Gui:GetDescendants()+1,Connections=#self.Connections,StatConnections=#self.StatsConnections,PendingTasks=pending,FrameLoops=0,Destroyed=self.Destroyed==true}
+end
+function Window:_endSliderDrag()
+    local drag=self.SliderDrag;self.SliderDrag=nil
+    if drag and drag.Scroll and drag.Scroll.Parent then drag.Scroll.ScrollingEnabled=drag.ScrollEnabled end
+end
+function Window:SetMinimized(minimized)
+    if self.Minimized==minimized then return end
+    self.Minimized=minimized
+    if minimized then self:_endSliderDrag() end
+    self.AnimationVersion+=1;local version=self.AnimationVersion
+    if minimized then
+        if self.Blur then self:_tween(self.Blur,{Size=0},.22) end
+        self:_tween(self.Main,{GroupTransparency=1},.22)
+        self:_tween(self.MainScale,{Scale=.97},.22)
+        self:_later(self.ReducedMotion and 0 or .23,function()
+            if self.AnimationVersion==version then self.Main.Visible=false;self.Toggle.Visible=true;self.Toggle.ImageTransparency=0 end
+        end)
+    else
+        self.Toggle.Visible=false;self.Main.Visible=true
+        if self.Blur then self:_tween(self.Blur,{Size=self.Options.BackgroundBlur or 8},.4) end
+        self:_tween(self.Main,{GroupTransparency=0},.4);self:_tween(self.MainScale,{Scale=1},.4)
+    end
+end
+function Window:AddCleanup(callback)
+    assert(type(callback)=="function","Cleanup must be a function")
+    self.Cleanups[#self.Cleanups+1]=callback;return callback
+end
+function Window:Destroy()
+    if self.Destroyed then return end
+    self:_endSliderDrag()
+    self.Destroyed=true
+    for i=#self.Cleanups,1,-1 do safe(self.Cleanups[i]) end;table.clear(self.Cleanups)
+    for _,c in ipairs(self.Connections) do c:Disconnect() end
+    for _,t in pairs(self.Tweens) do t:Cancel() end
+    for token in pairs(self.Delays) do if token.thread then pcall(task.cancel,token.thread) end end
+    for _,c in ipairs(self.StatsConnections) do c:Disconnect() end
+    table.clear(self.StatsConnections)
+    if self.Blur then self.Blur:Destroy() end
+    table.clear(self.Tweens);table.clear(self.TweenGoals);table.clear(self.FlagMap);table.clear(self.Pages);table.clear(self.PageMap);self.Home=nil;self.ActivePage=nil
+    self.Gui:Destroy();table.clear(self.Connections);table.clear(self.Delays);table.clear(self.Bindings);table.clear(self.Controls)
+    if WinterSoul.Active==self then WinterSoul.Active=nil end
+    if registry.__WinterSoulByDarling==self then registry.__WinterSoulByDarling=nil end
+end
+function Window:Batch(callback)
+    self.BatchDepth+=1
+    local ok,err=pcall(callback)
+    self.BatchDepth-=1
+    if self.BatchDepth==0 then self:_layout() end
+    if not ok then error(err,0) end
+end
+function WinterSoul.FormatNumber(value)
+    local n=tonumber(value);if not n then return "—" end
+    if math.abs(n)>=1e9 then return string.format("%.2fB",n/1e9):gsub("%.00B","B")
+    elseif math.abs(n)>=1e6 then return string.format("%.2fM",n/1e6):gsub("%.00M","M")
+    elseif math.abs(n)>=1e3 then return string.format("%.1fK",n/1e3):gsub("%.0K","K") end
+    return tostring(math.floor(n))
+end
+function Window:_bindStats(player)
+    if not player then return end
+    local function bind()
+        for _,c in ipairs(self.StatsConnections) do c:Disconnect() end
+        table.clear(self.StatsConnections)
+        local data,leader=player:FindFirstChild("Data"),player:FindFirstChild("leaderstats")
+        local watched={}
+        local function update()
+            local nextStats={}
+            for key,node in pairs(watched) do nextStats[key]=tonumber(node.Value) end
+            self.Stats=nextStats
+            if self.Home then self.Home:SetStats(nextStats) end
+            safe(self.Options.OnStatsChanged,nextStats)
+        end
+        local function connect(signal,fn) self.StatsConnections[#self.StatsConnections+1]=signal:Connect(function(...) if not self.Destroyed then fn(...) end end) end
+        local function find(container,names)
+            if container then for _,name in ipairs(names) do local node=container:FindFirstChild(name);if node then return node end end end
+        end
+        watched.Level=find(data,{"Level"})
+        watched.Beli=find(data,{"Beli","Money","Cash"})
+        watched.Fragments=find(data,{"Fragments","Fragment"})
+        local teamName=player.Team and player.Team.Name or ""
+        watched.Bounty=find(leader,teamName=="Marines" and {"Bounty/Honor","Honor","Bounty"} or {"Bounty/Honor","Bounty","Honor"}) or find(data,{"Bounty/Honor","Bounty","Honor"})
+        for _,container in ipairs({data or false,leader or false}) do if container then connect(container.ChildAdded,bind);connect(container.ChildRemoved,bind) end end
+        for _,node in pairs(watched) do connect(node:GetPropertyChangedSignal("Value"),update) end
+        update()
+    end
+    self:_connect(player.ChildAdded,function(node) if node.Name=="Data" or node.Name=="leaderstats" then bind() end end)
+    self:_connect(player.ChildRemoved,function(node) if node.Name=="Data" or node.Name=="leaderstats" then bind() end end)
+    self:_connect(player:GetPropertyChangedSignal("Team"),bind)
+    bind()
+end
+function Window:EnsurePage(name)
+    local page=self.PageMap[name];if not page then return nil end
+    if page.Factory and not page.Built then page.Built=true;self:Batch(function() page.Factory(page) end) end
+    return page
+end
+function Window:CreateTab(options)
+    assert(type(options.Name)=="string" and not self.PageMap[options.Name],"Tab name must be unique")
+    local page=setmetatable({Window=self,Name=options.Name,Rows={},Height=0,Factory=options.Content,TwoColumns=options.Columns~=1},Page)
+    page.Body=new("Frame",self.Content,{Name=options.Name,Size=UDim2.fromScale(1,1),Visible=false})
+    page.Body:SetAttribute("SoulPage",options.Name)
+    page.Scroll=new("ScrollingFrame",page.Body,{Name=options.Name.."Scroll",Size=UDim2.fromScale(1,1),CanvasSize=U(0,0),ScrollBarThickness=2,ScrollBarImageTransparency=.5,ScrollingDirection=Enum.ScrollingDirection.Y,ElasticBehavior=Enum.ElasticBehavior.WhenScrollable,ClipsDescendants=true})
+    page.Button=self:_button(self.Nav,options.Name,0,0,100,44,function() self:SelectPage(options.Name) end)
+    page.TabText=self:_text(page.Button,"TabText",options.Name,0,0,100,44,15,medium)
+    page.TabText.TextXAlignment=Enum.TextXAlignment.Center
+    self.Pages[#self.Pages+1]=page;self.PageMap[options.Name]=page
+    if not self.ActivePage then self:SelectPage(options.Name) end
+    self:_layout();return page
+end
+function Page:_row(name,height)
+    local w=self.Window
+    local section=name:sub(1,8)=="Section_"
+    local root=section and new("Frame",self.Scroll,{Name=name,Size=U(100,height)}) or w:_surface(self.Scroll,name,0,0,100,height,22,"card",.27)
+    if not section then w:_border(root,.9) end
+    local row={Root=root,Height=height};self.Rows[#self.Rows+1]=row
+    return row
+end
+function Page:CreateSection(options)
+    local row=self:_row("Section_"..options.Name,68);row.FullWidth=true;row.Root.BackgroundTransparency=1
+    local border=row.Root:FindFirstChildOfClass("UIStroke");if border then border.Enabled=false end
+    local title=self.Window:_text(row.Root,"SectionTitle",options.Name,0,4,300,28,23,medium)
+    local sub=self.Window:_text(row.Root,"SectionDescription",options.Description or "",0,35,300,24,14,nil,"muted");sub.TextWrapped=true;sub.TextYAlignment=Enum.TextYAlignment.Top
+    title.TextSize=21;title.TextWrapped=true
+    row.Layout=function(width)
+        local lines=math.max(1,math.ceil(#options.Name*21*.55/math.max(80,width)))
+        local titleH=lines*26;title.Size=U(width,titleH)
+        if options.Description and options.Description~="" then
+            sub.Visible=true;sub.Position=U(0,titleH+9);sub.Size=U(width,width<420 and 42 or 24);row.Height=titleH+15+sub.Size.Y.Offset
+        else sub.Visible=false;row.Height=math.max(48,titleH+12) end
+    end
+    self.Window:_layout();return row
+end
+local function register(page,options,kind,row,initial)
+    local w=page.Window
+    local control={Kind=kind,Options=options,Root=row.Root,Value=initial,Page=page}
+    if options.Flag then
+        assert(not w.FlagMap[options.Flag],"Duplicate flag: "..options.Flag)
+        w.FlagMap[options.Flag]=control;w.Flags[options.Flag]=initial
+    end
+    w.Controls[#w.Controls+1]=control
+    function control:_change(value,silent)
+        if self.Value==value then return end
+        self.Value=value;if options.Flag then w.Flags[options.Flag]=value end
+        if self.Refresh then self.Refresh() end
+        if not silent then safe(options.Callback,value) end
+    end
+    function control:Get() return self.Value end
+    function control:SetVisible(visible) row.Hidden=not visible;row.Root.Visible=visible;w:_layout() end
+    return control
+end
+function Page:CreateToggle(options)
+    local w=self.Window;local row=self:_row(options.Name,82)
+    local name=w:_text(row.Root,"Name",options.Name,18,12,250,27,16,medium)
+    local desc=w:_text(row.Root,"Description",options.Description or "",18,41,250,28,12,nil,"muted");desc.TextWrapped=true;desc.TextYAlignment=Enum.TextYAlignment.Top
+    local control=register(self,options,"Toggle",row,options.CurrentValue==true)
+    local button=w:_button(row.Root,"Toggle_"..options.Name,0,19,66,44,function() control:Set(not control.Value) end,"clear")
+    local track=w:_surface(button,"SwitchTrack",6,7,54,30,15,"field",.2)
+    local knob=w:_surface(track,"Knob",3,3,24,24,12,"white")
+    local check=w:_icon(knob,"check",6,6,12,C(40,50,34))
+    control.Refresh=function()
+        w:_tween(track,{BackgroundColor3=control.Value and w.Palette.toggle or w.Palette.switchOff,BackgroundTransparency=control.Value and 0 or .25},.2)
+        w:_tween(knob,{Position=U(control.Value and 27 or 3,3)},.2);check.Visible=control.Value
+    end
+    function control:Set(value,silent) self:_change(value==true,silent) end
+    name.TextWrapped=true
+    row.Layout=function(width)
+        local textWidth=math.max(80,width-108)
+        local titleH=math.max(20,math.ceil(#options.Name*16*.56/textWidth)*20)
+        local compact=not options.Description or options.Description==""
+        if compact then row.Height=math.max(62,titleH+24);name.Position=U(18,(row.Height-titleH)/2);desc.Visible=false
+        else
+            local descH=math.max(18,math.ceil(#options.Description*12*.58/textWidth)*17)
+            row.Height=math.max(82,12+titleH+3+descH+12);name.Position=U(18,12);desc.Position=U(18,15+titleH);desc.Size=U(textWidth,descH);desc.Visible=true
+        end
+        name.Size=U(textWidth,titleH);button.Position=U(width-78,(row.Height-44)/2)
+    end
+    control.Refresh();w:_layout();return control
+end
+function Page:CreateSlider(options)
+    local w=self.Window
+    local min,max=options.Min or (options.Range and options.Range[1]) or 0,options.Max or (options.Range and options.Range[2]) or 100
+    local step=options.Increment or 1;assert(max>min and step>0,"Slider needs Max > Min and Increment > 0")
+    local row=self:_row(options.Name,118)
+    local name=w:_text(row.Root,"Name",options.Name,22,18,200,26,17,medium)
+    local valuePill=w:_surface(row.Root,"ValueBadge",0,16,108,28,14,"field",.65)
+    local value=w:_text(valuePill,"Value","",0,0,108,28,14,medium)
+    value.TextXAlignment=Enum.TextXAlignment.Center
+    local track=w:_surface(row.Root,"Track",22,76,100,9,5,"field",.25)
+    local fill=w:_surface(track,"Fill",0,0,0,9,5,"accent")
+    local knob=w:_surface(track,"Thumb",0,-7,23,23,12,"white");knob.AnchorPoint=V(.5,0)
+    w:_border(knob,.88)
+    local desc=w:_text(row.Root,"Description",options.Description or "",22,45,280,22,13,nil,"muted")
+    local control=register(self,options,"Slider",row,clamp(options.CurrentValue or min,min,max))
+    local hit=w:_button(row.Root,"Slider_"..options.Name,22,62,100,44,nil,"clear")
+    hit:SetAttribute("SoulSlider",true)
+    local function normalize(n)
+        local value=tonumber(n);if not value or value~=value then value=min end
+        local origin=options.StepOrigin or min
+        return clamp(origin+math.floor((clamp(value,min,max)-origin)/step+.5)*step,min,max)
+    end
+    function control:Set(n,silent) self:_change(normalize(n),silent) end
+    control.Value=normalize(control.Value)
+    if options.Flag then w.Flags[options.Flag]=control.Value end
+    control.Refresh=function()
+        local ratio=(control.Value-min)/(max-min)
+        local formatted=step<1 and string.format("%.2f",control.Value):gsub("0+$",""):gsub("%.$","") or tostring(control.Value)
+        value.Text=formatted..(options.Suffix and " "..options.Suffix or "")
+        fill.Size=UDim2.new(ratio,0,1,0);knob.Position=UDim2.new(ratio,0,0,-7)
+    end
+    control.FromRatio=function(r) control:Set(min+clamp(r,0,1)*(max-min)) end
+    local function move(position) control.FromRatio((position.X-track.AbsolutePosition.X)/math.max(1,track.AbsoluteSize.X)) end
+    w:_connect(hit.InputBegan,function(input)
+        if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+            if w.SliderDrag then return end
+            local scroll=hit:FindFirstAncestorWhichIsA("ScrollingFrame")
+            w.SliderDrag={Input=input,Move=move,Touch=input.UserInputType==Enum.UserInputType.Touch,Scroll=scroll,ScrollEnabled=scroll and scroll.ScrollingEnabled~=false}
+            if scroll then scroll.ScrollingEnabled=false end
+            move(input.Position)
+        elseif input.KeyCode==Enum.KeyCode.Left then control:Set(control.Value-step)
+        elseif input.KeyCode==Enum.KeyCode.Right then control:Set(control.Value+step)
+        end
+    end)
+    row.Layout=function(width)
+        local narrow=width<380;local compact=not options.Description or options.Description=="";row.Height=narrow and 130 or (compact and 90 or 106)
+        valuePill.Position=U(width-130,narrow and 72 or 16);name.Size=U(narrow and width-44 or width-176,26)
+        track.Position=U(22,narrow and 104 or (compact and 62 or 76));hit.Position=U(22,narrow and 88 or (compact and 46 or 60));desc.Visible=not compact
+        track.Size=U(width-44,9);hit.Size=U(width-44,44);desc.Size=U(width-44,22)
+    end
+    control.Refresh();w:_layout();return control
+end
+function Page:CreateButton(options)
+    local w=self.Window;local row=self:_row(options.Name,88)
+    local name=w:_text(row.Root,"Name",options.Name,18,12,260,27,16,medium)
+    local desc=w:_text(row.Root,"Description",options.Description or "",18,41,260,28,12,nil,"muted")
+    local button=w:_circle(row.Root,"Button_"..options.Name,options.Icon or "check",0,22,44,function() safe(options.Callback) end,true)
+    desc.TextWrapped=true
+    name.TextWrapped=true
+    row.Layout=function(width)
+        local textWidth=math.max(80,width-96);local titleH=math.max(20,math.ceil(#options.Name*16*.56/textWidth)*20)
+        if not options.Description or options.Description=="" then row.Height=math.max(62,titleH+24);name.Position=U(18,(row.Height-titleH)/2);desc.Visible=false
+        else
+            local descH=math.max(18,math.ceil(#options.Description*12*.58/textWidth)*17)
+            row.Height=math.max(82,12+titleH+3+descH+12);name.Position=U(18,12);desc.Position=U(18,titleH+15);desc.Size=U(textWidth,descH);desc.Visible=true
+        end
+        name.Size=U(textWidth,titleH);button.Position=U(width-62,(row.Height-44)/2)
+    end
+    w:_layout();return {Root=row.Root,Click=function() safe(options.Callback) end}
+end
+function Page:CreateDropdown(options)
+    local w=self.Window;assert(type(options.Options)=="table" and #options.Options>0,"Dropdown needs Options")
+    assert(not options.CurrentOption or table.find(options.Options,options.CurrentOption),"Unknown current dropdown option")
+    local row=self:_row(options.Name,104)
+    local title=w:_text(row.Root,"Name",options.Name,18,10,300,27,16,medium)
+    local control=register(self,options,"Dropdown",row,options.CurrentOption or options.Options[1])
+    local button
+    local function open()
+        control.Open=not control.Open
+        if not control.List then
+            local viewportHeight=math.min(220,#options.Options*44)
+            control.List=new("ScrollingFrame",row.Root,{Name="Options",Position=U(14,100),Size=U(row.Root.Size.X.Offset-28,viewportHeight),CanvasSize=U(0,#options.Options*44),ScrollBarThickness=2,ClipsDescendants=true,ScrollingDirection=Enum.ScrollingDirection.Y,BackgroundTransparency=0})
+            corner(control.List,16);w:_bind(control.List,"BackgroundColor3","shade")
+            local pool={}
+            local function updateChoices()
+                local first=math.floor(control.List.CanvasPosition.Y/44)+1
+                first=math.clamp(first,1,math.max(1,#options.Options-#pool+1))
+                for i,entry in ipairs(pool) do
+                    local index=first+i-1;entry.Button:SetAttribute("ChoiceIndex",index)
+                    entry.Button.Name="Choose_"..tostring(options.Options[index]);entry.Text.Text=tostring(options.Options[index])
+                    entry.Button.Position=U(6,(index-1)*44)
+                end
+            end
+            for _=1,math.min(7,#options.Options) do
+                local choice
+                choice=w:_button(control.List,"Choice",6,0,200,44,function()
+                    control:Set(options.Options[choice:GetAttribute("ChoiceIndex")]);control.Open=false;control.List.Visible=false;row.Height=104;w:_layout()
+                end,"clear")
+                local text=w:_text(choice,"Option","",10,0,180,44,14);text.TextWrapped=true
+                pool[#pool+1]={Button=choice,Text=text}
+            end
+            w:_connect(control.List:GetPropertyChangedSignal("CanvasPosition"),updateChoices);updateChoices()
+        end
+        row.Height=control.Open and 108+math.min(220,#options.Options*44) or 104;control.List.Visible=control.Open;w:_layout()
+    end
+    button=w:_button(row.Root,"Dropdown_"..options.Name,14,46,200,44,open);corner(button,15)
+    local val=w:_text(button,"Selected",tostring(control.Value),14,0,200,44,14,medium)
+    local chevron=w:_icon(button,"chevron-down",160,12,20)
+    function control:Set(value,silent) assert(table.find(options.Options,value),"Unknown dropdown option");self:_change(value,silent) end
+    function control:SetOptions(values,current,silent)
+        assert(type(values)=="table" and #values>0,"Dropdown needs options")
+        options.Options=values
+        if self.List then self.List:Destroy();self.List=nil end
+        self.Open=false;row.Height=104
+        local nextValue=table.find(values,current or self.Value) and (current or self.Value) or values[1]
+        self:_change(nextValue,silent~=false);self.Refresh();w:_layout()
+    end
+    control.Refresh=function() val.Text=tostring(control.Value) end
+    row.Layout=function(width)
+        title.Size=U(width-36,27);button.Size=U(width-28,44);val.Size=U(width-84,44);chevron.Position=U(width-66,12)
+        if control.List then
+            control.List.Size=U(width-28,math.min(220,#options.Options*44))
+            for _,child in ipairs(control.List:GetChildren()) do if child:IsA("TextButton") then child.Size=U(width-40,44);local text=child:FindFirstChild("Option");text.Size=U(width-60,44) end end
+        end
+    end
+    w:_layout();return control
+end
+function Page:CreateInput(options)
+    local w=self.Window;local row=self:_row(options.Name,104)
+    local title=w:_text(row.Root,"Name",options.Name,18,10,300,27,16,medium)
+    local field=w:_surface(row.Root,"InputField",14,46,200,44,15,"field",.45);field.ClipsDescendants=true
+    local box=new("TextBox",field,{Name="Input_"..options.Name,Text=options.CurrentValue or "",PlaceholderText=options.PlaceholderText or "Type here…",Size=UDim2.new(1,-28,1,0),Position=U(14,0),ClearTextOnFocus=false,ClipsDescendants=true,TextXAlignment=Enum.TextXAlignment.Left,TextSize=16})
+    w:_bind(box,"TextColor3","text");w:_bind(box,"PlaceholderColor3","muted")
+    local control=register(self,options,"Input",row,options.CurrentValue or "")
+    function control:Set(value,silent) self:_change(tostring(value),silent) end
+    control.Refresh=function() box.Text=control.Value end
+    w:_connect(box.FocusLost,function() control:Set(box.Text) end)
+    row.Layout=function(width) title.Size=U(width-44,27);field.Size=U(width-28,44) end
+    w:_layout();return control
+end
+function Page:CreateParagraph(options)
+    local w=self.Window;local row=self:_row(options.Name,132);row.FullWidth=true
+    local title=w:_text(row.Root,"Name",options.Name,18,14,200,28,16,medium)
+    local desc=w:_text(row.Root,"Description",options.Content or "",18,47,200,64,13,nil,"muted");desc.TextWrapped=true;desc.TextYAlignment=Enum.TextYAlignment.Top
+    row.Layout=function(width)
+        local textWidth=math.max(80,width-36)
+        -- A conservative bound avoids clipping long user notes without per-frame measurement.
+        local lines=0
+        for line in (desc.Text.."\n"):gmatch("([^\n]*)\n") do lines+=math.max(1,math.ceil(#line*13*.61/textWidth)) end
+        lines=math.max(2,lines)
+        local textHeight=math.ceil(lines*18)
+        row.Height=math.max(112,47+textHeight+16)
+        title.Size=U(textWidth,28);desc.Size=U(textWidth,textHeight)
+    end
+    w:_layout();return {Set=function(_,text) desc.Text=tostring(text);w:_layout() end,Root=row.Root}
+end
+function Window:_layout()
+    if self.Destroyed then return end
+    if self.BatchDepth>0 then self.LayoutDirty=true;return end
+    self.LayoutDirty=false
+    local viewport=Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or V(1280,800)
+    local mobile=viewport.X<680
+    local width=mobile and math.max(280,viewport.X-20) or math.min(1080,viewport.X-64)
+    local height=mobile and math.max(280,viewport.Y-96) or math.min(720,viewport.Y-72,math.max(660,width*.667))
+    self.Mobile=mobile;self.Width=width;self.Height=height
+    self.Main.Size=U(width,height)
+    local inset=mobile and 16 or 28
+    local navY=mobile and 142 or 96
+    if viewport.Y<520 and not mobile then navY=78;height=viewport.Y-24;self.Height=height;self.Main.Size=U(width,height) end
+    local top=navY+58
+    rect(self.Header,0,0,width,mobile and 138 or 78)
+    rect(self.Brand, inset,22,mobile and 166 or 184,44)
+    self.BrandTitle.TextSize=mobile and 17 or 18
+    rect(self.Search,mobile and inset or 224,mobile and 84 or 24,mobile and width-2*inset-56 or math.max(130,width-524),44)
+    self.SearchBox.Size=UDim2.new(1,-58,1,0)
+    rect(self.ThemeButton,width-(mobile and 112 or 280),24,44,44)
+    rect(self.MinimizeButton,width-(mobile and 60 or 226),24,44,44)
+    self.Profile.Visible=true
+    rect(self.Profile,mobile and width-60 or width-170,mobile and 84 or 24,mobile and 44 or 142,44)
+    self.Profile:FindFirstChild("DisplayName").Visible=not mobile
+    self.Avatar.Position=U(mobile and 7 or 106,7)
+    rect(self.Filter,inset,navY,44,44)
+    rect(self.Nav,inset+56,navY,width-2*inset-56,48)
+    local tabWidth=mobile and 94 or 112
+    for i,page in ipairs(self.Pages) do rect(page.Button,(i-1)*(tabWidth+10),0,tabWidth,44);page.TabText.Size=U(tabWidth,44) end
+    self.Nav.CanvasSize=U(math.max(0,#self.Pages*(tabWidth+10)-10),0)
+    local maxScroll=math.max(0,self.Nav.CanvasSize.X.Offset-self.Nav.Size.X.Offset)
+    self.Nav.CanvasPosition=V(clamp(self.Nav.CanvasPosition.X,0,maxScroll),0)
+    rect(self.Content,inset,top,width-2*inset,height-top-inset)
+    local contentWidth=width-2*inset
+    local contentHeight=height-top-inset
+    for _,page in ipairs(self.Pages) do
+        if page~=self.ActivePage then continue end
+        if page.HomeLayout then page.HomeLayout(contentWidth,contentHeight,mobile)
+        else
+            local columns=contentWidth>=780 and page.TwoColumns and 2 or 1
+            local cellWidth=columns==2 and (contentWidth-14)/2 or contentWidth
+            local left,right=0,0
+            for _,row in ipairs(page.Rows) do
+                if row.Hidden then continue end
+                local full=row.FullWidth or columns==1
+                local rowWidth=full and contentWidth or cellWidth
+                if row.Layout then row.Layout(rowWidth) end
+                if full then
+                    local y=math.max(left,right);rect(row.Root,0,y,rowWidth,row.Height);left=y+row.Height+12;right=left
+                elseif left<=right then rect(row.Root,0,left,rowWidth,row.Height);left+=row.Height+12
+                else rect(row.Root,cellWidth+14,right,rowWidth,row.Height);right+=row.Height+12 end
+            end
+            page.Scroll.CanvasSize=U(0,math.max(left,right)+8)
+        end
+    end
+    if not self.ToggleDragged then
+        local inset=game:GetService("GuiService"):GetGuiInset();self.Toggle.Position=U(18,math.max(18,inset.Y+10))
+    else self.Toggle.Position=U(clamp(self.Toggle.Position.X.Offset,8,viewport.X-56),clamp(self.Toggle.Position.Y.Offset,8,viewport.Y-56)) end
+    local toastW=math.min(350,viewport.X-32)
+    self.Toast.Size=U(toastW,88)
+    self.ToastTitle.Size=U(toastW-44,26);self.ToastDescription.Size=U(toastW-44,34)
+end
+function Page:CreateHome(options)
+    options=options or {};local w=self.Window
+    local hero=w:_surface(self.Scroll,"HomeArtwork",0,0,320,470,28,"shade");hero.ClipsDescendants=true
+    local backdrop=image(hero,"City",w.Images.Rain,0,0,320,470,28)
+    local inset=w:_surface(hero,"PhotoCard",24,40,272,390,26,"white")
+    local title=label(inset,"Title","Winter Soul",18,13,230,26,20,medium,C(35,37,33))
+    local subtitle=label(inset,"Subtitle","BLOX FRUITS",18,42,230,20,10,medium,C(95,97,91))
+    local portrait=image(inset,"Portrait",w.Images.Room,0,75,272,315,25)
+    local feature=w:_surface(self.Scroll,"Artwork",0,0,320,290,28,"shade");feature.ClipsDescendants=true
+    local featureImage=image(feature,"Silver",w.Images.Night,0,0,320,290,28)
+    local badge=w:_surface(feature,"SeaBadge",16,240,132,34,17,"shade",.2)
+    w:_icon(badge,"anchor",10,8,18,C(240,240,235))
+    local sea=label(badge,"Sea",options.Sea or "Blox Fruits",36,0,96,34,13,medium)
+    local lower=w:_surface(self.Scroll,"CityArtwork",0,0,320,166,28,"shade");lower.ClipsDescendants=true
+    local lowerImage=image(lower,"City",w.Images.Rain,0,0,320,166,28)
+    local account=w:_surface(self.Scroll,"Account",0,0,220,148,26,"card",.18)
+    w:_text(account,"AccountLabel","ACCOUNT",16,14,170,24,10,medium,"muted")
+    local avatar=image(account,"Avatar",w.Avatar.Image,16,59,44,44,22)
+    w:_connect(w.Avatar:GetPropertyChangedSignal("Image"),function() avatar.Image=w.Avatar.Image end)
+    local username=w:_text(account,"Username",options.Name or w.Options.Name or "Darling",72,58,130,26,16,medium)
+    local accountCaption=w:_text(account,"ProfileCaption","Roblox",72,85,130,22,12,nil,"muted")
+    local player=w:_surface(self.Scroll,"PlayerStats",0,0,220,148,26,"card",.18)
+    w:_text(player,"PlayerLabel","PLAYER",16,14,170,24,10,medium,"muted")
+    local money=w:_text(player,"Money","—",16,52,190,32,24,medium)
+    local fragments=w:_text(player,"Fragments","— fragments",16,88,190,21,12,nil,"muted")
+    local level=w:_text(player,"Level","Level —",16,116,190,22,12,medium)
+    local bounty=w:_surface(self.Scroll,"BountyStats",0,0,220,150,26,"card",.18)
+    w:_text(bounty,"BountyLabel","BOUNTY / HONOR",16,14,170,24,10,medium,"muted")
+    local bountyValue=w:_text(bounty,"Bounty","—",16,56,190,38,27,medium)
+    local team=w:_text(bounty,"Team","—",16,102,190,22,12,nil,"muted")
+    self.HomeLayout=function(width,height,mobile)
+        local gap=14;local hh=math.max(420,height);local a,b,c
+        if mobile then
+            a=width;b=width;c=width
+            rect(hero,0,0,a,430);rect(feature,0,444,b,280);rect(lower,0,738,b,170)
+            rect(account,0,922,c,144);rect(player,0,1080,c,158);rect(bounty,0,1252,c,146)
+            self.Scroll.CanvasSize=U(0,1412)
+        elseif width<690 then
+            a=math.floor((width-gap)*.5);b=width-a-gap;c=(width-gap*2)/3
+            rect(hero,0,0,a,hh);rect(feature,a+gap,0,b,hh*.6);rect(lower,a+gap,hh*.6+gap,b,hh*.4-gap)
+            rect(account,0,hh+gap,c,158);rect(player,c+gap,hh+gap,c,158);rect(bounty,(c+gap)*2,hh+gap,c,158)
+            self.Scroll.CanvasSize=U(0,hh+186)
+        else
+            a=math.floor((width-2*gap)*.38);b=a;c=width-2*gap-a-b
+            rect(hero,0,0,a,hh);rect(feature,a+gap,0,b,hh*.6);rect(lower,a+gap,hh*.6+gap,b,hh*.4-gap)
+            local sh=(hh-2*gap)/3
+            rect(account,a+b+2*gap,0,c,sh);rect(player,a+b+2*gap,sh+gap,c,sh);rect(bounty,a+b+2*gap,(sh+gap)*2,c,sh)
+            self.Scroll.CanvasSize=U(0,hh)
+        end
+        local heroH=hero.Size.Y.Offset;local cw=a-48;local ch=heroH-80
+        rect(backdrop,0,0,a,heroH);rect(inset,24,40,cw,ch)
+        title.Size=U(cw-36,26);subtitle.Size=U(cw-36,20);rect(portrait,0,75,cw,ch-75)
+        rect(featureImage,0,0,b,feature.Size.Y.Offset);badge.Position=U(16,feature.Size.Y.Offset-50)
+        rect(lowerImage,0,0,b,lower.Size.Y.Offset)
+        username.Size=U(c-88,26);accountCaption.Size=U(c-88,22)
+        money.Size=U(c-32,32);fragments.Size=U(c-32,21);level.Size=U(c-32,22)
+        level.Position=U(16,player.Size.Y.Offset-31);bountyValue.Size=U(c-32,38);team.Size=U(c-32,22)
+    end
+    local home={Page=self}
+    function home:SetStats(stats)
+        money.Text=stats.Beli and "$"..WinterSoul.FormatNumber(stats.Beli) or "—"
+        fragments.Text=(stats.Fragments and WinterSoul.FormatNumber(stats.Fragments) or "—").." fragments"
+        level.Text=stats.Level and "Level "..tostring(stats.Level) or "Level —"
+        bountyValue.Text=stats.Bounty and WinterSoul.FormatNumber(stats.Bounty) or "—"
+        local p=Players.LocalPlayer;team.Text=p and p.Team and p.Team.Name or "Roblox"
+    end
+    function home:SetSea(value) sea.Text=tostring(value) end
+    function home:SetGreeting(value) username.Text=tostring(value) end
+    w.Home=home;home:SetStats(w.Stats)
+    if not w.ReducedMotion then
+        for i,card in ipairs({hero,feature,lower,account,player,bounty}) do
+            local scale=new("UIScale",card,{Scale=.96})
+            w:_later(.08+(i-1)*.045,function() w:_tween(scale,{Scale=1},.65) end)
+        end
+    end
+    w:_layout();return home
+end
+function Window:_drag(button,isWindow)
+    self:_connect(button.InputBegan,function(input)
+        if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+        if isWindow and self.Mobile then return end
+        self.Drag={Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Start=input.Position,Origin=isWindow and self.Main.Position or self.Toggle.Position,Window=isWindow}
+        self.DragConsumed=false
+    end)
+end
+function WinterSoul:CreateWindow(options)
+    options=options or {}
+    if registry.__WinterSoulByDarling then registry.__WinterSoulByDarling:Destroy() end
+    if WinterSoul.Active then WinterSoul.Active:Destroy() end
+    local w=setmetatable({Options=options,Connections={},Bindings={},Controls={},Pages={},PageMap={},Flags={},FlagMap={},Tweens=setmetatable({},{__mode="k"}),TweenGoals=setmetatable({},{__mode="k"}),Delays={},Theme=options.Theme or "Dark",Images=options.Images or {},ReducedMotion=options.ReducedMotion==true,BatchDepth=0,Stats={},StatsConnections={},Cleanups={},ToastVersion=0,AnimationVersion=0},Window)
+    assert(palettes[w.Theme],"Theme must be Dark or Light");w.Palette=palettes[w.Theme]
+    local player=Players.LocalPlayer
+    local parent=options.Parent or (player and player:WaitForChild("PlayerGui"))
+    assert(parent,"Pass a PlayerGui parent to Winter Soul")
+    w.Gui=new("ScreenGui",parent,{Name="WinterSoul",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=70,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+    w.Main=new("CanvasGroup",w.Gui,{Name="WinterSoulWindow",Size=U(1080,720),Position=UDim2.fromScale(.5,.5),AnchorPoint=V(.5,.5),GroupTransparency=0,GroupColor3=C(255,255,255),ClipsDescendants=true});corner(w.Main,34)
+    w.MainScale=new("UIScale",w.Main,{Scale=1})
+    local glass=w:_surface(w.Main,"FrostedGlass",0,0,1080,720,34,"shell",.16);glass.Size=UDim2.fromScale(1,1)
+    w:_border(glass,.55)
+    local gradient=new("UIGradient",glass,{Rotation=20,Color=ColorSequence.new({ColorSequenceKeypoint.new(0,C(255,255,245)),ColorSequenceKeypoint.new(1,C(140,144,136))})})
+    -- Gradient lives on the background Frame: text and image colors stay intact.
+    w.Header=new("Frame",w.Main,{Name="Header",Active=true})
+    w.Brand=w:_button(w.Header,"Winter Soul",28,22,184,44,function() w:SelectPage("Home") end,"clear")
+    w:_icon(w.Brand,"snowflake",0,8,28)
+    w.BrandTitle=w:_text(w.Brand,"BrandName","Winter Soul",40,0,145,26,18,medium)
+    w:_text(w.Brand,"Byline","by Darling",40,25,140,17,11,nil,"muted")
+    w.Search=w:_surface(w.Header,"Search",224,24,300,44,22,"field",.45);w.Search.ClipsDescendants=true
+    w.SearchBox=new("TextBox",w.Search,{Name="Search pages",PlaceholderText="Search tabs",ClearTextOnFocus=false,Position=U(16,0),Size=U(242,44),TextSize=16,TextWrapped=false,TextScaled=false,MultiLine=false,TextXAlignment=Enum.TextXAlignment.Left})
+    w:_bind(w.SearchBox,"TextColor3","text");w:_bind(w.SearchBox,"PlaceholderColor3","muted")
+    local searchIcon=w:_icon(w.Search,"search",0,12,20);searchIcon.Position=UDim2.new(1,-34,0,12)
+    w:_connect(w.SearchBox.FocusLost,function(enter)
+        if enter then local query=string.lower(w.SearchBox.Text)
+            if query~="" then
+                for _,p in ipairs(w.Pages) do if string.find(string.lower(p.Name),query,1,true) then w:SelectPage(p.Name);w.SearchBox.Text="";return end end
+                w:Notify("No matching tab","")
+            end
+        end
+    end)
+    w.ThemeButton=w:_button(w.Header,"Switch theme",800,24,44,44,function() w:SetTheme(w.Theme=="Dark" and "Light" or "Dark") end)
+    w.ThemeIcon=w:_icon(w.ThemeButton,w.Theme=="Dark" and "sun" or "moon",12,12,20)
+    w.MinimizeButton=w:_circle(w.Header,"Minimize Winter Soul","minus",854,24,44,function() w:SetMinimized(true) end)
+    w.Profile=w:_button(w.Header,"Profile",910,24,142,44,function() w:SelectPage(options.ProfilePage or "Player") end)
+    w:_text(w.Profile,"DisplayName",string.upper(options.Name or (player and player.DisplayName) or "DARLING"),14,0,88,44,10,medium)
+    w.Avatar=image(w.Profile,"RobloxAvatar",w.Images.Avatar,106,7,30,30,15)
+    if not w.Images.Avatar and player then
+        w:_later(0,function()
+            local ok,url=pcall(function() return Players:GetUserThumbnailAsync(player.UserId,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size150x150) end)
+            if ok and not w.Destroyed then w.Avatar.Image=url end
+        end)
+    end
+    w.Filter=w:_circle(w.Main,"Preferences","sliders-horizontal",28,96,44,function() w:SelectPage(options.PreferencesPage or "Settings") end)
+    w.Nav=new("ScrollingFrame",w.Main,{Name="Categories",Position=U(84,96),Size=U(968,48),CanvasSize=U(0,0),ScrollBarThickness=0,ScrollingDirection=Enum.ScrollingDirection.X,ClipsDescendants=true})
+    w.Content=new("Frame",w.Main,{Name="Pages",Position=U(28,154),Size=U(1024,538)})
+    w.Toggle=new("ImageButton",w.Gui,{Name="Open Winter Soul",Image="",Size=U(48,48),Position=U(18,18),BackgroundTransparency=.16,AutoButtonColor=false,Visible=false,ZIndex=20});corner(w.Toggle,24);w:_bind(w.Toggle,"BackgroundColor3","shell");w:_border(w.Toggle,.4)
+    w:_icon(w.Toggle,"snowflake",11,11,26)
+    w:_connect(w.Toggle.Activated,function() if not w.DragConsumed then w:SetMinimized(false) end end)
+    w:_drag(w.Toggle,false)
+    -- Header background supports window dragging without intercepting its controls.
+    w:_drag(w.Header,true)
+    w.Toast=new("CanvasGroup",w.Gui,{Name="Toast",AnchorPoint=V(.5,1),Position=UDim2.new(.5,0,1,-20),Size=U(350,88),Visible=false,GroupColor3=C(255,255,255),ZIndex=30});corner(w.Toast,24)
+    local toastBG=w:_surface(w.Toast,"ToastGlass",0,0,350,88,24,"shade",.08);toastBG.Size=UDim2.fromScale(1,1);w:_border(toastBG,.6)
+    w.ToastTitle=w:_text(w.Toast,"ToastTitle","",22,13,306,26,16,medium)
+    w.ToastDescription=w:_text(w.Toast,"ToastDescription","",22,42,306,34,13,nil,"muted");w.ToastDescription.TextWrapped=true
+    w:_connect(UIS.InputChanged,function(input)
+        if w.SliderDrag then local d=w.SliderDrag
+            if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then d.Move(input.Position) end
+        elseif w.Drag then local d=w.Drag
+            if (d.Touch and input==d.Input) or (not d.Touch and input.UserInputType==Enum.UserInputType.MouseMovement) then
+                local delta=input.Position-d.Start
+                if delta.Magnitude>6 then w.DragConsumed=true end
+                if w.DragConsumed then
+                    local target=d.Window and w.Main or w.Toggle
+                    local viewport=Workspace.CurrentCamera.ViewportSize
+                    local x=d.Origin.X.Scale*viewport.X+d.Origin.X.Offset+delta.X
+                    local y=d.Origin.Y.Scale*viewport.Y+d.Origin.Y.Offset+delta.Y
+                    if d.Window then
+                        x=clamp(x,w.Width*.5,viewport.X-w.Width*.5);y=clamp(y,w.Height*.5,viewport.Y-w.Height*.5)
+                    else x=clamp(x,8,viewport.X-66);y=clamp(y,8,viewport.Y-66);w.ToggleDragged=true end
+                    target.Position=U(x,y)
+                end
+            end
+        end
+    end)
+    w:_connect(UIS.InputEnded,function(input)
+        if w.SliderDrag and ((w.SliderDrag.Touch and input==w.SliderDrag.Input) or (not w.SliderDrag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1)) then w:_endSliderDrag() end
+        if w.Drag and ((w.Drag.Touch and input==w.Drag.Input) or (not w.Drag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1)) then
+            w.Drag=nil;w:_later(.05,function() w.DragConsumed=false end)
+        end
+    end)
+    w:_connect(UIS.WindowFocusReleased,function() w:_endSliderDrag();w.Drag=nil;w.DragConsumed=false end)
+    w:_connect(UIS.InputBegan,function(input,processed)
+        if not processed and not UIS:GetFocusedTextBox() and input.KeyCode==(options.ToggleKey or Enum.KeyCode.RightControl) then w:SetMinimized(not w.Minimized) end
+    end)
+    local cameraConnection
+    local function bindCamera()
+        if cameraConnection then cameraConnection:Disconnect() end
+        if Workspace.CurrentCamera then cameraConnection=w:_connect(Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"),function()
+            w.Main.Position=UDim2.fromScale(.5,.5);w:_endSliderDrag();w:_layout()
+        end) end
+        w:_layout()
+    end
+    w:_connect(Workspace:GetPropertyChangedSignal("CurrentCamera"),bindCamera);bindCamera()
+    w:_bindStats(player)
+    w:_connect(w.Gui.Destroying,function() if not w.Destroyed then w:Destroy() end end)
+    if not w.ReducedMotion then
+        w.Main.GroupTransparency=1;w.MainScale.Scale=.94
+        w:_later(.06,function() w:_tween(w.Main,{GroupTransparency=0},.72);w:_tween(w.MainScale,{Scale=1},.85) end)
+    end
+    if options.BackgroundBlur~=0 then
+        w.Blur=new("BlurEffect",game:GetService("Lighting"),{Name="WinterSoulBlur",Size=w.ReducedMotion and (options.BackgroundBlur or 8) or 0})
+        w:_tween(w.Blur,{Size=options.BackgroundBlur or 8},.7)
+    end
+    WinterSoul.Active=w;registry.__WinterSoulByDarling=w;return w
+end
+return WinterSoul

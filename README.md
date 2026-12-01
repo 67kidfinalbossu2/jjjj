@@ -1,0 +1,142 @@
+# Winter Soul — by Darling
+
+A native Roblox interface inspired by Darling's supplied reference: a frosted gray shell, rounded navigation pills, a tall photo card, and a compact grid. The three original photos are included unchanged.
+
+This is the interface foundation for a complete Blox Fruits script. It includes working UI state, callbacks, themes, notifications, a minimized snowflake launcher, Roblox avatar loading, and account stat bindings. The Monody migration includes 19 tabs and a lazy bridge to its game feature modules. Local callback and lifecycle tests pass; actual combat, physics, executor APIs, and asset permissions still require Roblox testing. See VALIDATION.md for the exact scope and exclusions.
+
+## Try the local preview
+
+Open **http://127.0.0.1:8768/** while the preview server is running. Use **Replay entrance** at the bottom-right to replay the animation without resetting your settings. Tabs scroll horizontally; swipe or scroll horizontally with a trackpad.
+
+To start the included preview yourself, install [Lune](https://lune-org.github.io/docs), then run from this folder:
+
+```sh
+python preview/serve.py --port 8768
+```
+
+Set `LUNE` to the executable path if it is not in `PATH`.
+
+The preview uses `Monody.lua` and `MonodyCatalog.lua`; game actions are disabled in preview mode. It serializes the real Luau-created GUI through a headless Roblox mock, then displays that tree in HTML. It approximates animation, fonts, blur, clipping, and input; it is not Roblox's renderer. The localhost home values are fixtures. Actual Roblox stats come from the local player's `Data` and `leaderstats` values.
+
+## Run with local image support
+
+Extract the folder as `WinterSoul` in your Lua runtime's filesystem workspace, including `assets/rain.png`, `room.png`, and `night.png`.
+
+```lua
+local window = loadstring(readfile("WinterSoul/Run.lua"))()
+```
+
+Local loading requires `readfile`, `loadstring`, and `getcustomasset` or `getsynasset`. No remote downloads, tokens, or external upload are used. PNGs remain separate files: the script does not decode a large embedded base64 payload on startup.
+
+## Roblox Studio — UI library only
+
+For the UI-only example, add `WinterSoul.lua` and `Demo.lua` as ModuleScripts, named `WinterSoul` and `WinterSoulDemo`, to ReplicatedStorage. Add a LocalScript to StarterPlayerScripts:
+
+```lua
+local storage = game:GetService("ReplicatedStorage")
+local Soul = require(storage.WinterSoul)
+local create = require(storage.WinterSoulDemo)
+
+create(Soul, {
+    Rain = "rbxassetid://YOUR_RAIN_PHOTO",
+    Room = "rbxassetid://YOUR_ROOM_PHOTO",
+    Night = "rbxassetid://YOUR_NIGHT_PHOTO",
+})
+```
+
+Studio cannot load the local PNG paths as Roblox image assets. Upload the supplied photos through your own Roblox account and use their IDs. This package has not uploaded the photos anywhere. The profile avatar loads automatically for LocalPlayer.
+
+The full Monody bridge uses local module loading and executor capabilities. The Studio example above demonstrates the native UI without those game features.
+
+## Build your own tabs
+
+```lua
+local window = Soul:CreateWindow({
+    Name = "Darling",
+    Theme = "Dark", -- or "Light"
+    Images = images,
+    BackgroundBlur = 8, -- 0 disables background blur
+})
+
+window:CreateTab({
+    Name = "Player",
+    Content = function(Main) -- constructed once, on first opening
+        Main:CreateSection({
+            Name = "Your journey",
+            Description = "A few comforts for the way ahead.",
+        })
+
+        local toggle = Main:CreateToggle({
+            Name = "Player markers",
+            CurrentValue = true,
+            Flag = "PlayerMarkers",
+            Callback = function(enabled)
+                print(enabled)
+            end,
+        })
+
+        Main:CreateSlider({
+            Name = "Marker distance",
+            Min = 100,
+            Max = 5000,
+            Increment = 100,
+            CurrentValue = 1500,
+            Suffix = "studs",
+            Flag = "MarkerDistance",
+            Callback = function(value)
+                print(value)
+            end,
+        })
+
+        Main:CreateButton({
+            Name = "Save loadout",
+            Description = "Keep this combination for later.",
+            Icon = "bookmark",
+            Callback = function()
+                window:Notify("Saved.", "Your loadout is ready.")
+            end,
+        })
+    end,
+})
+```
+
+`CreateDropdown` accepts `Options`, `CurrentOption`, `Flag`, and `Callback`. `CreateInput` accepts `CurrentValue`, `PlaceholderText`, `Flag`, and `Callback`. `CreateParagraph` accepts `Name` and `Content`.
+
+Toggle, slider, dropdown, and input handles support `Get()`, `Set(value, silent)`, and `SetVisible(boolean)`. Unchanged values do not invoke callbacks. Defaults do not invoke callbacks. Flags must be unique. A flag from a lazy tab exists after that tab's controls are constructed; initialize game state independently of whether its UI tab has opened.
+
+Call `window:Batch(function() ... end)` when creating several controls directly to do one layout pass. The `Content` tab callback is already batched. Control pages use two columns when wide enough; set `Columns = 1` on a tab to keep one column.
+
+`CreateDropdown` handles also support `SetOptions(values, currentValue, silent)`; long lists reuse at most seven option rows. `EnsurePage(name)` builds a tab without navigating to it.
+
+Other methods: `SelectPage(name)`, `SetTheme("Dark" | "Light")`, `SetReducedMotion(boolean)`, `SetMinimized(boolean)`, `ReplayEntrance()`, `GetDiagnostics()`, and `Destroy()`. Right Control toggles the window on PC. The minimized launcher is the title's snowflake at the upper-left, below the Roblox inset, and can be dragged.
+
+## Performance and platform limits
+
+Tabs build once on demand, dropdown choices build on first expansion, and hidden pages do not receive layout passes or animated theme changes. Input uses four shared UserInputService subscriptions. Own-account stats use value-change events; the library does not scan the world or poll on a frame loop. Destroy/reload disconnects service and stat listeners, cancels delayed work and tweens, and removes its own BlurEffect.
+
+The main window and small toast use CanvasGroup for fading. Individual pages use ordinary Frames to avoid a separate offscreen texture for every tab. The original photos, glass compositing, and game blur still consume GPU/memory. Disable `BackgroundBlur` and enable `ReducedMotion` when needed. Roblox device profiling is required before making FPS claims.
+
+Preferences currently last for the window session; disk persistence and game features are separate integration work. Only one Winter Soul window is active at a time.
+
+## Credits
+
+The native icon IDs come from [Footagesus/Icons](https://github.com/Footagesus/Icons), the Lucide icon pack used by [WindUI](https://github.com/Footagesus/WindUI). Browser equivalents come from [Lucide](https://github.com/lucide-icons/lucide). Their license notices are included in `assets`. Photos were supplied by Darling; no rights to redistribute those images are implied by the icon licenses.
+
+## Included entrypoints
+
+- `Run.lua`: launches Winter Soul with Monody's tabs and native feature bridge.
+- `WinterSoul.lua`: reusable UI library.
+- `Demo.lua`: separate UI-only API example.
+- `Monody.lua` / `MonodyCatalog.lua`: migrated control layout.
+- `MonodyRuntime.lua`, `Scope.lua`, `Capture.lua`, and `ModuleInfo.lua`: isolated feature loading, callback capture, and cleanup.
+- `modules/` and `factories/`: local feature code. The original monolithic entrypoint is excluded.
+
+Run the checks from this folder:
+
+```sh
+lune run tests/integration.luau
+lune run tests/monody.luau
+lune run tests/features.luau
+```
+
+The Script Hub tab is retained as a placeholder; external script execution is excluded. Promotional buttons and the old theme editor are replaced by the private project's simpler interface. HUD/keybind files use Winter Soul names rather than overwriting the old Monody profile.
