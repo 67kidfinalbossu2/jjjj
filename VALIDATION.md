@@ -153,3 +153,10 @@ These tests use controlled services and fault injection. They do not prove the g
 `tests/gravity_restart.luau` now verifies the requested original persistent On/Off behavior, multiple attempts, restored inside pill geometry, outside size/shape application, snowfall pause/resume and white FOV. Its old fault-recovery/island cases were removed with those superseded features. `tests/user_revision.luau` verifies fresh-runtime HUD style persistence and reset. `tests/ken_state.luau` verifies no idle Ken request, active-bounty-only maintenance, stopped maintenance and explicit native disable.
 
 Snowfall uses at most twelve desktop/eight touch image instances and owned native repeating tweens, with no Lua frame callback or scheduling loop. The browser preview uses a lightweight CSS approximation. The icon PNG was downloaded from the public Roblox thumbnail endpoint for asset 101235206534566 and visually checked; it was not generated or redrawn.
+
+
+## Current destination and layout revision
+
+26 local suites pass and all 91 production Luau files compile. The newest Gravity attachment is byte-identical to the prior supplied script (17,158 bytes; SHA-256 `2a4d354a16fb07d68f56d9ca2db26d6886cbc55fe0c113792cdf1a362e0b992f`). The full original core still matches its preservation proof; new player/island selection is implemented after that core. No F timing or attack sequence was changed.
+
+`tests/gravity_restart.luau` covers persistent manual player/island modes, repeated F attempts, deferring destination changes until F completes, 10px paired-card gutters, 8px row gaps and actual display-name/username rendering. `tests/user_revision.luau` covers dependent sea/island restoration and prevents a saved player parameter from overwriting Island mode. Existing configuration, source, lifecycle and loader checks pass. These are local mock-runtime checks, not live server or phone performance measurements.

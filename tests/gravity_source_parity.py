@@ -12,6 +12,7 @@ for proof in json.loads((root / 'tests/gravity-original-proofs.json').read_text(
     block = re.sub(r'Scope:Connect\(([^,\n]+),', r'\1:Connect(', source[start:end])
     block = re.sub(r'\s+', '', block)
     assert hashlib.sha256(block.encode()).hexdigest() == proof['SHA256'], proof['Start']
-assert 'runFSequence' not in source and 'selection.Mode' not in source
+assert 'runFSequence' not in source
+assert source.index('local destination=') > source.index('getgenv().GravityTpLoopConn = mainLoopConn')
 assert 'PostTpLockDuration = 0.08' in source
 print('PASS complete original Gravity helpers, F sequence, target/hop logic and Heartbeat loop')

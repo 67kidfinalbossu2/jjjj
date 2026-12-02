@@ -1244,7 +1244,8 @@ function Window:_layout()
         if page.HomeLayout then page.HomeLayout(contentWidth,contentHeight,mobile)
         else
             local columns=contentWidth>=780 and page.TwoColumns and 2 or 1
-            local cellWidth=columns==2 and (contentWidth-14)/2 or contentWidth
+            local gutter,rowGap=10,8
+            local cellWidth=columns==2 and (contentWidth-gutter)/2 or contentWidth
             local left,right=0,0
             for _,row in ipairs(page.Rows) do
                 if row.Hidden then continue end
@@ -1254,9 +1255,9 @@ function Window:_layout()
                 local offset=(slotWidth-rowWidth)/2
                 if row.Layout then row.Layout(rowWidth) end
                 if full then
-                    local y=math.max(left,right);rect(row.Root,offset,y,rowWidth,row.Height);left=y+row.Height+12;right=left
-                elseif left<=right then rect(row.Root,offset,left,rowWidth,row.Height);left+=row.Height+12
-                else rect(row.Root,cellWidth+14+offset,right,rowWidth,row.Height);right+=row.Height+12 end
+                    local y=math.max(left,right);rect(row.Root,offset,y,rowWidth,row.Height);left=y+row.Height+rowGap;right=left
+                elseif left<=right then rect(row.Root,slotWidth-rowWidth,left,rowWidth,row.Height);left+=row.Height+rowGap
+                else rect(row.Root,cellWidth+gutter,right,rowWidth,row.Height);right+=row.Height+rowGap end
             end
             page.Scroll.CanvasSize=U(0,math.max(left,right)+8)
         end
@@ -1288,8 +1289,8 @@ function Page:CreateHome(options)
     w:_text(account,"AccountLabel","ACCOUNT",16,14,170,24,10,medium,"muted")
     local avatar=image(account,"Avatar",w.Avatar.Image,16,59,44,44,22);avatar:SetAttribute("WinterSoulIdentityUserId",Players.LocalPlayer.UserId)
     w:_connect(w.Avatar:GetPropertyChangedSignal("Image"),function() avatar.Image=w.Avatar.Image end)
-    local username=w:_text(account,"Username",options.Name or w.Options.Name or "Darling",72,58,130,26,16,medium)
-    local accountCaption=w:_text(account,"ProfileCaption","Roblox",72,85,130,22,12,nil,"muted")
+    local username=w:_text(account,"Username",Players.LocalPlayer.DisplayName,72,58,130,26,16,medium)
+    local accountCaption=w:_text(account,"ProfileCaption","@"..Players.LocalPlayer.Name,72,85,130,22,12,nil,"muted")
     local player=w:_surface(self.Scroll,"PlayerStats",0,0,220,148,26,"card",.18)
     w:_text(player,"PlayerLabel","PLAYER",16,14,170,24,10,medium,"muted")
     local money=w:_text(player,"Money","—",16,52,190,32,24,medium)

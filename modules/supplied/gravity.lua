@@ -432,17 +432,69 @@ mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
 end)
 
 getgenv().GravityTpLoopConn = mainLoopConn
-local api={Config=CONFIG,SetEnabled=setTpEnabled}
+-- Destination adapter only. The supplied helpers, F sequence and Heartbeat above stay intact.
+local destination={Mode='Automatic',Player='None'}
+local pendingSelection
+local function clearSelection()
+    currentTarget=nil;lockUntilClock=0
+end
+local function selectionChanged()
+    if not isExecutingFSequence then clearSelection();return end
+    if pendingSelection then return end
+    pendingSelection=Scope:Connect(RunService.Heartbeat,function()
+        if not isExecutingFSequence then
+            pendingSelection:Disconnect();pendingSelection=nil;clearSelection()
+        end
+    end)
+end
+local originalPick=pickNextGlobalTarget
+pickNextGlobalTarget=function()
+    if destination.Mode=='Automatic' then return originalPick()end
+    if destination.Mode=='Player' then
+        local selected=Players:FindFirstChild(destination.Player)
+        return selected~=LocalPlayer and not isTargetProtected(selected)and selected or nil
+    end
+    return destination.Island
+end
+local originalHop=doServerHop
+doServerHop=function()
+    if destination.Mode=='Automatic'then return originalHop()end
+end
+local api={Config=CONFIG}
+function api.SetMode(mode)
+    assert(mode=='Automatic'or mode=='Player'or mode=='Island','Choose a Gravity destination mode.')
+    destination.Mode=mode;selectionChanged()
+end
+function api.SelectPlayer(name)destination.Player=name;selectionChanged()end
+function api.SetIsland(frame,name)
+    assert(typeof(frame)=='CFrame','Choose an island in the selected sea.')
+    local root={Position=frame.Position};local humanoid={Health=100}
+    -- Read-only target facade lets the original sequence consume an island position.
+    local character={FindFirstChild=function(_,key)return key=='HumanoidRootPart'and root or nil end,
+        FindFirstChildOfClass=function(_,class)return class=='Humanoid'and humanoid or nil end}
+    destination.Island={Name='Island: '..name,Character=character,FindFirstChild=function()return nil end}
+    selectionChanged()
+end
+function api.SetEnabled(enabled)
+    if enabled then
+        if destination.Mode=='Player'then
+            local selected=Players:FindFirstChild(destination.Player)
+            assert(selected and selected~=LocalPlayer,'Choose a player currently in this server.')
+        elseif destination.Mode=='Island'then assert(destination.Island,'Choose a Gravity island.')end
+    end
+    setTpEnabled(enabled)
+end
 function api.AttachControl(value,changed)
     control=value;onStateChanged=changed
     if not widget or widget.Destroyed then
-        widget=WinterSoulWindow:CreateWidget({Id='GravityTP',Label='Gravity TP',Type='Toggle',Control=control,Default=CONFIG.TpEnabled,Callback=function(enabled)setTpEnabled(enabled)end})
+        widget=WinterSoulWindow:CreateWidget({Id='GravityTP',Label='Gravity TP',Type='Toggle',Control=control,Default=CONFIG.TpEnabled,Callback=api.SetEnabled})
     end
 end
 function api.IsEnabled()return CONFIG.TpEnabled end
-function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock))}end
+function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Mode=destination.Mode,Player=destination.Player,Island=destination.Island and destination.Island.Name,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock))}end
 function api.Destroy()
     setTpEnabled(false)
+    if pendingSelection then pendingSelection:Disconnect();pendingSelection=nil end
     if mainLoopConn then mainLoopConn:Disconnect()end
     if widget then widget:Destroy();widget=nil end
 end

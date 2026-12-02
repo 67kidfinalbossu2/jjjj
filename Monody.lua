@@ -1,7 +1,7 @@
 -- Monody's actual control catalog rendered by Winter Soul.
 return function(Soul,images,catalog,runtimeFactory,options)
     options=options or {}
-    local w=Soul:CreateWindow({Name='Darling',Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true})
+    local w=Soul:CreateWindow({Name=game:GetService('Players').LocalPlayer.DisplayName,Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true})
     w.Options.MigrateConfig=function(saved)
         local espStyle=saved.Flags['Esp/ESP Style'];if espStyle=='2D Boxes'then saved.Flags['Esp/ESP Style']='Corner boxes'elseif espStyle=='Overhead Billboard'then saved.Flags['Esp/ESP Style']='Overhead labels'end
         local previous=saved.Flags['OpStuff/Dragon target']
@@ -117,7 +117,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
     w:Batch(function()
         for _,tab in ipairs(catalog) do
             w:CreateTab({Name=tab.Name,Content=function(page)
-                if tab.Id=='Home' then page:CreateHome({Name='Darling',Sea='Blox Fruits'});return end
+                if tab.Id=='Home' then page:CreateHome({Sea='Blox Fruits'});return end
                 if tab.Id=='Themes' then
                     page:CreateSection({Name='Appearance'})
                     page:CreateDropdown({Name='Theme',Options=Soul:GetThemes(),CurrentOption=w.Theme,Flag='Theme',Callback=function(v) w:SetTheme(v) end})

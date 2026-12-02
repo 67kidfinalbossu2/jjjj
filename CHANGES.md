@@ -144,3 +144,12 @@ Restored the previous inside sliding switches while retaining the approved windo
 Fixed the Auto Bounty Ken helper running while bounty was off. Auto Ken is now explicit, defaults off, and only maintains Ken during active bounty. Disable Ken is an explicit native off action. Combat attack sequences remain unchanged.
 
 26 local suites pass; 90 production sources compile. Original Gravity full-core, ten sensitive source spans and both original fruit-body proofs pass. Live game teleport/asset behavior still needs Roblox testing.
+
+
+## Gravity destinations, tighter controls and account identity
+
+Added Automatic / Player / Island destination controls around the original Gravity core. The latest supplied script has the same SHA-256 as the earlier source. The original helpers, F key sequence, timing constants, movement and Heartbeat loop still pass the complete-core proof. Explicit destinations use a small selection adapter; island positions come from the original Teleport catalog, without tweening. Selection changes wait for an active F sequence to finish, and explicit destinations do not trigger automatic server hopping. The main and floating controls remain persistent On/Off switches.
+
+Paired compact cards now sit 10 pixels apart instead of being centered within oversized columns; vertical spacing is 8 pixels. Approved window sizes and inside sliding switches are unchanged. Home and the header use the actual Roblox display name, and the account card shows the username beneath it.
+
+26 local suites pass; 91 production sources compile. Added checks for destination changes during F, repeated island attempts, saved sea/island/player mode ordering, actual card gaps and account identity. Live Roblox teleport acceptance remains unverified.

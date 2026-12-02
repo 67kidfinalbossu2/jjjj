@@ -67,11 +67,26 @@ return function(runtime,window,config)
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
   if f=='gravity'then
-   assert(key=='enabled','Gravity uses its original persistent On/Off control.')
    local m=get('gravity')
    m.AttachControl(window:ResolveControl('Gravity TP'),function(v)window:SyncFeatureState('Gravity TP',v)end)
-   if value then stopOthers('gravity')end
-   m.SetEnabled(value)
+   local function island()
+    local islands=runtime:Load('modules/utility/islands.lua')
+    local sea=window:ResolveControl('Gravity sea'):Get()
+    m.SetIsland(islands.Get(sea,window:ResolveControl('Gravity island'):Get()),window:ResolveControl('Gravity island'):Get())
+   end
+   if key=='mode'then m.SetMode(value);if value=='Island'then island()end
+   elseif key=='player'then
+    m.SelectPlayer(value)
+    if not window.ConfigLoading and value~='None'then window:ResolveControl('Gravity destination'):Set('Player')end
+   elseif key=='sea'then
+    local islands=runtime:Load('modules/utility/islands.lua');local names=islands.List(value)
+    local c=window:ResolveControl('Gravity island');local current=c:Get()
+    c:SetOptions(names,table.find(names,current)and current or names[1],true);island()
+   elseif key=='island'then island();if not window.ConfigLoading then window:ResolveControl('Gravity destination'):Set('Island')end
+   elseif key=='enabled'then
+    if value then stopOthers('gravity')end
+    m.SetEnabled(value)
+   end
    return
   end
   if f=='widget_style'then window:SetWidgetStyle(key,value);return end

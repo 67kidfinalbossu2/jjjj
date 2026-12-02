@@ -14,6 +14,10 @@ local function input(n,f,k,d)return item('Input',n,f,k,d or '',{Placeholder='Ent
 local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Dragon pose','dragon_pose','enabled'),
  toggle('Dragon target','dragon','panel'),item('Input','Dragon selected player','dragon','target','None',{Hidden=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
+ choice('Gravity destination','gravity','mode',{'Automatic','Player','Island'}),
+ item('Dropdown','Gravity player','gravity','player',nil,{Options={'None'},LivePlayers=true}),
+ choice('Gravity sea','gravity','sea',{'Sea 1','Sea 2','Sea 3'}),
+ choice('Gravity island','gravity','island',{'WindMill','Marine','Middle Town','Jungle','Pirate Village','Desert','Snow Island','MarineFord','Colosseum','Sky 1','Sky 2','Sky 3','Prison','Magma Village','Underwater','Fountain City','Shank Room','Mob Island'}),
  toggle('Gravity TP','gravity','enabled'),
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}

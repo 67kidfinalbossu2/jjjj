@@ -1,5 +1,6 @@
 local Runtime=require('./runtime');local fs,luau=require('@lune/fs'),require('@lune/luau')
 local rt=Runtime.new();local e=rt.Env;local players=rt.Services.Players;local player=players.LocalPlayer
+player.DisplayName='Winter Player'
 e.game.IsLoaded=function()return true end
 local function obj(class,name,parent)local o=e.Instance.new(class,parent);o.Name=name;return o end
 local function character(p,position)
@@ -17,7 +18,7 @@ camera.WorldToViewportPoint=function(_,pos)return e.Vector3.new(640+pos.X,360-po
 local input={};rt.Services.VirtualInputManager=e.Instance.new('VirtualInputManager');rt.Services.VirtualInputManager.SendKeyEvent=function(_,down,key)input[#input+1]={Down=down,Key=key,Time=e.os.clock()}end
 local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'));local Soul=rt:Run(fs.readFile('WinterSoul.lua'))
 local sources={}
-for _,path in ipairs({'FeatureRuntime.lua','modules/supplied/gravity.lua','modules/esp/esp_pvp.lua','modules/pvp/pulse_tracker.lua','factories/Music.lua','factories/PvP.lua','ScriptCatalog.lua','modules/esp/world_esp.lua','modules/supplied/pain.lua'})do sources[path]=fs.readFile(path)end
+for _,path in ipairs({'FeatureRuntime.lua','modules/utility/islands.lua','modules/supplied/gravity.lua','modules/esp/esp_pvp.lua','modules/pvp/pulse_tracker.lua','factories/Music.lua','factories/PvP.lua','ScriptCatalog.lua','modules/esp/world_esp.lua','modules/supplied/pain.lua'})do sources[path]=fs.readFile(path)end
 local function create()
  local bridge;local w=rt:Run(fs.readFile('Monody.lua'))(Soul,{},catalog,function(window)
   bridge=rt:Run(fs.readFile('MonodyRuntime.lua'))(window,{Folder='.',Read=function(path)path=path:gsub('^%./','');return sources[path]or fs.readFile(path)end,BaseEnvironment=e,Scope=rt:Run(fs.readFile('Scope.lua')),Capture=rt:Run(fs.readFile('Capture.lua')),ModuleInfo=rt:Run(fs.readFile('ModuleInfo.lua')),Compile=function(source,name,env)local merged=table.clone(e);for k,v in pairs(env)do merged[k]=v end;return luau.load(source,{debugName=name,environment=merged})end})
@@ -25,6 +26,8 @@ local function create()
  end);e.advance(3.2);return w,bridge
 end
 local w,bridge=create()
+assert(w.Profile:FindFirstChild('DisplayName').Text=='WINTER PLAYER')
+assert(w.PageMap.Home.Scroll:FindFirstChild('Account'):FindFirstChild('Username').Text=='Winter Player')
 for _,tab in ipairs(catalog)do for _,item in ipairs(tab.Controls)do assert(not item.Name:lower():find('v4',1,true)and item.Feature~='v4_visual')end end
 assert(not fs.isFile('modules/visuals/race_v4.lua'))
 local gravity=w:ResolveControl('Gravity TP');gravity:Set(true)
@@ -49,9 +52,17 @@ flash:Set(true);local firstWidget=w.Widgets.Flashstep;assert(firstWidget)
 w:ResetConfiguration();flash:Set(true);assert(w.Widgets.Flashstep and w.Widgets.Flashstep~=firstWidget,'Reset widgets must recreate on activation')
 flash:Set(false)
 local writes=rt.Files['WinterSoul/config-123-2.json'];assert(writes)
+w:ResolveControl('Gravity sea'):Set('Sea 2');w:ResolveControl('Gravity island'):Set('The Cafe')
+assert(w:ResolveControl('Gravity destination'):Get()=='Island')
+w:ResolveControl('Gravity player'):Set('Target');assert(w:ResolveControl('Gravity destination'):Get()=='Player')
+w:ResolveControl('Gravity destination'):Set('Island')
 w:ResolveControl('Floating toggle size'):Set(80);w:ResolveControl('Floating toggle shape'):Set('Rounded');assert(w:SaveConfig())
 w:Destroy();e.advance(.3)
 local again,restored=create();again:EnableAutoConfig();e.advance(.05)
+assert(again:ResolveControl('Gravity sea'):Get()=='Sea 2'and again:ResolveControl('Gravity island'):Get()=='The Cafe')
+assert(again:ResolveControl('Gravity destination'):Get()=='Island','Restoring player parameters must not overwrite the saved mode')
+local restoredGravity=restored.Modules['modules/supplied/gravity.lua'].Value
+assert(restoredGravity.GetStatus().Mode=='Island'and restoredGravity.GetStatus().Island=='Island: The Cafe')
 assert(again.WidgetSize==80 and again.WidgetShape=='Rounded','HUD floating styles must restore before features turn on')
 assert(not again:ResolveControl('Master ESP'):Get()and not again:ResolveControl('NPC ESP'):Get()and not again:ResolveControl('Pulse tracker'):Get())
 local restoredESP=restored.Modules['modules/esp/esp_pvp.lua'];assert(not restoredESP or not restoredESP.Value.Enabled)
