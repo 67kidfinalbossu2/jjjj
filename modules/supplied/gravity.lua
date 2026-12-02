@@ -46,7 +46,8 @@ local toggleButtonRef = nil
 local mainLoopConn = nil
 
 -- UI-only adapter; the supplied movement and target loop below is unchanged.
-local control,widget,onStateChanged
+local control,widget,onStateChanged,ensureWidget
+local lastError
 local function releaseFKey()
     pcall(function()
         VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
@@ -96,8 +97,9 @@ local function hardStopF()
     fSequenceToken += 1
     isExecutingFSequence = false
     releaseFKey()
-    task.delay(0.02, releaseFKey)
-    task.delay(0.06, releaseFKey)
+    local stopToken = fSequenceToken
+    task.delay(0.02, function() if fSequenceToken == stopToken then releaseFKey() end end)
+    task.delay(0.06, function() if fSequenceToken == stopToken then releaseFKey() end end)
     restoreNormalCharacterState()
 end
 
@@ -110,7 +112,10 @@ end
 
 local function updateToggleVisual()
     if control and control:Get()~=CONFIG.TpEnabled then control:Set(CONFIG.TpEnabled,true)end
-    if widget and not widget.Destroyed then widget:Refresh()end
+    if CONFIG.TpEnabled then
+        if ensureWidget then ensureWidget()end
+        if widget and not widget.Destroyed then widget:Refresh()end
+    elseif widget then widget:Destroy();widget=nil end
     if onStateChanged then onStateChanged(CONFIG.TpEnabled)end
 end
 
@@ -477,6 +482,7 @@ function api.SetIsland(frame,name)
 end
 function api.SetEnabled(enabled)
     if enabled then
+        assert(findToolByKeywords({'gravity'}),'Gravity fruit is not in your character or backpack.')
         if destination.Mode=='Player'then
             local selected=Players:FindFirstChild(destination.Player)
             assert(selected and selected~=LocalPlayer,'Choose a player currently in this server.')
@@ -484,15 +490,28 @@ function api.SetEnabled(enabled)
     end
     setTpEnabled(enabled)
 end
-function api.AttachControl(value,changed)
-    control=value;onStateChanged=changed
+ensureWidget=function()
+    if not CONFIG.TpEnabled or not control or WinterSoulWindow.Destroyed then return end
     if not widget or widget.Destroyed then
         widget=WinterSoulWindow:CreateWidget({Id='GravityTP',Label='Gravity TP',Type='Toggle',Control=control,Default=CONFIG.TpEnabled,Callback=api.SetEnabled})
     end
 end
+function api.AttachControl(value,changed)
+    control=value;onStateChanged=changed;ensureWidget()
+end
+local previousError=Scope.OnError
+local function recoverSequence(message)
+    if isExecutingFSequence then hardStopF();clearSelection()end
+    local text=tostring(message)
+    if text~=lastError and not WinterSoulWindow.Destroyed then WinterSoulWindow:Notify('Gravity TP',text:sub(1,170))end
+    lastError=text
+    if previousError then previousError(message)end
+end
+Scope.OnError=recoverSequence
 function api.IsEnabled()return CONFIG.TpEnabled end
-function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Mode=destination.Mode,Player=destination.Player,Island=destination.Island and destination.Island.Name,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock))}end
+function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Error=lastError,Mode=destination.Mode,Player=destination.Player,Island=destination.Island and destination.Island.Name,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock))}end
 function api.Destroy()
+    if Scope.OnError==recoverSequence then Scope.OnError=previousError end
     setTpEnabled(false)
     if pendingSelection then pendingSelection:Disconnect();pendingSelection=nil end
     if mainLoopConn then mainLoopConn:Disconnect()end

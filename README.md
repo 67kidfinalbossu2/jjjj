@@ -234,3 +234,8 @@ Subtle snowflakes sit behind the UI content. Themes → Snowflakes disables them
 Auto Bounty previously started its Ken helper during module load, even while bounty was off. Auto Ken now defaults off and its helper only runs during active bounty hunting. The Disable Ken button explicitly turns it off. Stopping automation leaves manually enabled Ken under your control; it no longer keeps re-enabling it.
 
 The complete Gravity movement helpers, F sequence, target rotation, hopping and Heartbeat body match the supplied original after signal-ownership normalization. The preceding recovery/island-mode notes describe an earlier implementation and are superseded by this restoration.
+
+
+## Current floating-control fixes
+
+Sanguine and Super Jump floating actions stay available after tapping. Their main UI switches control visibility. Gravity's main Off switch removes its floating button; choosing a destination while Off does not spawn one. Enable Gravity again from Op Stuff to recreate it. Gravity reports a missing fruit or task error and can retry after an equip exception. Its supplied F order and hold durations are unchanged; stop cleanup now guards delayed releases against newer attempts. Reopening the window recenters it with a short animation, and visible snowfall pauses while minimized.

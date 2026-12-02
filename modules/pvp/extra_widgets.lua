@@ -39,7 +39,8 @@ for name,spec in pairs(targets)do
    local callback
    if name=='SuperJump'then callback=function()RequireModule('modules/mobility/movement_engine.lua').DoSuperJump()end
    elseif name=='Sanguine'then callback=doSanguineBoost end
-   widget=window:CreateWidget({Id=name,Label=spec[1],Type=spec[3],Control=callback and nil or control,Callback=callback});widgets[name]=widget
+   local linkedControl=control;if callback then linkedControl=nil end
+   widget=window:CreateWidget({Id=name,Label=spec[1],Type=spec[3],Control=linkedControl,Callback=callback});widgets[name]=widget
   end
   if widget and not widget.Destroyed then widget:SetVisible(value)end
  end

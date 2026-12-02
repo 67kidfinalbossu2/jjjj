@@ -160,3 +160,14 @@ Snowfall uses at most twelve desktop/eight touch image instances and owned nativ
 26 local suites pass and all 91 production Luau files compile. The newest Gravity attachment is byte-identical to the prior supplied script (17,158 bytes; SHA-256 `2a4d354a16fb07d68f56d9ca2db26d6886cbc55fe0c113792cdf1a362e0b992f`). The full original core still matches its preservation proof; new player/island selection is implemented after that core. No F timing or attack sequence was changed.
 
 `tests/gravity_restart.luau` covers persistent manual player/island modes, repeated F attempts, deferring destination changes until F completes, 10px paired-card gutters, 8px row gaps and actual display-name/username rendering. `tests/user_revision.luau` covers dependent sea/island restoration and prevents a saved player parameter from overwriting Island mode. Existing configuration, source, lifecycle and loader checks pass. These are local mock-runtime checks, not live server or phone performance measurements.
+
+
+## Floating actions, Gravity cleanup and window motion
+
+Fixed a Lua conditional in the shared floating-widget adapter that attached an enable toggle to Sanguine and Super Jump action buttons. Tapping those actions now runs the action instead of calling the enable callback with no value. Audited all eight shared mappings and tested repeated actions plus the six persistent toggle mappings.
+
+Gravity settings no longer create a floating control while the feature is Off. Switching Gravity Off destroys its floating control immediately; switching On recreates it. A missing Gravity tool produces a visible error. A failed scoped F task releases the busy state for later attempts, and delayed stop releases check their sequence token so an earlier Off cannot interrupt a new F hold. The supplied F sequence, its durations and the target loop remain unchanged. The source proof explicitly normalizes the two guarded stop callbacks; it does not treat those cleanup edits as original source.
+
+Snowflakes are larger, higher contrast and drawn above opaque cards, still using at most twelve desktop/eight touch particles and owned native tweens. Minimize shrinks and fades the window; reopening recenters it and uses a short upward fade/scale transition. Reduced motion, interruption, unload and minimized snowfall cleanup remain supported.
+
+26 local suites pass; all 91 production sources compile. Regressions cover live-adapter Sanguine impulses and repeat taps, Super Jump dispatch, all shared toggle mappings, Gravity removal/recreation, stale stop callbacks, injected equip failure/retry and restoring the window center. Live Gravity teleport acceptance remains unverified.

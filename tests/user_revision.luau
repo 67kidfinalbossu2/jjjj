@@ -18,7 +18,7 @@ camera.WorldToViewportPoint=function(_,pos)return e.Vector3.new(640+pos.X,360-po
 local input={};rt.Services.VirtualInputManager=e.Instance.new('VirtualInputManager');rt.Services.VirtualInputManager.SendKeyEvent=function(_,down,key)input[#input+1]={Down=down,Key=key,Time=e.os.clock()}end
 local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'));local Soul=rt:Run(fs.readFile('WinterSoul.lua'))
 local sources={}
-for _,path in ipairs({'FeatureRuntime.lua','modules/utility/islands.lua','modules/supplied/gravity.lua','modules/esp/esp_pvp.lua','modules/pvp/pulse_tracker.lua','factories/Music.lua','factories/PvP.lua','ScriptCatalog.lua','modules/esp/world_esp.lua','modules/supplied/pain.lua'})do sources[path]=fs.readFile(path)end
+for _,path in ipairs({'FeatureRuntime.lua','modules/pvp/extra_widgets.lua','modules/pvp/sanguine_boost.lua','modules/utility/islands.lua','modules/supplied/gravity.lua','modules/esp/esp_pvp.lua','modules/pvp/pulse_tracker.lua','factories/Music.lua','factories/PvP.lua','ScriptCatalog.lua','modules/esp/world_esp.lua','modules/supplied/pain.lua'})do sources[path]=fs.readFile(path)end
 local function create()
  local bridge;local w=rt:Run(fs.readFile('Monody.lua'))(Soul,{},catalog,function(window)
   bridge=rt:Run(fs.readFile('MonodyRuntime.lua'))(window,{Folder='.',Read=function(path)path=path:gsub('^%./','');return sources[path]or fs.readFile(path)end,BaseEnvironment=e,Scope=rt:Run(fs.readFile('Scope.lua')),Capture=rt:Run(fs.readFile('Capture.lua')),ModuleInfo=rt:Run(fs.readFile('ModuleInfo.lua')),Compile=function(source,name,env)local merged=table.clone(e);for k,v in pairs(env)do merged[k]=v end;return luau.load(source,{debugName=name,environment=merged})end})
@@ -35,6 +35,15 @@ assert(gravity:Get()and w.Widgets.GravityTP.Type=='Toggle')
 rt.Services.RunService.Heartbeat:Fire(.016);e.advance(.16)
 assert(gravity:Get(),'Original Gravity must remain On after arriving')
 w.Widgets.GravityTP.Pill.Activated:Fire();assert(not gravity:Get())
+assert(w.Widgets.GravityTP==nil)
+local boost=w:ResolveControl('Sanguine Boost');boost:Set(true)
+local boostWidget=w.Widgets.Sanguine;assert(boostWidget and boostWidget.Type=='Action'and boostWidget.Control==nil)
+boostWidget.Pill.Activated:Fire()
+assert(boost:Get()and boostWidget.Pill.Visible and root:FindFirstChildOfClass('LinearVelocity'),'Sanguine tap must boost without disabling its switch')
+e.advance(.91);assert(not root:FindFirstChildOfClass('LinearVelocity'))
+boostWidget.Pill.Activated:Fire();assert(boost:Get()and root:FindFirstChildOfClass('LinearVelocity'))
+boost:Set(false);assert(not boostWidget.Pill.Visible);e.advance(.91)
+
 w:ResolveControl('Tracker pulse interval'):Set(.1);local pulseControl=w:ResolveControl('Pulse tracker');pulseControl:Set(true)
 local pulse=bridge.Modules['modules/pvp/pulse_tracker.lua'].Value;assert(pulse.Interval==.1)
 e.advance(.101);assert(not pulse.Following);e.advance(.101);assert(pulse.Following);pulseControl:Set(false)

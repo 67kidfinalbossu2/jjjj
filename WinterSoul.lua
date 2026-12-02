@@ -209,19 +209,19 @@ function Window:_refreshSnowfall()
     if not active then return end
     for i,flake in ipairs(self.SnowParticles)do
         local x=((i*37)%100)/100;local y=((i*19)%90)/100
-        flake.Position=UDim2.fromScale(x,y);flake.Rotation=(i*13)%70-35;flake.ImageTransparency=.82
+        flake.Position=UDim2.fromScale(x,y);flake.Rotation=(i*13)%70-35;flake.ImageTransparency=.42
         if not self.Options.Preview then
-            local tween=TweenService:Create(flake,TweenInfo.new(10+i*.65,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Position=UDim2.fromScale(x+.035,1.08),Rotation=flake.Rotation+75,ImageTransparency=.96})
+            local tween=TweenService:Create(flake,TweenInfo.new(10+i*.65,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Position=UDim2.fromScale(x+.035,1.08),Rotation=flake.Rotation+75,ImageTransparency=.68})
             self.SnowTweens[#self.SnowTweens+1]=tween;tween:Play()
         end
     end
 end
 function Window:_initSnowfall()
-    self.SnowLayer=new('Frame',self.Main,{Name='Snowfall',Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ClipsDescendants=true,Active=false})
+    self.SnowLayer=new('Frame',self.Main,{Name='Snowfall',Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ClipsDescendants=true,Active=false,ZIndex=2})
     self.SnowParticles={}
     local viewport=Workspace.CurrentCamera.ViewportSize;local count=(UIS.TouchEnabled or viewport.X<680)and 8 or 12
     for i=1,count do
-        local size=9+(i*3)%11
+        local size=14+(i*3)%10
         local flake=self:_icon(self.SnowLayer,'snowflake',0,0,size)
         flake.Name='Snowflake_'..i;flake.Active=false;flake:SetAttribute('WinterSnowflake',true);flake:SetAttribute('SnowflakeDuration',10+i*.65)
         self.SnowParticles[#self.SnowParticles+1]=flake
@@ -371,7 +371,7 @@ function Window:CreateWidget(options)
         if not silent then
             if self.Control and self.Control.Set then self.Control:Set(self.Enabled)else safe(options.Callback,self.Enabled)end
         end
-        self:Refresh()
+        if not self.Destroyed then self:Refresh()end
     end
     widget.SetState=function(me,v)me:Set(v,true)end
     widget.Toggle=function(me)me:Set(not me.Enabled)end
@@ -475,19 +475,25 @@ function Window:SetMinimized(minimized)
     if self.Minimized==minimized then return end
     self.Minimized=minimized
     self:_refreshSnowfall()
-    if minimized then self:_endSliderDrag();self.NavDrag=nil;self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false end
+    self:_endSliderDrag();self.NavDrag=nil;self.Drag=nil;self.DragConsumed=false
+    if minimized then self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false end
     self.AnimationVersion+=1;local version=self.AnimationVersion
     if minimized then
         if self.Blur then self:_tween(self.Blur,{Size=0},.22) end
         self:_tween(self.Main,{GroupTransparency=1},.22)
-        self:_tween(self.MainScale,{Scale=.97*(self.LayoutScale or 1)},.22)
+        self:_tween(self.MainScale,{Scale=.88*(self.LayoutScale or 1)},.22)
         self:_later(self.ReducedMotion and 0 or .23,function()
             if self.AnimationVersion==version then self.Main.Visible=false;self.Toggle.Visible=true;self.Toggle.ImageTransparency=0 end
         end)
     else
+        self.Main.Position=UDim2.fromScale(.5,.5);self:_layout()
+        local center=self.Main.Position
+        self.Main.Position=UDim2.new(center.X.Scale,center.X.Offset,center.Y.Scale,center.Y.Offset+14)
+        self.Main.GroupTransparency=1;self.MainScale.Scale=.92*(self.LayoutScale or 1)
         self.Toggle.Visible=false;self.Main.Visible=true
+        self:_tween(self.Main,{GroupTransparency=0,Position=center},.32)
         if self.Blur then self:_tween(self.Blur,{Size=self.Options.BackgroundBlur or 8},.4) end
-        self:_tween(self.Main,{GroupTransparency=0},.4);self:_tween(self.MainScale,{Scale=self.LayoutScale or 1},.4)
+        self:_tween(self.MainScale,{Scale=self.LayoutScale or 1},.32)
     end
 end
 local function configPath(self)

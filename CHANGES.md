@@ -153,3 +153,14 @@ Added Automatic / Player / Island destination controls around the original Gravi
 Paired compact cards now sit 10 pixels apart instead of being centered within oversized columns; vertical spacing is 8 pixels. Approved window sizes and inside sliding switches are unchanged. Home and the header use the actual Roblox display name, and the account card shows the username beneath it.
 
 26 local suites pass; 91 production sources compile. Added checks for destination changes during F, repeated island attempts, saved sea/island/player mode ordering, actual card gaps and account identity. Live Roblox teleport acceptance remains unverified.
+
+
+## Floating actions, Gravity cleanup and window motion
+
+Fixed a Lua conditional in the shared floating-widget adapter that attached an enable toggle to Sanguine and Super Jump action buttons. Tapping those actions now runs the action instead of calling the enable callback with no value. Audited all eight shared mappings and tested repeated actions plus the six persistent toggle mappings.
+
+Gravity settings no longer create a floating control while the feature is Off. Switching Gravity Off destroys its floating control immediately; switching On recreates it. A missing Gravity tool produces a visible error. A failed scoped F task releases the busy state for later attempts, and delayed stop releases check their sequence token so an earlier Off cannot interrupt a new F hold. The supplied F sequence, its durations and the target loop remain unchanged. The source proof explicitly normalizes the two guarded stop callbacks; it does not treat those cleanup edits as original source.
+
+Snowflakes are larger, higher contrast and drawn above opaque cards, still using at most twelve desktop/eight touch particles and owned native tweens. Minimize shrinks and fades the window; reopening recenters it and uses a short upward fade/scale transition. Reduced motion, interruption, unload and minimized snowfall cleanup remain supported.
+
+26 local suites pass; all 91 production sources compile. Regressions cover live-adapter Sanguine impulses and repeat taps, Super Jump dispatch, all shared toggle mappings, Gravity removal/recreation, stale stop callbacks, injected equip failure/retry and restoring the window center. Live Gravity teleport acceptance remains unverified.
