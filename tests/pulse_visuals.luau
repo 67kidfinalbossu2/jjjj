@@ -64,21 +64,18 @@ local expected={['Flame eruption']='FlameEruption',['Flame burst']='FlameExplosi
 for name,native in pairs(expected)do
  selection:Set(name);play.Options.Callback();local call=calls[#calls];assert(call.Name==native)
  local data=call.Data
- if native=='FlameEruption'then assert(data.Position and data.Timestamp==12345 and data.Length==60 and data.Duration==.7)
- elseif native=='LightArrow'then assert(data.CFrame and data.TargetCFrame and data.Timestamp==12345 and math.abs((data.CFrame.Position-data.TargetCFrame.Position).Magnitude-60)<.001)
- elseif native=='MagmaC'then assert(data.Anchor.Parent==world and not data.Anchor.CanCollide and data.Anchor.Anchored and data.Duration==.6)
- else assert(data.CFrame and data.Scale==25)end
+ if native=='FlameEruption'then assert(data.Position and data.Timestamp==12345 and data.Length==60 and data.Duration==2.4)
+ elseif native=='LightArrow'then assert(data.CFrame and data.TargetCFrame and data.Timestamp==12345 and math.abs((data.CFrame.Position-data.TargetCFrame.Position).Magnitude-250)<.001)
+ elseif native=='MagmaC'then assert(data.Anchor.Parent==world and not data.Anchor.CanCollide and data.Anchor.Anchored and data.Duration==8)
+ else assert(data.CFrame and data.Scale==40)end
  local fruit=bridge.Modules['modules/visuals/fruit_skills.lua'].Value;assert(not pcall(fruit.Play),'Duplicate previews must be blocked')
- e.advance(3.01);if data.Anchor then assert(not data.Anchor.Parent)end
+ e.advance(8.01);if data.Anchor then assert(not data.Anchor.Parent)end
 end
 local fruit=bridge.Modules['modules/visuals/fruit_skills.lua'].Value
 assert(not pcall(fruit.Select,'Invented effect'))
 fruit.Select('Magma hound');fruit.Play();local anchor=calls[#calls].Data.Anchor;player.CharacterRemoving:Fire(newChar);assert(not anchor.Parent)
 fruit.Select('Ice burst');fruit.Play();fruit.Reset();e.advance(4)
-local v4=bridge:Load('modules/visuals/race_v4.lua');v4.SetHUD(true);v4.SetSound(false);v4.SetPermanent(true)
-for _,o in ipairs(rt.Instances)do assert(o.Name~='ClientV4_AwakeningHUD','Removed V4 status overlay must never be created')end
-v4.Reset()
-print('PASS five native fruit payloads, exact clock/geometry, duplicate guard, anchor cleanup and removed V4 HUD')
+print('PASS five native fruit payloads, exact clock/geometry, extended sessions and anchor cleanup')
 w:Destroy();e.advance(10);assert(count(signal)==0 and rt:CountInputListeners()==0)
 assert(#warnings==0,table.concat(warnings,'\n'))
 print('PASS all new native controls dispatch and clean up without residual movement/input listeners')

@@ -188,7 +188,7 @@ Streaming Mode combines the supplied self-only/all-player identity covers, overh
 
 ESP adds corner/full boxes, skeletons, minimal tags and overhead labels, plus team filters/head markers and separate NPC, boss, chest and dropped-fruit markers with range/count limits.
 
-Visuals includes the supplied Race V4 sequence and accessories, custom color/scale/sound controls, race-skill previews, Dragon M1 preview, and boat detection/size/paint/rainbow/reset. V4 previews do not replace real race data. Skill movement is an explicit separate option. Boat resets restore the captured size and appearance.
+Visuals includes local fruit-skill and Dragon M1 previews, boat detection/size/paint/rainbow/reset, sky settings and world visuals. V4 controls and previews have been removed. Boat resets restore the captured size and appearance.
 
 Shop exposes stat reset, race reroll, Cyborg/Ghoul requests and the native Dragon Wizard race request. No shop request runs automatically. The game still decides eligibility, cost and outcome. PvP includes the Project Spooky NPC Magnet at its original 250-stud range, offset and 0.15-second cadence. The subsequently cancelled boost script is excluded.
 
@@ -197,8 +197,20 @@ Shop exposes stat reset, race reroll, Cyborg/Ghoul requests and the native Drago
 
 Visuals → Fruit skill previews offers Flame eruption, Flame burst, Ice burst, Light arrow and Magma hound. These are finite, local game-effect previews; they do not equip fruit, grant abilities or send attack requests. The existing Dragon M1 visual remains separate. A preview guard prevents repeated overlapping requests. Native particles finish their own short lifetime; temporary Magma anchors are removed after the preview, on respawn and on unload.
 
-PvP starts with NPC Magnet, followed by Pulse tracker. Enabling Pulse tracker creates a draggable floating toggle. It follows for 0.4 seconds, releases for 0.4 seconds, and repeats while enabled. The floating toggle remains available when off and when the main UI is minimized. It shares the original tracker's range, offset and velocity behavior, honors player blacklists, and hands off movement when the original tracker is activated. It does not issue attacks; actual hit acceptance depends on the game.
+PvP starts with NPC Magnet, followed by Pulse tracker. Enabling Pulse tracker creates a draggable floating toggle. It follows and releases at the selected interval, defaulting to 0.4 seconds per phase. The Tracker pulse interval slider supports 0.05–2 seconds. The floating toggle remains available when off and when the main UI is minimized. It shares the original tracker's range, offset and velocity behavior, honors player blacklists, and hands off movement when the original tracker is activated. It does not issue attacks; actual hit acceptance depends on the game.
 
-The extra V4 bottom status panel has been removed. The added aura uses smaller, fewer particles and softer lighting. The transformation animation is unchanged.
+V4 visuals and controls have been removed; V4 automation is disabled in the supplied controllers.
 
 HUD controls now call their module directly. Unlock Dragging minimizes the main window and opens the editor above the game; Save, Discard and Reset close editing and restore the window. Discard returns to the positions at the start of that edit. The GitHub loader retries failed/empty downloads up to three times and reports the failing source path. HUD still needs the game's skill or mobile controls to exist; equip a fruit or weapon before editing.
+
+
+## Current controls and fixes
+
+- Op Stuff → Gravity TP keeps the supplied F hold/teleport/release timings. The main switch creates a matching floating toggle. Choose Auto players, Selected player or Island. The island action uses that same F sequence, without a tween, and stops on arrival. Gravity must be equipped; the game still determines whether the teleport completes.
+- Script Hub contains the ten external launchers from the supplied Monody catalog. Buttons execute their launcher only when clicked; configuration never launches them automatically.
+- Reset configuration disables active features and clears owned ESP effects/widgets. Feature initialization now applies UI values to runtime settings, so module defaults cannot overwrite saved choices. Configuration restores dependent dropdowns in order.
+- Music includes an amplitude visualizer above the controls. Its bars use PlaybackLoudness at 30 Hz only while music is playing and the Music page is visible. Pause, Stop, minimizing, changing pages and unload stop its render connection. This is an amplitude display, not a frequency analyzer.
+- Fruit preview sessions default to eight seconds, with duration and size controls plus Stop. Short native effects repeat at a bounded cadence; long native effects use their supported duration. Stop prevents further pulses and removes the owned Magma anchor; game-owned particles finish their native lifetimes.
+- The supplied fruit windows remain hidden during construction and skin loading. Both use smaller phone bounds, a larger drag handle and compact short-screen controls. The main phone UI is slightly narrower and higher.
+
+The available Sweet Exploit UI source contains no Soru button implementation. The native Soru dispatcher now recognizes the game's actual `handleAction` / `BoundActionSoru` route, retaining the game's movement, animation and sounds. Live executor compatibility still needs an in-game check.

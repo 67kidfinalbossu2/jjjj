@@ -42,6 +42,7 @@ end
 function Scope:New(class,parent)
     assert(not self.Destroyed,'Feature has been destroyed')
     local object=Instance.new(class);if object:IsA("GuiObject")or class=="ScreenGui"then object.AutoLocalize=false end;object:SetAttribute("WinterSoulOwned",true);self.Objects[object]=true
+    if class=='ScreenGui'and self.HideFirstScreen then object.Enabled=false;self.HideFirstScreen=false end
     object.Destroying:Once(function() self.Objects[object]=nil end)
     if parent then object.Parent=parent end
     return object

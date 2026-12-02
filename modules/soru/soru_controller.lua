@@ -292,7 +292,7 @@ local function nativeActionHandlers()
  for _,fn in ipairs(closures)do
   if type(fn)=='function'and sourceIsFlashstep(fn)then
    local named,name=pcall(debug.info,fn,'n');name=named and tostring(name):lower()or ''
-   if name=='casfunc'or name=='onaction'or name=='actionhandler'then nativeActions[#nativeActions+1]={Call=fn,Mode='Action'}
+   if name=='handleaction'or name=='casfunc'or name=='onaction'or name=='actionhandler'then nativeActions[#nativeActions+1]={Call=fn,Mode='Action'}
    elseif name=='oninputbegan'or name=='inputbeganhandler'then nativeActions[#nativeActions+1]={Call=fn,Mode='Input'}
    elseif name=='soru'or name=='performsoru'or name=='flashstep'then
     local sized,count=pcall(debug.info,fn,'a')
@@ -308,7 +308,7 @@ local function actionName()
   local lower=tostring(name):lower():gsub('[%s_%-]','')
   if lower:find('soru',1,true)or lower:find('flashstep',1,true)then return name end
  end end
- return 'Soru'
+ return 'BoundActionSoru'
 end
 local function inputObject()
  local changed=Scope:New('BindableEvent');local mouse=UserInputService:GetMouseLocation()
@@ -366,7 +366,6 @@ function SoruController.Step()
   if ok then scheduleRelease(function()release()end);SoruController.LastStepPath='Native input handler';observe(root,SoruController.LastStepPath,origin);return true end
   release();last.Error=tostring(err)
  end
- if activateNativeMobileButton()then SoruController.LastStepPath='Native mobile button';observe(root,SoruController.LastStepPath,origin);return true end
  for _,handler in ipairs(nativeActionHandlers())do
   local input,release=inputObject();local name=actionName()
   local ok,err=pcall(function()
@@ -379,6 +378,7 @@ function SoruController.Step()
   end
   release();last.Error=tostring(err)
  end
+ if activateNativeMobileButton()then SoruController.LastStepPath='Native mobile button';observe(root,SoruController.LastStepPath,origin);return true end
  local vim=game:GetService('VirtualInputManager')
  local ok,err=pcall(function()vim:SendKeyEvent(true,Enum.KeyCode.R,false,game)end)
  scheduleRelease(function()pcall(function()vim:SendKeyEvent(false,Enum.KeyCode.R,false,game)end)end)

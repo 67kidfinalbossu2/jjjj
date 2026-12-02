@@ -15,6 +15,7 @@ local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Dragon pose','dragon_pose','enabled'),
  toggle('Dragon target','dragon','panel'),item('Input','Dragon selected player','dragon','target','None',{Hidden=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
  toggle('Gravity TP','gravity','enabled'),
+ choice('Gravity target mode','gravity','mode',{'Auto players','Selected player','Island'}),item('Dropdown','Gravity player','gravity','player',nil,{Options={'None'},LivePlayers=true}),choice('Gravity sea','gravity','sea',{'Sea 1','Sea 2','Sea 3'}),choice('Gravity island','gravity','island',{'WindMill','Colosseum','Desert','Fountain City','Jungle','Magma Village','Marine','MarineFord','Middle Town','Mob Island','Pirate Village','Prison','Shank Room','Sky 1','Sky 2','Sky 3','Snow Island','Underwater'}),button('Gravity teleport to island','gravity','go_island'),
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
 local bounty={Id='AutoBounty',Name='Auto Bounty',Controls={
@@ -94,18 +95,29 @@ tabs.Shop={Id='Shop',Name='Shop',Icon='shopping-bag',Controls={button('Reset sta
 for _,entry in ipairs(tabs.Streaming.Controls)do entry.Section='Streaming privacy'end
 for _,entry in ipairs(tabs.Shop.Controls)do entry.Section='Race and stats'end
 local visualControls={
- choice('Visual race','v4_visual','race',{'Human','Mink','Fishman','Skypiea','Ghoul','Cyborg','Draco'}),button('V4 transformation','v4_visual','play'),button('Fast V4 transformation','v4_visual','fast'),toggle('Permanent V4 aura','v4_visual','permanent'),toggle('V4 accessories','v4_visual','models',true),toggle('V4 aura sound','v4_visual','sound',true),slider('V4 accessory scale','v4_visual','scale',1,.5,2,.1),toggle('Custom V4 color','v4_visual','custom'),input('V4 color hex','v4_visual','color','00FFC8'),toggle('Move with V4 skill previews','v4_visual','movement'),
- button('Human flash preview','v4_visual','Human_Flash'),button('Mink dash preview','v4_visual','Mink_Dash'),button('Shark water preview','v4_visual','Fishman_WaterBody'),button('Angel judgement preview','v4_visual','Skypiea_Heaven'),button('Cyborg jump preview','v4_visual','Cyborg_Jump'),button('Cyborg drone preview','v4_visual','Cyborg_Drone'),button('Ghoul crow preview','v4_visual','Ghoul_Crow'),button('Reset V4 visuals','v4_visual','reset'),button('Dragon M1 visual','dragon_visual','play'),button('Stop Dragon M1 visual','dragon_visual','reset'),
- choice('Fruit skill preview','fruit_visual','select',{'Flame eruption','Flame burst','Ice burst','Light arrow','Magma hound'}),button('Play fruit skill visual','fruit_visual','play'),
+ button('Dragon M1 visual','dragon_visual','play'),button('Stop Dragon M1 visual','dragon_visual','reset'),
+ choice('Fruit skill preview','fruit_visual','select',{'Flame eruption','Flame burst','Ice burst','Light arrow','Magma hound'}),slider('Fruit preview duration','fruit_visual','duration',8,3,20,1),slider('Fruit preview size','fruit_visual','scale',40,10,80,5),button('Play fruit skill visual','fruit_visual','play'),button('Stop fruit skill visual','fruit_visual','stop'),
  button('Detect my boat','boats','detect'),slider('Boat size','boats','scale',1,.1,20,.1),choice('Boat paint','boats','preset',{'White','Red','Blue','Green','Purple','Gold','Black','Orange'}),input('Boat color hex','boats','color','FFFFFF'),button('Apply boat paint','boats','apply'),choice('Boat material','boats','material',{'Neon','Original','SmoothPlastic','Metal'}),toggle('Rainbow boat','boats','rainbow'),button('Reset boat size','boats','reset_size'),button('Reset boat paint','boats','reset_color'),button('Reset all boat changes','boats','reset'),
 }
-for _,entry in ipairs(visualControls)do entry.Section=entry.Feature=='boats'and'Boat appearance'or entry.Feature=='dragon_visual'and'Dragon visuals'or entry.Feature=='fruit_visual'and'Fruit skill previews'or'Race V4 visuals';tabs.Visuals.Controls[#tabs.Visuals.Controls+1]=entry end
+for _,entry in ipairs(visualControls)do entry.Section=entry.Feature=='boats'and'Boat appearance'or entry.Feature=='dragon_visual'and'Dragon visuals'or entry.Feature=='fruit_visual'and'Fruit skill previews'or'Fruit visuals';tabs.Visuals.Controls[#tabs.Visuals.Controls+1]=entry end
 table.insert(tabs.PvP.Controls,1,toggle('NPC Magnet','npc_magnet','enabled'))
 local pulse=toggle('Pulse tracker','pulse_tracker','enabled');pulse.Section='Tracking';table.insert(tabs.PvP.Controls,2,pulse)
+local timing=slider('Tracker pulse interval','pulse_tracker','interval',.4,.05,2,.05);timing.Section='Tracking';table.insert(tabs.PvP.Controls,3,timing)
+local espFields={['Master ESP']='enabled',['Player 2D Boxes']='Boxes',['Player Names']='Names',['Player Health Status']='Health',['Distance Indicator']='Distance',['Equipped Tool / Weapon']='Tool',['Devil Fruit Tracker']='Fruit',['Player Bounty Tracker']='Bounty',['Player Level Display']='Level',['Combat PvP Status']='PvPStatus',['Player Chams (Highlight)']='Chams',['Chams Highlight Color']='ChamsColor',['Player Tracers']='Tracers',['Player Tracer Color']='TracerColor',['ESP Text Font Size']='TextSize'}
+for _,entry in ipairs(tabs.Esp.Controls)do
+ if espFields[entry.Name]then entry.Feature='esp_options';entry.Key=espFields[entry.Name]end
+ if entry.Name=='Player 2D Boxes'or entry.Name=='Player Names'or entry.Name=='Player Health Status'then entry.Default=true end
+end
 local keptESP={};for _,entry in ipairs(tabs.Esp.Controls)do if entry.Name~='ESP Style'then keptESP[#keptESP+1]=entry end end;tabs.Esp.Controls=keptESP
 local styles=choice('ESP Style','esp_options','Style',{'Corner boxes','Full boxes','Skeleton','Minimal tags','Overhead labels'});styles.Section='Player overlay';table.insert(tabs.Esp.Controls,2,styles)
 local extras={slider('ESP maximum distance','esp_options','MaxDistance',3000,100,10000,100),toggle('ESP team colors','esp_options','TeamColors'),toggle('ESP ignore teammates','esp_options','IgnoreTeam'),toggle('ESP head marker','esp_options','HeadMarker'),choice('Highlight depth','esp_options','DepthMode',{'Through walls','Occluded'}),toggle('NPC ESP','world_esp','NPCs'),toggle('Boss ESP','world_esp','Bosses'),toggle('Chest ESP','world_esp','Chests'),toggle('Dropped fruit ESP','world_esp','Fruits'),slider('World ESP range','world_esp','Range',3000,100,10000,100),slider('World ESP limit','world_esp','Limit',80,10,150,10)}
 for _,entry in ipairs(extras)do entry.Section=entry.Feature=='world_esp'and'World markers'or'Player overlay';tabs.Esp.Controls[#tabs.Esp.Controls+1]=entry end
+-- V4 controls and previews are removed, including their old saved flags.
+for _,tab in pairs(tabs)do
+ local keep={};for _,entry in ipairs(tab.Controls)do
+  if entry.Feature~='v4_visual'and not entry.Name:lower():find('v4',1,true)and entry.Key~='v4'then keep[#keep+1]=entry end
+ end;tab.Controls=keep
+end
 local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','Macro','Players','Streaming','TikiKaitun','Dungeon','Teleport','FFlags','Skins','Fruits','Shop','Visuals','WaifuAI','ScriptHub','Keybinds','HUD','Music','Config','Themes'}
 local ordered={};local seen={}
 for _,id in ipairs(order)do if tabs[id]then ordered[#ordered+1]=tabs[id];seen[id]=true end end

@@ -98,7 +98,7 @@ HopMaxAttempts  = 5,
 HopCheckDelay   = 4,
 NoTargetTimeout = 15,
 AutoBuso        = true,
-AutoV4          = true,
+AutoV4          = false,
 AutoInstinct    = true,
 AutoPvPOnDeath  = true,
 }

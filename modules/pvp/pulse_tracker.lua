@@ -1,4 +1,4 @@
--- Separate movement tracker: 0.4 seconds following, 0.4 seconds released.
+-- Separate movement tracker with a configurable follow/release interval.
 local Players=game:GetService('Players')
 local RunService=game:GetService('RunService')
 local player=Players.LocalPlayer
@@ -59,7 +59,14 @@ local function cycle(token,following)
  if following then api.Following=true;connection=Scope:Connect(RunService.Stepped,step)end
  timer=task.delay(api.Interval,function()cycle(token,not following)end)
 end
-function api.AttachControl(value)control=value end
+function api.AttachControl(value)control=value;_G.WinterSoulPulseTracker=api end
+function api.SetInterval(value)
+ api.Interval=math.clamp(tonumber(value)or .4,.05,2)
+ if api.Enabled then
+  generation+=1;if timer then task.cancel(timer);timer=nil end
+  cycle(generation,true)
+ end
+end
 function api.SetEnabled(value)
  value=value==true
  if value==api.Enabled then sync(value);return end
@@ -71,7 +78,7 @@ function api.SetEnabled(value)
   if normal then normal.SetEnabled(false)end
   local normalControl=WinterSoulWindow:ResolveControl('Combat Tracker')
   if normalControl and normalControl:Get()then normalControl:Set(false,true)end
-  if not widget then
+  if not widget or widget.Destroyed then
    widget=WinterSoulWindow:CreateWidget({Id='PulseTracker',Label='Pulse tracker',Type='Toggle',Control=control,Default=value,Callback=function(v)api.SetEnabled(v)end})
   end
   cycle(generation,true)

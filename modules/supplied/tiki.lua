@@ -1945,7 +1945,7 @@ function ctx.SetFarming(value)
     local _,_,root=character()
     state.TravelToTiki=root and(root.Position-tikiEntry).Magnitude>2500 or false
     nextSweep,sweepUntil,nextEyeRead=0,0,0
-    setAutoV4(true);fast.MaintainBuso()
+    setAutoV4(false);fast.MaintainBuso()
     if ctx.UI then ctx.UI:Refresh()end
 end
 function ctx.SetWeapon(value)

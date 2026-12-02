@@ -97,6 +97,21 @@ return function(Soul,images,catalog,runtimeFactory,options)
             if runtime then runtime:Register(tab,item,control) end
         end
     end
+    function w:ResetConfiguration()
+        self.ConfigLoading=true
+        for _,control in ipairs(table.clone(self.Controls))do
+            if control.Kind=='Toggle'then
+                -- Reconcile disabled controls too: their runtime effect may still be active.
+                local needsStop=control:Get()or not runtime or runtime:ShouldStopControl(control)
+                control:Set(false,true)
+                if needsStop and control.Options.Callback then pcall(control.Options.Callback,false)end
+            end
+        end
+        if runtime then runtime:ResetEffects()end
+        self:ClearWidgets();self.ConfigLoading=false
+        local ok,message=self:SaveConfig();self:Notify('Configuration',ok and 'All features stopped and settings reset.'or message)
+        return ok,message
+    end
     w:Batch(function()
         for _,tab in ipairs(catalog) do
             w:CreateTab({Name=tab.Name,Content=function(page)
@@ -110,18 +125,23 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     return
                 end
                 if tab.Id=='Config'then
+                    page:CreateButton({Name='Reset configuration',Icon='rotate-ccw',Callback=function()w:ResetConfiguration()end})
                     page:CreateSection({Name='Configuration'})
                     page:CreateButton({Name='Save configuration',Icon='check',Callback=function()local ok,message=w:SaveConfig();w:Notify(ok and 'Saved'or'Configuration',message)end})
                     page:CreateButton({Name='Load configuration',Icon='rotate-ccw',Callback=function()local ok,message=w:LoadConfig();w:Notify(ok and 'Loaded'or'Configuration',message)end})
                 end
                 if tab.Id=='ScriptHub' then
                     page:CreateSection({Name='Script Hub'})
-                    local entries={{'Dragon tools','Op Stuff'},{'Gravity TP','Op Stuff'},{'Pain sequence','Op Stuff'},{'Auto Bounty','Auto Bounty'},{'Tiki Kaitun','Tiki Kaitun'},{'Dungeons','Dungeons'},{'Skins','Skins'}}
+                    local entries=options.ScriptCatalog or (runtime and runtime:GetScriptCatalog())or {}
                     local buttons={}
-                    page:CreateInput({Name='Find a script',PlaceholderText='Search library',Flag='ScriptHub/Search',Callback=function(text)
-                        text=tostring(text):lower();for i,entry in ipairs(entries)do buttons[i]:SetVisible(text==''or entry[1]:lower():find(text,1,true)~=nil)end
+                    page:CreateInput({Name='Find a script',PlaceholderText='Search scripts',Flag='ScriptHub/Search',Callback=function(text)
+                        text=tostring(text):lower();for i,entry in ipairs(entries)do buttons[i]:SetVisible(text==''or entry.Name:lower():find(text,1,true)~=nil)end
                     end})
-                    for i,entry in ipairs(entries)do buttons[i]=page:CreateButton({Name=entry[1],Icon='play',Callback=function()w:SelectPage(entry[2])end})end
+                    for i,entry in ipairs(entries)do buttons[i]=page:CreateButton({Name=entry.Name,Icon='play',Callback=function()
+                        if options.Preview then w:Notify('Script Hub','External scripts run in Roblox.');return end
+                        local ok,err=pcall(function()runtime:RunScript(entry)end)
+                        if not ok then w:Notify('Script Hub',tostring(err):sub(1,170))end
+                    end})end
                     return
                 end
                 if tab.Id=='Players' then
@@ -190,11 +210,12 @@ return function(Soul,images,catalog,runtimeFactory,options)
                 end
                 local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty'}
                 if logChannels[tab.Id]then page:CreateAutomationLog({Channel=logChannels[tab.Id]})end
+                if tab.Id=='Music'then page:CreateMusicVisualizer(runtime and runtime:Music().Sound or nil)end
                 local section
                 for _,item in ipairs(tab.Controls) do
                     if item.Name=='Launch Universal YouTube Player' or item.Name=='Show Top Music Bar' or item.Name=='Interface Language' or item.Name:find('Discord') or item.Name:find('TikTok') then continue end
                     if section~=item.Section then section=item.Section;page:CreateSection({Name=section}) end
-                    add(page,tab,item)
+                    if item.Name~='Reset Config'then add(page,tab,item)end
                 end
             end})
         end

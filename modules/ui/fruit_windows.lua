@@ -98,8 +98,9 @@ function api.Attach(ref)
   local viewport=workspace.CurrentCamera.ViewportSize
   local inset=game:GetService('GuiService'):GetGuiInset()
   local top=math.max(12,inset.Y+8,(game:GetService('UserInputService').TouchEnabled and viewport.Y<520)and 48 or 0)
-  local width=math.max(272,math.min(ref.Kind=='storage'and 560 or 620,viewport.X-24))
-  local height=math.max(240,math.min(620,viewport.Y-top-12))
+  local touch=game:GetService('UserInputService').TouchEnabled
+  local width=math.max(272,math.min(touch and 480 or(ref.Kind=='storage'and 560 or 620),viewport.X-(touch and 36 or 24)))
+  local height=math.max(240,math.min(touch and 520 or 620,viewport.Y-top-(touch and 44 or 12)))
   local minimized=not body.Visible;local h=minimized and 72 or height
   local x=self.Placed and(main.Position.X.Scale*viewport.X+main.Position.X.Offset)or(viewport.X-width)/2
   local y=self.Placed and(main.Position.Y.Scale*viewport.Y+main.Position.Y.Offset)or math.max(top,(viewport.Y-height)/2)
@@ -107,7 +108,7 @@ function api.Attach(ref)
   self.Placed=true;self.Width=width;self.Height=h
   if self.LastWidth==width and self.LastHeight==height and self.LastMinimized==minimized then layingOut=false;return end
   self.LastWidth=width;self.LastHeight=height;self.LastMinimized=minimized
-  rect(ref.Title,64,14,width-174,28);rect(subtitle,64,42,width-174,18)
+  rect(ref.Title,60,4,width-166,62);subtitle.Visible=false;ref.Title.Active=true
   rect(ref.Close,width-56,20,36,36);rect(ref.Minimize,width-100,20,36,36)
   minusIcon.Visible=not minimized;plusIcon.Visible=minimized
   rect(body,0,74,width,height-74)
@@ -120,6 +121,12 @@ function api.Attach(ref)
    rect(ref.All,narrow and 20 or 214,narrow and 114 or 66,narrow and 112 or 94,38)
    rect(ref.Reset,narrow and 144 or 318,narrow and 114 or 66,narrow and 112 or 94,38)
    start=narrow and 166 or 118
+   if narrow and height<370 then
+    local bw=(width-98)/3
+    rect(ref.Amount,20,58,40,30);rect(ref.Missing,66,58,bw,30)
+    rect(ref.All,72+bw,58,bw,30);rect(ref.Reset,78+bw*2,58,bw,30)
+    start=100
+   end
    local cardWidth=width-44
    for _,row in ipairs(rows)do
     row.Root.Size=UDim2.new(1,-4,0,narrow and 108 or 72)

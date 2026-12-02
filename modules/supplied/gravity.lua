@@ -32,6 +32,8 @@ local CONFIG = {
     ServerHopInterval = 45
 }
 
+local selection={Mode='Auto players',Player='None',Destination=nil}
+local stateChanged
 local currentTarget = nil
 local targetCursor = 0
 local deadPlayersCache = {}
@@ -129,6 +131,7 @@ local function setTpEnabled(state)
     end
 
     updateToggleVisual()
+    if stateChanged then stateChanged(CONFIG.TpEnabled)end
 end
 
 getgenv().ToggleGravityTP = function(forceState)
@@ -163,6 +166,11 @@ local function isTargetProtected(player)
 end
 
 local function pickNextGlobalTarget()
+    if selection.Mode=='Island'then return selection.Destination end
+    if selection.Mode=='Selected player'then
+        local chosen=Players:FindFirstChild(selection.Player)
+        return chosen and chosen~=LocalPlayer and not isTargetProtected(chosen)and chosen or nil
+    end
     local list = Players:GetPlayers()
     local count = #list
     if count <= 1 then return nil end
@@ -371,12 +379,14 @@ end
 mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
     if not CONFIG.TpEnabled then return end
 
+    if selection.Mode=='Auto players'then
     serverHopTimer += dt
     if serverHopTimer >= CONFIG.ServerHopInterval then
         serverHopTimer = 0
         task.spawn(doServerHop)
     end
 
+    end
     local myChar = LocalPlayer.Character
     local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
     local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
@@ -396,7 +406,7 @@ mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
         local eHRP = eChar and eChar:FindFirstChild("HumanoidRootPart")
         local eHum = eChar and eChar:FindFirstChildOfClass("Humanoid")
 
-        local expired = (os.clock() - targetAcquiredClock) > CONFIG.MaxTargetTime
+        local expired = selection.Mode=='Auto players'and(os.clock() - targetAcquiredClock) > CONFIG.MaxTargetTime
         if not eHRP or not eHum or eHum.Health <= 0 or expired or isTargetProtected(currentTarget) then
             deadPlayersCache[currentTarget.Name] = os.clock()
             currentTarget = nil
@@ -413,6 +423,7 @@ mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
             executeTpWithF(currentTarget)
         else
             stickToTarget(myHRP, myHum, eHRP.Position)
+            if selection.Mode=='Island'and not isExecutingFSequence and os.clock()>=lockUntilClock then setTpEnabled(false)end
         end
     else
         local nextTarget = pickNextGlobalTarget()
@@ -428,4 +439,48 @@ mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
 end)
 
 getgenv().GravityTpLoopConn = mainLoopConn
-return {Config=CONFIG,SetEnabled=setTpEnabled,IsEnabled=function()return CONFIG.TpEnabled end,Destroy=function()setTpEnabled(false);if mainLoopConn then mainLoopConn:Disconnect()end end}
+local api={Config=CONFIG}
+local control,widget,destinationModel
+local function clearTarget()
+    currentTarget=nil;lockUntilClock=0
+    if isExecutingFSequence then hardStopF()end
+end
+function api.AttachControl(value)
+    control=value
+    stateChanged=function(enabled)
+        if control and control:Get()~=enabled then control:Set(enabled,true)end
+        if enabled and(not widget or widget.Destroyed)then widget=WinterSoulWindow:CreateWidget({Id='GravityTP',Label='Gravity TP',Type='Toggle',Control=control,Default=enabled,Callback=function(v)api.SetEnabled(v)end})end
+        if widget then widget:Refresh()end
+    end
+end
+function api.SetMode(value)
+    assert(value=='Auto players'or value=='Selected player'or value=='Island','Unknown Gravity target mode.')
+    clearTarget();selection.Mode=value
+end
+function api.SelectPlayer(value)clearTarget();selection.Player=tostring(value)end
+function api.SetIsland(frame,name)
+    clearTarget()
+    if destinationModel then destinationModel:Destroy()end
+    destinationModel=Scope:New('Model');destinationModel.Name='GravityDestination'
+    local root=Scope:New('Part',destinationModel);root.Name='HumanoidRootPart';root.CFrame=frame;root.Position=frame.Position;root.Anchored=true;root.CanCollide=false
+    local hum=Scope:New('Humanoid',destinationModel);hum.Health=100;hum.MaxHealth=100
+    selection.Destination={Name=tostring(name),Character=destinationModel,FindFirstChild=function()return nil end}
+end
+function api.SetEnabled(value)
+    if value then
+        assert(findToolByKeywords({'gravity'}),'Gravity is required. Equip the fruit before enabling Gravity TP.')
+        if selection.Mode=='Selected player'then assert(Players:FindFirstChild(selection.Player),'Choose a Gravity player first.')end
+        if selection.Mode=='Island'then assert(selection.Destination,'Choose a Gravity island first.')end
+    end
+    setTpEnabled(value)
+end
+function api.IsEnabled()return CONFIG.TpEnabled end
+function api.Destroy()
+    setTpEnabled(false)
+    if mainLoopConn then mainLoopConn:Disconnect()end
+    if widget then widget:Destroy();widget=nil end
+    if destinationModel then destinationModel:Destroy();destinationModel=nil end
+end
+Scope:Connect(LocalPlayer.CharacterRemoving,function()setTpEnabled(false)end)
+Scope.Hooks[#Scope.Hooks+1]=api.Destroy
+return api

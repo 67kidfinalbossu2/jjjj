@@ -7,8 +7,8 @@ return function(runtime,window,config)
    local settings=modules[name].Config or modules[name].Settings or modules[name]
    for _,control in ipairs(window.Controls)do
     if control.Options and control.Options.FeatureOwner==name and control.Set then
-     local key=control.Options.FeatureKey;local value=settings[key]
-     if value~=nil and type(value)==type(control:Get())then control:Set(value,true)end
+     local key=control.Options.FeatureKey;local value=control:Get()
+     if settings[key]~=nil and type(settings[key])==type(value)then settings[key]=value end
     end
    end
   end
@@ -56,8 +56,42 @@ return function(runtime,window,config)
   end
   movementOwner=name
  end
+ function api:Reset()
+  movementOwner=nil
+  for name,m in pairs(modules)do
+   if name=='bounty'or name=='buddha'or name=='pain'then if m.Stop then pcall(m.Stop)end
+   elseif m.SetEnabled then pcall(m.SetEnabled,false)end
+  end
+  for _,panel in pairs({self.DragonTargets,self.DragonList})do if panel then panel:SetVisible(false)end end
+ end
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
+  if f=='gravity'then
+   local m=get('gravity');m.AttachControl(window:ResolveControl('Gravity TP'))
+   if key=='mode'then m.SetMode(value)
+   elseif key=='player'then
+    m.SelectPlayer(value)
+    if value~='None'and not window.ConfigLoading then window:ResolveControl('Gravity target mode'):Set('Selected player')end
+   elseif key=='sea'then
+    local islands=runtime:Load('modules/utility/islands.lua');local names={}
+    for name in pairs(islands[value]or {})do names[#names+1]=name end;table.sort(names)
+    local c=window:ResolveControl('Gravity island');local current=c:Get();c:SetOptions(names,table.find(names,current)and current or names[1],true)
+   elseif key=='island'then
+    -- A destination is read at activation, so changing a dropdown never teleports.
+   elseif key=='enabled'or key=='go_island'then
+    if key=='go_island'then window:ResolveControl('Gravity target mode'):Set('Island')end
+    local activate=key=='go_island'or value==true
+    if activate then
+     stopOthers('gravity')
+     if window:ResolveControl('Gravity target mode'):Get()=='Island'then
+      local islands=runtime:Load('modules/utility/islands.lua');local sea=window:ResolveControl('Gravity sea'):Get();local name=window:ResolveControl('Gravity island'):Get()
+      m.SetIsland(assert(islands[sea]and islands[sea][name],'Choose an island in the selected sea.'),name)
+     end
+    end
+    m.SetEnabled(activate)
+   end
+   return
+  end
   if f=='controls_hud'then
    if key=='lock'then window.WidgetsLocked=value==true;runtime.Globals.DarlingX.LockWidgets=value==true;return end
    local m=runtime:Load('modules/ui/controls_hud.lua')
@@ -91,17 +125,25 @@ return function(runtime,window,config)
    elseif key=='reset_color'then m.ResetColor();window:ResolveControl('Rainbow boat'):Set(false,true)
    elseif key=='reset'then m.Reset();window:ResolveControl('Boat size'):Set(1,true);window:ResolveControl('Rainbow boat'):Set(false,true)end;return
   end
-  if f=='v4_visual'then
-   local m=runtime:Load('modules/visuals/race_v4.lua');local methods={race='Select',permanent='SetPermanent',models='SetModels',hud='SetHUD',sound='SetSound',scale='SetScale',color='SetColor',custom='SetCustom',movement='SetMovement'}
-   if key=='play'or key=='fast'then m.Play(key=='fast')elseif key=='reset'then m.Reset();window:ResolveControl('Permanent V4 aura'):Set(false,true)
-   elseif methods[key]then m[methods[key]](value)else m.Skill(key)end;return
-  end
   if f=='dragon_visual'then local m=runtime:Load('modules/visuals/dragon_m1.lua');if key=='play'then m.Play()else m.Reset()end;return end
-  if f=='fruit_visual'then local m=runtime:Load('modules/visuals/fruit_skills.lua');if key=='select'then m.Select(value)else m.Play()end;return end
-  if f=='pulse_tracker'then local m=runtime:Load('modules/pvp/pulse_tracker.lua');m.AttachControl(window:ResolveControl('Pulse tracker'));m.SetEnabled(value);return end
+  if f=='fruit_visual'then local m=runtime:Load('modules/visuals/fruit_skills.lua');if key=='select'then m.Select(value)elseif key=='duration'then m.SetDuration(value)elseif key=='scale'then m.SetScale(value)elseif key=='stop'then m.Reset()else m.Play()end;return end
+  if f=='pulse_tracker'then local m=runtime:Load('modules/pvp/pulse_tracker.lua');m.AttachControl(window:ResolveControl('Pulse tracker'));if key=='interval'then m.SetInterval(value)else m.SetEnabled(value)end;return end
   if f=='npc_magnet'then runtime:Load('modules/combat/npc_magnet.lua').SetEnabled(value);return end
   if f=='esp_options'then
-   local m=runtime:Load('modules/esp/esp_pvp.lua');if key=='DepthMode'then m.DepthMode=value=='Occluded'and Enum.HighlightDepthMode.Occluded or Enum.HighlightDepthMode.AlwaysOnTop else m[key]=value end;return
+   local m=runtime:Load('modules/esp/esp_pvp.lua')
+   local function apply(k,v)
+    if k=='enabled'then m.toggle(v)
+    elseif k=='DepthMode'then m.DepthMode=v=='Occluded'and Enum.HighlightDepthMode.Occluded or Enum.HighlightDepthMode.AlwaysOnTop
+    elseif k=='ChamsColor'or k=='TracerColor'then m[k]=THEMES[v]or Color3.new(1,1,1)
+    else m[k]=v end
+   end
+   if not self.ESPInitialized then
+    self.ESPInitialized=true
+    for _,c in ipairs(window.Controls)do
+     if c.Options.FeatureOwner=='esp_options'and c.Options.FeatureKey~='enabled'and c.Get then apply(c.Options.FeatureKey,c:Get())end
+    end
+   end
+   apply(key,value);return
   end
   if f=='world_esp'then runtime:Load('modules/esp/world_esp.lua').Set(key,value);return end
   if f=='shop'then window:Notify('Shop',runtime:Load('modules/utility/shop.lua').Run(key));return end
@@ -190,7 +232,7 @@ return function(runtime,window,config)
    elseif key=='diagnostics'then window:Notify('Arena',game:GetService('HttpService'):JSONEncode(m:GetBreakableDiagnostics()):sub(1,400))
    elseif key=='save'then local ok,msg=m.SaveWebhook(m.Config.WebhookURL,m.Config.WebhookIntervalMinutes);assert(ok,msg);m:SaveSettings()
    else assert(type(m.Config[key])==type(value),'Invalid Tiki setting');m.Config[key]=value end
-  elseif f=='dungeon'then local methods={weapon='SetWeapon',height='SetHeight',v4='SetV4',void='SetVoid',boss='SetBossOnly',interval='SetInterval'};assert(methods[key],'Unknown Dungeon control');m[methods[key]](value)end
+  elseif f=='dungeon'then local methods={weapon='SetWeapon',height='SetHeight',void='SetVoid',boss='SetBossOnly',interval='SetInterval'};assert(methods[key],'Unknown Dungeon control');m[methods[key]](value)end
  end
  return api
 end

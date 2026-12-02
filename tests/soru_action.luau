@@ -7,16 +7,16 @@ pl.GetMouse=function()return {}end
 local script=e.Instance.new('LocalScript',ch);script.Name='Soru'
 local begins,ends=0,0
 local cas=function(name,state,input)
- assert(name=='Soru'and input.KeyCode==e.Enum.KeyCode.R and typeof(input.Position)=='Vector3')
+ assert(name=='BoundActionSoru'and input.KeyCode==e.Enum.KeyCode.R and typeof(input.Position)=='Vector3')
  if state==e.Enum.UserInputState.Begin then begins+=1;root.Position+=e.Vector3.new(0,0,-15)else ends+=1 end
 end
 local unrelated=function()error('Unrelated closures must never run')end
 local originalDebug=debug
-local nativeDebug=setmetatable({info=function(fn,key)if fn==cas and key=='n' then return 'casFunc'end;return originalDebug.info(fn,key)end},{__index=debug})
+local nativeDebug=setmetatable({info=function(fn,key)if fn==cas and key=='n' then return 'handleAction'end;return originalDebug.info(fn,key)end},{__index=debug})
 e.debug=nativeDebug;e.getfenv=function(fn)if fn==cas then return {script=script}else return {}end end
 e.getgc=function()return {unrelated,cas}end;e.getconnections=function()return {}end
 rt.Services.ContextActionService=e.Instance.new('ContextActionService')
-rt.Services.ContextActionService.GetAllBoundActionInfo=function()return {Soru={}}end
+rt.Services.ContextActionService.GetAllBoundActionInfo=function()return {BoundActionSoru={}}end
 local scope=rt:Run(fs.readFile('Scope.lua')).new();e.Scope=scope
 local m=rt:Run(fs.readFile('modules/soru/soru_controller.lua'))
 assert(m.Step()and begins==1 and m.LastStepPath=='Native Soru action')

@@ -119,6 +119,7 @@ return function(window,config)
         if path=='modules/utility/music_engine.lua' then return self:Music() end
         if self.Modules[path] then return self.Modules[path].Value end
         local scope=Scope.new();local env=self:Environment(scope)
+        if path=='modules/supplied/fruit_storage.lua'or path=='modules/supplied/fruit_gacha.lua'then scope.HideFirstScreen=true end
         local channel=({['modules/supplied/tiki.lua']='tiki',['modules/supplied/dungeon.lua']='dungeon',['modules/supplied/bounty.lua']='bounty'})[path]
         if channel then
             env.AutomationLog=function(level,message)window:LogAutomation(channel,level,message)end
@@ -224,6 +225,17 @@ return function(window,config)
         for _,entry in ipairs(self:Load('modules/ui/keybinds_system.lua').List) do rows[#rows+1]=entry.target..' · '..entry.key..' · '..entry.mode end
         return #rows>0 and table.concat(rows,'\n') or 'None'
     end
+    function runtime:GetScriptCatalog()
+        if not self.ScriptCatalog then self.ScriptCatalog=compile(read(folder..'/ScriptCatalog.lua'),'WinterSoulScripts',base)()end
+        return self.ScriptCatalog
+    end
+    function runtime:RunScript(entry)
+        assert(table.find(self:GetScriptCatalog(),entry),'Unknown script entry')
+        self.RunningScripts=self.RunningScripts or {};assert(not self.RunningScripts[entry],'This script is already starting.')
+        self.RunningScripts[entry]=true
+        local ok,err=pcall(function()return compile(entry.Code,entry.Name,base)()end)
+        self.RunningScripts[entry]=nil;if not ok then error(err,0)end
+    end
     function runtime:Music()
         if globals.MonodyMusic then return globals.MonodyMusic end
         local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
@@ -263,9 +275,7 @@ return function(window,config)
         env.ScreenGui=dummy;env.parentGui=dummy;env.ParentGui=dummy;env.Pages={};env.UI_BINDABLES={};env.DockButtons={}
         env.ApplyLanguage=function(language) assert(language=='English','Language migration currently supports English') end
         env.SetFPSPingVisible=function() notify('Telemetry','The event-based account stats are on Home.') end
-        env.ResetConfigProfile=function()
-            for _,group in pairs(self.Bindings) do for _,control in pairs(group) do if control.Kind=='Toggle' then control:Set(false) end end end
-        end
+        env.ResetConfigProfile=function()return window:ResetConfiguration()end
         env.RuntimeBuilding=true
         env.RegisterTab=function(tabId)
             local frame=Capture.new('ScrollingFrame',dummy);frame.Name=tabId;env.Pages[tabId]=frame;return frame
@@ -359,6 +369,29 @@ return function(window,config)
     function runtime:Save()
         if not config.Save then return false,'Session preferences only' end
         return config.Save(self.Values)
+    end
+    function runtime:ShouldStopControl(control)
+        local item=control.SourceItem or {};local feature=item.Feature
+        local paths={esp_options='esp/esp_pvp',world_esp='esp/world_esp',pulse_tracker='pvp/pulse_tracker',controls_hud='ui/controls_hud',streaming='utility/streaming_mode',boats='visuals/boats',fruit_visual='visuals/fruit_skills',npc_magnet='combat/npc_magnet',graphics='misc/client_tweaks',soru='soru/soru_controller'}
+        if feature then return self.Modules['modules/'..(paths[feature]or('supplied/'..feature))..'.lua']~=nil end
+        return self.Values[item.Name]~=nil
+    end
+    function runtime:ResetEffects()
+        local world=self.Modules['modules/esp/world_esp.lua'];if world then world.Value.Destroy()end
+        for _,path in ipairs({'modules/esp/esp_pvp.lua','modules/combat/fov.lua','modules/combat/tracers.lua'})do
+            local record=self.Modules[path];if record and record.Value.disable then record.Value.disable()end
+        end
+        for _,path in ipairs({'modules/supplied/fruit_storage.lua','modules/supplied/fruit_gacha.lua'})do
+            local record=self.Modules[path]
+            if record then pcall(record.Value.Destroy);record.Scope:Destroy();self.Modules[path]=nil end
+        end
+        local previews=self.Modules['modules/visuals/fruit_skills.lua'];if previews then previews.Value.Reset()end
+        if globals.MonodyMusic then globals.MonodyMusic.Stop()end
+        local keys=self.Modules['modules/ui/keybinds_system.lua'];if keys then keys.Value.ClearAll()end
+        self.Values={};self.Pending={}
+        local actual=base.getgenv and base.getgenv()or base._G
+        if actual then actual.WinterSoulResumeBounty=nil;actual.WinterSoulResumeTiki=nil end
+        if self.Features then self.Features:Reset()end
     end
     function runtime:Destroy()
         if self.Destroyed then return end

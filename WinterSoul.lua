@@ -1,5 +1,5 @@
 -- Winter Soul · by Darling
--- Native Roblox UI. No game remotes, automation, or per-frame polling.
+-- Native Roblox UI. The audio visualizer updates only during visible playback.
 local WinterSoul = { Version = "0.1.0" }
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -461,14 +461,23 @@ function Window:LoadConfig()
     end
     local applied,skipped=0,0
     -- Apply parameters first, then off states, then explicitly requested on states.
-    for phase=1,3 do for flag,value in pairs(saved.Flags)do
-        local control=self.FlagMap[flag]
-        local matches=control and control.Set and control.Get and type(control:Get())==type(value)
+    for flag,value in pairs(saved.Flags)do
+        local c=self.FlagMap[flag]
+        if not(c and c.Set and c.Get and type(c:Get())==type(value))then skipped+=1 end
+    end
+    -- Registration order preserves dependencies such as sea before island.
+    for phase=1,3 do for _,control in ipairs(self.Controls)do
+        local flag=control.Options.Flag;local value=flag and saved.Flags[flag]
+        local matches=value~=nil and control.Set and control.Get and type(control:Get())==type(value)
         local turn=matches and(control.Kind=='Toggle'and(value and 3 or 2)or 1)or 0
         if turn==phase then
-            local success=pcall(function()control:Set(value)end)
+            local success=pcall(function()
+                if value==false and control.Kind=='Toggle'and control:Get()==false and self.MonodyRuntime and self.MonodyRuntime:ShouldStopControl(control)and control.Options.Callback then
+                    control.Options.Callback(false)
+                else control:Set(value)end
+            end)
             if success and control:Get()==value then applied+=1 else skipped+=1 end
-        elseif phase==1 and not matches then skipped+=1 end
+        end
     end end
     if palettes[saved.Theme]then self:SetTheme(saved.Theme)end
     if type(saved.ReducedMotion)=='boolean'then self:SetReducedMotion(saved.ReducedMotion)end
@@ -886,6 +895,46 @@ function Page:CreateAutomationLog(options)
     log.View=view;w:_layout();return view
 end
 
+function Page:CreateMusicVisualizer(sound)
+    local w=self.Window;local page=self;local row=self:_row('MusicVisualizer',160);row.FullWidth=true
+    local title=w:_text(row.Root,'VisualizerTitle','Now playing',18,10,240,28,16,medium)
+    local baseline=w:_surface(row.Root,'Baseline',18,132,300,2,1,'muted',.5)
+    local bars={};local levels={};local width=300;local elapsed=0;local connection
+    for i=1,40 do
+        local bar=w:_surface(row.Root,'AudioBar_'..i,0,0,4,2,2,'accent',.15)
+        bar.AnchorPoint=Vector2.new(0,1);bars[i]=bar;levels[i]=0
+    end
+    local function flat()
+        for i,bar in ipairs(bars)do levels[i]=0;bar.Size=U(bar.Size.X.Offset,2)end
+    end
+    local function refresh()
+        local active=sound and(sound.IsPlaying or sound.Playing)and page.Body.Visible and not w.Minimized and not w.Destroyed
+        if not active then if connection then connection:Disconnect();connection=nil end;flat();return end
+        if connection then return end
+        connection=game:GetService('RunService').Heartbeat:Connect(function(dt)
+            elapsed+=dt;if elapsed<1/30 then return end;local delta=elapsed;elapsed=0
+            local amplitude=clamp((tonumber(sound.PlaybackLoudness)or 0)/600,0,1)
+            for i,bar in ipairs(bars)do
+                local weight=.25+.75*math.abs(math.sin(i*.67+os.clock()*2))
+                local target=amplitude*weight
+                levels[i]+=(target-levels[i])*math.min(1,delta*(target>levels[i]and 18 or 8))
+                bar.Size=U(bar.Size.X.Offset,2+levels[i]*86)
+            end
+        end)
+    end
+    row.Layout=function(available)
+        width=math.max(80,available-36);baseline.Size=U(width,2);title.Size=U(width,28)
+        local count=available<430 and 24 or 40;local gap=3;local barWidth=(width-gap*(count-1))/count
+        for i,bar in ipairs(bars)do bar.Visible=i<=count;bar.Position=U(18+(i-1)*(barWidth+gap),130);bar.Size=U(barWidth,math.max(2,bar.Size.Y.Offset))end
+    end
+    w:_connect(page.Body:GetPropertyChangedSignal('Visible'),refresh)
+    w:_connect(w.Main:GetPropertyChangedSignal('Visible'),refresh)
+    if sound then for _,property in ipairs({'IsPlaying','Playing'})do w:_connect(sound:GetPropertyChangedSignal(property),refresh)end end
+    w:AddCleanup(function()if connection then connection:Disconnect();connection=nil end end)
+    local view={Root=row.Root,Bars=bars,Refresh=refresh,Sound=sound};self.MusicVisualizer=view
+    refresh();w:_layout();return view
+end
+
 function Page:CreatePlayerInspector(options)
     options=options or {};local w=self.Window;local page=self
     local row=self:_row('PlayerInspector',470);row.FullWidth=true;row.Root.ClipsDescendants=true
@@ -1074,7 +1123,7 @@ function Window:_layout()
     local viewport=Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or V(1280,800)
     local fitted=viewport.X>=680 and viewport.Y<520
     local mobile=viewport.X<680
-    local width=mobile and math.max(240,viewport.X-20) or math.min(1080,viewport.X-64)
+    local width=mobile and math.max(240,viewport.X-32) or math.min(1080,viewport.X-64)
     local height=mobile and math.max(200,viewport.Y-32) or math.min(720,viewport.Y-72,math.max(660,width*.667))
     local scale=1
     local safeTop=12
@@ -1082,12 +1131,13 @@ function Window:_layout()
         local topInset=game:GetService('GuiService'):GetGuiInset()
         safeTop=math.max(UIS.TouchEnabled and 48 or 12,topInset.Y+8)
         width,height=1280,640
-        scale=math.min((viewport.X-24)/width,(viewport.Y-safeTop-12)/height,1)
+        scale=math.min((viewport.X-(UIS.TouchEnabled and 40 or 24))/width,(viewport.Y-safeTop-12)/height,1)
     end
     self.LayoutScale=scale;self.FittedLandscape=fitted
     if self.MainScale then self.MainScale.Scale=scale end
     if self.TweenGoals[self.MainScale]then self.TweenGoals[self.MainScale].Scale=scale end
-    if fitted and self.Main.Position.X.Scale~=0 then self.Main.Position=U(viewport.X/2,safeTop+(viewport.Y-safeTop-12)/2)end
+    if fitted and self.Main.Position.X.Scale~=0 then self.Main.Position=U(viewport.X/2,safeTop+(viewport.Y-safeTop-12)/2-(UIS.TouchEnabled and 3 or 0))end
+    if mobile and UIS.TouchEnabled and self.Main.Position.Y.Scale==.5 and self.Main.Position.Y.Offset==0 then self.Main.Position=UDim2.new(self.Main.Position.X.Scale,self.Main.Position.X.Offset,.5,-4)end
     self.Mobile=mobile;self.Width=width;self.Height=height
     self.Main.Size=U(width,height)
     if self.Toast then

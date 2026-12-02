@@ -124,3 +124,12 @@ The source-derived Draco request comes from the local `ReplicatedStorage.Dialogu
 - Fruit schemas were checked against the user's local game-source dump: `Effect.Container.FlameEruption`, `FlameExplosionMesh`, `IceRockExplosion`, `LightArrow` and `MagmaC`. No source dump is bundled. Local previews call the native effect player, use the native MasterClock where required, and never write fruit ownership or send attack requests. Native game-owned effect particles finish their existing lifetimes; the wrapper only owns its temporary Magma anchor.
 
 V4 transformation logic remains unchanged following the user's correction that its animation works. Supplemental aura reductions and HUD removal are code-verified; their appearance still needs a live in-game check. No screenshot or live Roblox performance claim is implied.
+
+
+## Movement, configuration and interface revision
+
+24 local suites pass; 91 production sources compile. `tests/user_revision.luau` checks exact original Gravity pre/post holds, its floating toggle, manual player and island destinations, one-trip completion, pulse interval changes, native ESP flag synchronization, world outlines, reset with a deliberately mismatched switch/backend, fresh-runtime disabled restoration, dependent dropdown ordering, external script execution only on click and amplitude bars during visible playback/pause/resume.
+
+`tests/original_fruits.luau` also asserts the supplied root is hidden until styled, tests upward touch dragging and compact bounds, and includes a narrow short-screen case. `tests/soru_action.luau` exercises the source-backed handleAction/BoundActionSoru signature. The available Sweet Exploit UI source contains no working Soru implementation to copy; native game source was used to correct dispatch. `tests/pulse_visuals.luau` covers longer fruit sessions and cleanup. Existing source proofs remain unchanged.
+
+V4 presentation is removed and controller activation defaults/calls are disabled. The audio display follows real amplitude, not an FFT or invented frequency measurements. Its render subscription stops on hidden/paused states. No new feature runs at startup, and external Script Hub scripts were tested through a controlled fixture rather than fetched or executed against the user's game.

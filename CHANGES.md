@@ -109,3 +109,14 @@ All 21 local Luau suites pass; 88 production files compile. Native game effects,
 - The loader retries failed/empty HTTP responses and retains the source path in errors. A failed lazy module download rolls back its toggle and remains retryable.
 
 Validation: 23 local Luau suites; 90 production files compile; all ten critical source proofs and both complete original Fruits-body proofs pass. Native effect appearance, physics and accepted hit rates still require Roblox testing.
+
+
+## Configuration, movement and interface revision
+
+Fixed feature initialization copying runtime defaults over saved controls. Native player ESP now synchronizes its component flags before starting. Reset reconciles loaded effects even when a control already shows Off, clears world/player overlays, cancels previews, stops music, and persists disabled states without loading unused features. Configuration applies dependent parameters in registration order.
+
+Gravity retains the exact supplied F sequence with native main/floating controls, selected players, all three supplied island catalogs and a single island trip. Soru recognizes the game's actual handleAction name and BoundActionSoru action. Script Hub restores ten external Monody launchers and runs none automatically. Tracker phase timing is adjustable from 0.05 to 2 seconds.
+
+Added an amplitude-driven music bar panel with no idle render subscription, body outlines for world ESP, longer configurable fruit preview sessions and explicit Stop. Fruit roots stay hidden until styled; both original windows have compact phone/short-screen layouts and larger touch drag handles. The main phone UI is slightly narrower and higher. V4 previews/controls are removed, and automatic V4 requests are disabled.
+
+Validation: 24 local Luau suites and 91 production sources compile. Ten sensitive algorithm checks and both complete original fruit-body checks still match. Tests cover fresh-runtime settings, full reset, Gravity timing/player/island travel, music state/cleanup, Script Hub click-only execution and touch dragging. Live Roblox VFX, physics and executor behavior are not established by these mocks.

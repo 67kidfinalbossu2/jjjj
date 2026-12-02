@@ -16,7 +16,7 @@ local function kind(o)
   return 'Fruits'
  end
 end
-local function clear(o)local e=api.Cache[o];if e then e.Gui:Destroy();api.Cache[o]=nil end end
+local function clear(o)local e=api.Cache[o];if e then e.Gui:Destroy();e.Highlight:Destroy();api.Cache[o]=nil end end
 local function add(o)
  if api.Cache[o]or not o.Parent then return end
  local category=kind(o);if not category or not api.Config[category]then return end
@@ -26,7 +26,10 @@ local function add(o)
  local gui=Instance.new('BillboardGui',o);gui.Name='WinterSoulWorldESP';gui.Adornee=root;gui.Size=UDim2.fromOffset(220,44);gui.StudsOffsetWorldSpace=Vector3.new(0,3,0);gui.AlwaysOnTop=true;gui.MaxDistance=api.Config.Range
  local text=Instance.new('TextLabel',gui);text.Size=UDim2.fromScale(1,1);text.BackgroundTransparency=1;text.Font=Enum.Font.GothamMedium;text.TextSize=12;text.TextStrokeTransparency=.4;text.TextWrapped=true
  text.TextColor3=({NPCs=Color3.fromRGB(220,229,207),Bosses=Color3.fromRGB(235,156,156),Chests=Color3.fromRGB(232,210,153),Fruits=Color3.fromRGB(186,160,232)})[category]
- api.Cache[o]={Gui=gui,Text=text,Root=root,Kind=category}
+ local highlight=Instance.new('Highlight',o);highlight.Name='WinterSoulWorldOutline'
+ highlight.Adornee=o:IsA('Model')and o or root;highlight.FillColor=text.TextColor3;highlight.OutlineColor=text.TextColor3
+ highlight.FillTransparency=.88;highlight.OutlineTransparency=.1;highlight.DepthMode=Enum.HighlightDepthMode.AlwaysOnTop
+ api.Cache[o]={Gui=gui,Text=text,Root=root,Kind=category,Highlight=highlight}
 end
 local function active()for _,key in ipairs({'NPCs','Bosses','Chests','Fruits'})do if api.Config[key]then return true end end;return false end
 local function rebuild()
@@ -48,6 +51,7 @@ local function rebuild()
    else
     local distance=(origin-e.Root.Position).Magnitude;local hum=o:FindFirstChildOfClass('Humanoid')
     e.Gui.Enabled=distance<=api.Config.Range and(not hum or hum.Health>0)
+    e.Highlight.Enabled=e.Gui.Enabled
     e.Text.Text=o.Name..' · '..math.floor(distance)..' studs'..(hum and('\n'..math.floor(hum.Health)..' HP')or'')
    end
   end
