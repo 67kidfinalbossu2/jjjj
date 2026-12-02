@@ -8,7 +8,7 @@ rt.Env.loadstring = function(source, name)
 end
 rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
 rt.Env.game.HttpGet = function(_, url)
-    local path = assert(url:match('/d278532aa470cff967c922050b4889877c6a07ea/(.+)$'))
+    local path = assert(url:match('/57f2b242a499b278661af7cf5f157ef5398c3960/(.+)$'))
     downloads[path] = (downloads[path] or 0) + 1
     return fs.readFile(path)
 end
@@ -21,10 +21,10 @@ assert(w.Images.HomePortrait~=w.Images.Rain,'The new portrait must only replace 
 for path in pairs(downloads) do
     assert(not path:match('^modules/') and not path:match('^factories/'), 'Feature downloaded eagerly')
 end
-for _, file in ipairs({'rain.png', 'room.png', 'night.png', 'home-portrait.png'}) do assert(downloads['assets/' .. file] == 1) end
+for _, file in ipairs({'rain.png', 'room.png', 'night.png', 'home-portrait.png', 'snowflake-icon.png'}) do assert(downloads['assets/' .. file] == 1) end
 w:Destroy()
 w = rt:Run(source)
-for _, file in ipairs({'rain.png', 'room.png', 'night.png', 'home-portrait.png'}) do assert(downloads['assets/' .. file] == 1, 'Image cache missed') end
+for _, file in ipairs({'rain.png', 'room.png', 'night.png', 'home-portrait.png', 'snowflake-icon.png'}) do assert(downloads['assets/' .. file] == 1, 'Image cache missed') end
 w:Destroy()
 assert(rt:CountInputListeners() == 0)
 -- Supplying Roblox asset IDs removes the local image/filesystem requirement.

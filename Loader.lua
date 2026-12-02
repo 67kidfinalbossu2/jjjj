@@ -1,5 +1,5 @@
 -- Winter Soul — by Darling. Runtime sources are pinned to one reviewed release.
-local release = "d278532aa470cff967c922050b4889877c6a07ea"
+local release = "57f2b242a499b278661af7cf5f157ef5398c3960"
 local base = "https://raw.githubusercontent.com/wintersoul002x/justme/" .. release .. "/"
 local config = (getgenv and getgenv().WinterSoulConfig) or {}
 assert(type(loadstring) == "function", "Winter Soul requires loadstring support.")
@@ -50,6 +50,9 @@ if not images.HomePortrait then
         images.HomePortrait=image("home-portrait.png")
     else images.HomePortrait=images.Room end
 end
+if not images.Snowflake and type(getAsset)=="function" and type(writefile)=="function" and type(isfile)=="function" and type(makefolder)=="function" and type(isfolder)=="function" then
+    images.Snowflake=image("snowflake-icon.png")
+end
 local Soul = load("WinterSoul.lua")
 local catalog = load("MonodyCatalog.lua")
 local create = load("Monody.lua")
@@ -58,6 +61,7 @@ local window = create(Soul, images, catalog, function(window)
     return createRuntime(window, {Folder = "WinterSoul", Read = read, Asset = function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end; return image(file) end})
 end, {Preview = false})
 
+window.Release=release:sub(1,12)
 local global=(getgenv and getgenv())or _G
 window:EnableAutoConfig(function()
 if window.MonodyRuntime then window.MonodyRuntime:RestoreKeybinds()end
