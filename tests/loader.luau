@@ -8,7 +8,7 @@ rt.Env.loadstring = function(source, name)
 end
 rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
 rt.Env.game.HttpGet = function(_, url)
-    local path = assert(url:match('/47da63888e145d2b8f4c170c3fc7ffdb1d098778/(.+)$'))
+    local path = assert(url:match('/9ee8b9384dfc96da582697ec824443abadd58364/(.+)$'))
     downloads[path] = (downloads[path] or 0) + 1
     return fs.readFile(path)
 end
