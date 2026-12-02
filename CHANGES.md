@@ -133,3 +133,14 @@ Floating Flashstep and shared widgets also recreate correctly after Reset or Rem
 - Simplified FOV to one white outline and removed the color/rainbow choice. No FOV animation loop remains.
 
 25 local suites pass; 91 production sources compile. Native teleport acceptance and actual F cooldown still need in-game validation.
+
+
+## Original Gravity restoration, HUD styling, Ken and snow
+
+Restored Gravity directly from the supplied source, replacing only its standalone UI/startup graphics, defaulting the switch off, and supplying the missing PostTpLockDuration entry. Removed custom destination modes, automatic one-trip shutdown, watchdog and sequence wrappers. The original continuous loop remains On until switched Off. A full-core source proof now covers the helpers and entire movement/target/hop loop.
+
+Restored the previous inside sliding switches while retaining the approved window size and circular floating controls. HUD now saves floating size and shape choices and applies them to existing/new widgets, including readable ON/OFF states. Added bounded native snowfall behind the interface, disabled by reduced motion, minimizing, unload or its Themes toggle. The exact title asset's public PNG thumbnail is exported separately.
+
+Fixed the Auto Bounty Ken helper running while bounty was off. Auto Ken is now explicit, defaults off, and only maintains Ken during active bounty. Disable Ken is an explicit native off action. Combat attack sequences remain unchanged.
+
+26 local suites pass; 90 production sources compile. Original Gravity full-core, ten sensitive source spans and both original fruit-body proofs pass. Live game teleport/asset behavior still needs Roblox testing.

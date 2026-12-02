@@ -206,7 +206,7 @@ HUD controls now call their module directly. Unlock Dragging minimizes the main 
 
 ## Current controls and fixes
 
-- Op Stuff → Gravity TP keeps the supplied F hold/teleport/release timings. The main switch creates a matching floating toggle. Choose Auto players, Selected player or Island. The island action uses that same F sequence, without a tween, and stops on arrival. Gravity must be equipped; the game still determines whether the teleport completes.
+- Op Stuff → Gravity TP uses the supplied original continuous target/teleport loop. Its main and floating switches are persistent On/Off controls. Custom island/player modes and automatic one-trip shutdown are removed. The original missing PostTpLockDuration configuration entry is supplied as 0.08 seconds. Native game behavior still needs live validation.
 - Script Hub contains the ten external launchers from the supplied Monody catalog. Buttons execute their launcher only when clicked; configuration never launches them automatically.
 - Reset configuration disables active features and clears owned ESP effects/widgets. Feature initialization now applies UI values to runtime settings, so module defaults cannot overwrite saved choices. Configuration restores dependent dropdowns in order.
 - Music includes an amplitude visualizer above the controls. Its bars use PlaybackLoudness at 30 Hz only while music is playing and the Music page is visible. Pause, Stop, minimizing, changing pages and unload stop its render connection. This is an amplitude display, not a frequency analyzer.
@@ -223,3 +223,14 @@ Gravity attempts now own their cancellation token and F-release callbacks. A pre
 The main window is narrower, action/toggle cards are capped in width, switches are circular, and floating controls use 56-pixel circles with hover/touch labels. The FOV is one white circle with no halo, ticks or rainbow updates.
 
 Fruit storage and gacha windows now render above the main window, use full-viewport coordinates, start near the top on phones, and expose a transparent full-header drag handle. Touch dragging follows only the finger that started the drag; changing orientation refits the panel.
+
+
+## Current UI preferences and Ken behavior
+
+Inside switches use the earlier sliding pill style. The current window size is unchanged. HUD offers Floating toggle size (44–96 pixels) and Floating toggle shape (Circle, Rounded or Square); both update existing/new floating controls and save with the profile. Floating toggles show ON/OFF labels. This styling affects outside controls only.
+
+Subtle snowflakes sit behind the UI content. Themes → Snowflakes disables them. Reduced motion, minimizing and unloading stop the native snowfall tweens. There are at most twelve desktop or eight touch flakes, with no Lua frame loop or repeating timer. The separate title icon is available in `assets/snowflake-icon.png`.
+
+Auto Bounty previously started its Ken helper during module load, even while bounty was off. Auto Ken now defaults off and its helper only runs during active bounty hunting. The Disable Ken button explicitly turns it off. Stopping automation leaves manually enabled Ken under your control; it no longer keeps re-enabling it.
+
+The complete Gravity movement helpers, F sequence, target rotation, hopping and Heartbeat body match the supplied original after signal-ownership normalization. The preceding recovery/island-mode notes describe an earlier implementation and are superseded by this restoration.

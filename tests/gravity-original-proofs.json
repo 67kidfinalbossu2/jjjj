@@ -1,0 +1,14 @@
+[
+  {
+    "Start": "local function releaseFKey()",
+    "End": "local function updateToggleVisual()",
+    "IncludeEnd": false,
+    "SHA256": "baeb5ad63d45a8c6d1e422698c224f8666d0c4ea4b41c899be51cf35cf6bc6e0"
+  },
+  {
+    "Start": "local function isTargetProtected(player)",
+    "End": "getgenv().GravityTpLoopConn = mainLoopConn",
+    "IncludeEnd": true,
+    "SHA256": "15582fe3c116d1296c1a66c825a5cb3a7fab3712d54eac656c68324e0ffeb947"
+  }
+]

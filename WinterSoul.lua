@@ -195,6 +195,39 @@ function Window:SetReducedMotion(enabled)
         self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false
         self.Main.GroupTransparency=self.Minimized and 1 or 0;self.MainScale.Scale=self.LayoutScale or 1
     end
+    self:_refreshSnowfall()
+end
+function Window:SetSnowflakes(value)
+    self.SnowEnabled=value==true;self:_refreshSnowfall()
+end
+function Window:_refreshSnowfall()
+    for _,tween in ipairs(self.SnowTweens or {})do tween:Cancel();if tween.Destroy then tween:Destroy()end end
+    self.SnowTweens={}
+    if not self.SnowLayer then return end
+    local active=self.SnowEnabled~=false and not self.ReducedMotion and not self.Minimized and not self.Destroyed
+    self.SnowLayer.Visible=active
+    if not active then return end
+    for i,flake in ipairs(self.SnowParticles)do
+        local x=((i*37)%100)/100;local y=((i*19)%90)/100
+        flake.Position=UDim2.fromScale(x,y);flake.Rotation=(i*13)%70-35;flake.ImageTransparency=.82
+        if not self.Options.Preview then
+            local tween=TweenService:Create(flake,TweenInfo.new(10+i*.65,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1,false),{Position=UDim2.fromScale(x+.035,1.08),Rotation=flake.Rotation+75,ImageTransparency=.96})
+            self.SnowTweens[#self.SnowTweens+1]=tween;tween:Play()
+        end
+    end
+end
+function Window:_initSnowfall()
+    self.SnowLayer=new('Frame',self.Main,{Name='Snowfall',Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ClipsDescendants=true,Active=false})
+    self.SnowParticles={}
+    local viewport=Workspace.CurrentCamera.ViewportSize;local count=(UIS.TouchEnabled or viewport.X<680)and 8 or 12
+    for i=1,count do
+        local size=9+(i*3)%11
+        local flake=self:_icon(self.SnowLayer,'snowflake',0,0,size)
+        flake.Name='Snowflake_'..i;flake.Active=false;flake:SetAttribute('WinterSnowflake',true);flake:SetAttribute('SnowflakeDuration',10+i*.65)
+        self.SnowParticles[#self.SnowParticles+1]=flake
+    end
+    self:AddCleanup(function()self:_refreshSnowfall()end)
+    self:_refreshSnowfall()
 end
 function Window:_scrollNav(x,smooth)
     local maximum=math.max(0,self.Nav.CanvasSize.X.Offset-self.Nav.Size.X.Offset)
@@ -282,20 +315,36 @@ function Window:ReplayEntrance()
     end)
 end
 -- Both tap actions and on/off widgets share this themed, touch-sized control.
+function Window:SetWidgetStyle(key,value)
+    if key=='size'then self.WidgetSize=clamp(tonumber(value)or 56,44,96)
+    elseif key=='shape'then
+        assert(value=='Circle'or value=='Rounded'or value=='Square','Unknown floating control shape')
+        self.WidgetShape=value
+    else error('Unknown floating control style')end
+    local items={};for _,widget in pairs(self.Widgets or {})do widget:ApplyStyle();items[#items+1]=widget end
+    table.sort(items,function(a,b)return a.Order<b.Order end)
+    local step=(self.WidgetSize or 56)+10
+    local rows=math.max(1,math.floor((Workspace.CurrentCamera.ViewportSize.Y-98)/step))
+    for i,widget in ipairs(items)do if not widget.Dragged then widget.Pill.Position=U(18+math.floor((i-1)/rows)*step,90+((i-1)%rows)*step)end end
+end
 function Window:CreateWidget(options)
     options=options or {};self.Widgets=self.Widgets or {}
     local id=options.Id or options.Label or 'Action'
     if self.Widgets[id] then self.Widgets[id]:Destroy()end
     local count=0;for _ in pairs(self.Widgets)do count+=1 end
-    local widget={Window=self,Id=id,Type=options.Type or 'Toggle',Enabled=options.Default==true,Control=options.Control,Connections={},BaseLabel=options.Label or 'Action'}
-    local rows=math.max(1,math.floor((Workspace.CurrentCamera.ViewportSize.Y-98)/66))
-    local root=new('TextButton',self.Gui,{Name='Widget_'..id,Position=U(18+math.floor(count/rows)*66,90+(count%rows)*66),Size=U(56,56),AutoButtonColor=false,Active=true,ZIndex=25,Visible=options.Visible~=false});self:_bind(root,'BackgroundColor3','field')
+    self.WidgetSerial=(self.WidgetSerial or 0)+1
+    local widget={Order=self.WidgetSerial,Window=self,Id=id,Type=options.Type or 'Toggle',Enabled=options.Default==true,Control=options.Control,Connections={},BaseLabel=options.Label or 'Action'}
+    local size=self.WidgetSize or 56;local step=size+10
+    local rows=math.max(1,math.floor((Workspace.CurrentCamera.ViewportSize.Y-98)/step))
+    local root=new('TextButton',self.Gui,{Name='Widget_'..id,Position=U(18+math.floor(count/rows)*step,90+(count%rows)*step),Size=U(size,size),AutoButtonColor=false,Active=true,ZIndex=25,Visible=options.Visible~=false});self:_bind(root,'BackgroundColor3','field')
     root.BackgroundTransparency=.12;corner(root,28);self:_border(root,.4)
     local tip=self:_surface(root,'Tooltip',64,8,140,40,14,'shade',.08);tip.Visible=false
     local name=self:_text(tip,'WidgetLabel',widget.BaseLabel,10,0,120,40,12,medium)
     local symbol=({GravityTP='sparkles',PulseTracker='compass',Tracker='eye',Flashstep='arrow-up-right',Camlock='compass',Macro='play'})[id]or (widget.Type=='Action'and 'play'or 'snowflake')
     local icon=self:_icon(root,symbol,16,16,24)
     local status=self:_surface(root,'State',40,40,8,8,4,'muted',.2)
+    local stateLabel=self:_text(root,'OnOff','OFF',0,0,24,12,9,medium,'text');stateLabel.TextXAlignment=Enum.TextXAlignment.Center;stateLabel.Visible=widget.Type=='Toggle'
+    status.Visible=widget.Type=='Action'
     widget.Pill=root;widget.TextLabel=name
     local function showTip()tip.Position=U(root.Position.X.Offset>Workspace.CurrentCamera.ViewportSize.X-210 and -148 or 64,8);tip.Visible=true end
     widget.Connections[#widget.Connections+1]=root.MouseEnter:Connect(showTip)
@@ -304,6 +353,18 @@ function Window:CreateWidget(options)
         if self.Control and self.Control.Get then self.Enabled=self.Control:Get()==true end
         status.BackgroundColor3=self.Type=='Action' and self.Window.Palette.muted or (self.Enabled and self.Window.Palette.toggle or self.Window.Palette.muted)
         status.BackgroundTransparency=self.Type=='Action' and .25 or (self.Enabled and 0 or .65)
+        stateLabel.Text=self.Enabled and 'ON'or'OFF'
+        name.Text=self.BaseLabel..(self.Type=='Toggle'and(self.Enabled and ' · ON'or' · OFF')or'')
+    end
+    function widget:ApplyStyle()
+        local side=self.Window.WidgetSize or 56;local shape=self.Window.WidgetShape or 'Circle'
+        root.Size=U(side,side)
+        local c=root:FindFirstChildOfClass('UICorner');c.CornerRadius=UDim.new(0,shape=='Circle'and side/2 or(shape=='Rounded'and math.floor(side*.25)or 4))
+        local iconSize=clamp(math.floor(side*.43),20,36)
+        icon.Size=U(iconSize,iconSize);icon.Position=U((side-iconSize)/2,(side-iconSize)/2-(self.Type=='Toggle'and 4 or 0))
+        status.Position=U(side-16,side-16);stateLabel.Position=U((side-24)/2,side-16);stateLabel.TextSize=clamp(math.floor(side*.17),9,14)
+        local viewport=Workspace.CurrentCamera.ViewportSize
+        root.Position=U(clamp(root.Position.X.Offset,8,math.max(8,viewport.X-side-8)),clamp(root.Position.Y.Offset,8,math.max(8,viewport.Y-side-8)))
     end
     function widget:Set(value,silent)
         if self.Destroyed then return end;self.Enabled=value==true
@@ -321,7 +382,7 @@ function Window:CreateWidget(options)
         self.Window:_later(.14,function()if not self.Destroyed then self.Window:_tween(root,{BackgroundTransparency=.16},.2)end end)
     end
     function widget:SetVisible(v)root.Visible=v==true end
-    function widget:SetLabel(v)self.BaseLabel=v;name.Text=v end
+    function widget:SetLabel(v)self.BaseLabel=v;self:Refresh()end
     local gesture,consumed
     widget.Connections[#widget.Connections+1]=root.InputBegan:Connect(function(input)
         if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
@@ -330,10 +391,10 @@ function Window:CreateWidget(options)
         consumed=false;self.WidgetDrag={Widget=widget,Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Start=input.Position,Origin=root.Position,Move=function(position)
             local delta=position-input.Position -- Start is stored separately because touch InputObject.Position changes.
             if gesture then delta=position-gesture end
-            if delta.Magnitude>6 then consumed=true end
+            if delta.Magnitude>6 then consumed=true;widget.Dragged=true end
             if consumed then
                 local viewport=Workspace.CurrentCamera.ViewportSize
-                root.Position=U(clamp(self.WidgetDrag.Origin.X.Offset+delta.X,8,math.max(8,viewport.X-64)),clamp(self.WidgetDrag.Origin.Y.Offset+delta.Y,8,math.max(8,viewport.Y-64)))
+                root.Position=U(clamp(self.WidgetDrag.Origin.X.Offset+delta.X,8,math.max(8,viewport.X-root.Size.X.Offset-8)),clamp(self.WidgetDrag.Origin.Y.Offset+delta.Y,8,math.max(8,viewport.Y-root.Size.Y.Offset-8)))
             end
         end};gesture=input.Position
     end)
@@ -345,7 +406,7 @@ function Window:CreateWidget(options)
         root:Destroy();self.Window.Widgets[id]=nil
         for i=#self.Window.Bindings,1,-1 do if not self.Window.Bindings[i].o.Parent then table.remove(self.Window.Bindings,i)end end
     end
-    self.Widgets[id]=widget;widget:Refresh();return widget
+    self.Widgets[id]=widget;widget:ApplyStyle();widget:Refresh();return widget
 end
 function Window:ClearWidgets()for _,widget in pairs(table.clone(self.Widgets or {}))do widget:Destroy()end end
 function Window:GetDiagnostics()
@@ -413,6 +474,7 @@ end
 function Window:SetMinimized(minimized)
     if self.Minimized==minimized then return end
     self.Minimized=minimized
+    self:_refreshSnowfall()
     if minimized then self:_endSliderDrag();self.NavDrag=nil;self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false end
     self.AnimationVersion+=1;local version=self.AnimationVersion
     if minimized then
@@ -663,18 +725,18 @@ function Page:CreateToggle(options)
     local name=w:_text(row.Root,"Name",options.Name,18,12,250,27,16,medium)
     local desc=w:_text(row.Root,"Description",options.Description or "",18,41,250,28,12,nil,"muted");desc.TextWrapped=true;desc.TextYAlignment=Enum.TextYAlignment.Top
     local control=register(self,options,"Toggle",row,options.CurrentValue==true)
-    local button=w:_button(row.Root,"Toggle_"..options.Name,0,19,44,44,function() control:Set(not control.Value) end,"clear")
-    local track=w:_surface(button,"SwitchTrack",2,2,40,40,20,"field",.2)
-    local knob=w:_surface(track,"Knob",8,8,24,24,12,"white")
+    local button=w:_button(row.Root,"Toggle_"..options.Name,0,19,66,44,function() control:Set(not control.Value) end,"clear")
+    local track=w:_surface(button,"SwitchTrack",6,7,54,30,15,"field",.2)
+    local knob=w:_surface(track,"Knob",3,3,24,24,12,"white")
     local check=w:_icon(knob,"check",6,6,12,C(40,50,34))
     control.Refresh=function()
         w:_tween(track,{BackgroundColor3=control.Value and w.Palette.toggle or w.Palette.switchOff,BackgroundTransparency=control.Value and 0 or .25},.2)
-        w:_tween(knob,{BackgroundTransparency=control.Value and 0 or .82},.2);check.Visible=control.Value
+        w:_tween(knob,{Position=U(control.Value and 27 or 3,3)},.2);check.Visible=control.Value
     end
     function control:Set(value,silent) self:_change(value==true,silent) end
     name.TextWrapped=true
     row.Layout=function(width)
-        local textWidth=math.max(80,width-90)
+        local textWidth=math.max(80,width-108)
         local titleH=math.max(20,math.ceil(#options.Name*16*.56/textWidth)*20)
         local compact=not options.Description or options.Description==""
         if compact then row.Height=math.max(62,titleH+24);name.Position=U(18,(row.Height-titleH)/2);desc.Visible=false
@@ -682,7 +744,7 @@ function Page:CreateToggle(options)
             local descH=math.max(18,math.ceil(#options.Description*12*.58/textWidth)*17)
             row.Height=math.max(82,12+titleH+3+descH+12);name.Position=U(18,12);desc.Position=U(18,15+titleH);desc.Size=U(textWidth,descH);desc.Visible=true
         end
-        name.Size=U(textWidth,titleH);button.Position=U(width-62,(row.Height-44)/2)
+        name.Size=U(textWidth,titleH);button.Position=U(width-78,(row.Height-44)/2)
     end
     control.Refresh();w:_layout();return control
 end
@@ -1307,6 +1369,7 @@ function WinterSoul:CreateWindow(options)
     local glass=w:_surface(w.Main,"FrostedGlass",0,0,1080,720,34,"shell",.16);glass.Size=UDim2.fromScale(1,1)
     w:_border(glass,.55)
     local gradient=new("UIGradient",glass,{Rotation=20,Color=ColorSequence.new({ColorSequenceKeypoint.new(0,C(255,255,245)),ColorSequenceKeypoint.new(1,C(140,144,136))})})
+    w:_initSnowfall()
     -- Gradient lives on the background Frame: text and image colors stay intact.
     w.Header=new("Frame",w.Main,{Name="Header",Active=true})
     w.Brand=w:_button(w.Header,"Winter Soul",28,22,184,44,function() w:SelectPage("Home") end,"clear")

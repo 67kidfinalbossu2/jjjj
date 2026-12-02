@@ -144,3 +144,12 @@ The reset regression additionally verifies that the floating Flashstep action ca
 `tests/original_fruits.luau` now drags the real full-header handle and verifies the panels' screen order is above the main UI, in addition to phone geometry and ownership checks. Navigation/responsive suites still cover every tab. The Gravity source proof explicitly normalizes the new cancellation/error wrapper and token arguments; every supplied hold duration and TP operation remains covered by the original hash. Both full original fruit bodies remain unchanged.
 
 These tests use controlled services and fault injection. They do not prove the game's live cooldown duration, server teleport acceptance, native UI hit testing or device rendering.
+
+
+## Original Gravity, outside-control styling, Ken and snowfall
+
+26 local suites pass; 90 production sources compile. `tests/gravity_source_parity.py` checks the complete supplied Gravity helpers and original target, F, hop and Heartbeat core using recorded source hashes; only signal ownership is normalized. The old watchdog/token-wrapper normalization has been removed from `tests/source_parity.py`. Gravity's missing PostTpLockDuration configuration entry is 0.08 seconds; no hold duration is changed.
+
+`tests/gravity_restart.luau` now verifies the requested original persistent On/Off behavior, multiple attempts, restored inside pill geometry, outside size/shape application, snowfall pause/resume and white FOV. Its old fault-recovery/island cases were removed with those superseded features. `tests/user_revision.luau` verifies fresh-runtime HUD style persistence and reset. `tests/ken_state.luau` verifies no idle Ken request, active-bounty-only maintenance, stopped maintenance and explicit native disable.
+
+Snowfall uses at most twelve desktop/eight touch image instances and owned native repeating tweens, with no Lua frame callback or scheduling loop. The browser preview uses a lightweight CSS approximation. The icon PNG was downloaded from the public Roblox thumbnail endpoint for asset 101235206534566 and visually checked; it was not generated or redrawn.

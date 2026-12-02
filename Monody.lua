@@ -35,6 +35,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
     end
     local function invoke(tab,item,value,control)
         if options.Preview then
+            if item.Feature=='widget_style'then w:SetWidgetStyle(item.Key,value)end
             featureValues[item.Name]=value
             if tab.Id=='Teleport' and item.Name=='Select Sea' and tab.Islands then
                 local target=w.FlagMap['Teleport/Target Island'];local choices=tab.Islands[value]
@@ -121,6 +122,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     page:CreateSection({Name='Appearance'})
                     page:CreateDropdown({Name='Theme',Options=Soul:GetThemes(),CurrentOption=w.Theme,Flag='Theme',Callback=function(v) w:SetTheme(v) end})
                     page:CreateSlider({Name='Background blur',Min=0,Max=16,CurrentValue=8,Flag='Blur',Callback=function(n) w.Options.BackgroundBlur=n;if w.Blur then w:_tween(w.Blur,{Size=n}) end end})
+                    page:CreateToggle({Name='Snowflakes',CurrentValue=w.SnowEnabled~=false,Flag='Snowflakes',Callback=function(v)w:SetSnowflakes(v)end})
                     page:CreateToggle({Name='Animations',CurrentValue=not w.ReducedMotion,Flag='Motion',Callback=function(v) w:SetReducedMotion(not v) end})
                     page:CreateButton({Name='Replay entrance',Icon='sparkles',Callback=function() w:ReplayEntrance() end})
                     return

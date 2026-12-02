@@ -67,31 +67,14 @@ return function(runtime,window,config)
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
   if f=='gravity'then
-   local m=get('gravity');m.AttachControl(window:ResolveControl('Gravity TP'),function(v)window:SyncFeatureState('Gravity TP',v)end)
-   if key=='mode'then m.SetMode(value)
-   elseif key=='player'then
-    m.SelectPlayer(value)
-    if value~='None'and not window.ConfigLoading then window:ResolveControl('Gravity target mode'):Set('Selected player')end
-   elseif key=='sea'then
-    local islands=runtime:Load('modules/utility/islands.lua');local names={}
-    for name in pairs(islands[value]or {})do names[#names+1]=name end;table.sort(names)
-    local c=window:ResolveControl('Gravity island');local current=c:Get();c:SetOptions(names,table.find(names,current)and current or names[1],true)
-   elseif key=='island'then
-    -- A destination is read at activation, so changing a dropdown never teleports.
-   elseif key=='enabled'or key=='go_island'then
-    if key=='go_island'then window:ResolveControl('Gravity target mode'):Set('Island')end
-    local activate=key=='go_island'or value==true
-    if activate then
-     stopOthers('gravity')
-     if window:ResolveControl('Gravity target mode'):Get()=='Island'then
-      local islands=runtime:Load('modules/utility/islands.lua');local sea=window:ResolveControl('Gravity sea'):Get();local name=window:ResolveControl('Gravity island'):Get()
-      m.SetIsland(assert(islands[sea]and islands[sea][name],'Choose an island in the selected sea.'),name)
-     end
-    end
-    m.SetEnabled(activate)
-   end
+   assert(key=='enabled','Gravity uses its original persistent On/Off control.')
+   local m=get('gravity')
+   m.AttachControl(window:ResolveControl('Gravity TP'),function(v)window:SyncFeatureState('Gravity TP',v)end)
+   if value then stopOthers('gravity')end
+   m.SetEnabled(value)
    return
   end
+  if f=='widget_style'then window:SetWidgetStyle(key,value);return end
   if f=='controls_hud'then
    if key=='lock'then window.WidgetsLocked=value==true;runtime.Globals.DarlingX.LockWidgets=value==true;return end
    local m=runtime:Load('modules/ui/controls_hud.lua')
@@ -223,7 +206,7 @@ return function(runtime,window,config)
   elseif f=='gravity'then assert(type(m.Config[key])==type(value),'Invalid Gravity setting');m.Config[key]=value
   elseif f=='pain'then m[key]=value
   elseif f=='bounty'then
-   if key=='skip'then m.Skip()elseif key=='hop'then m.Hop()elseif key=='report'then local ok,msg=m.SendReport();window:Notify('Bounty',tostring(msg or ok))
+   if key=='ken_off'then m.DisableKen();window:ResolveControl('Auto Ken'):Set(false,true)elseif key=='skip'then m.Skip()elseif key=='hop'then m.Hop()elseif key=='report'then local ok,msg=m.SendReport();window:Notify('Bounty',tostring(msg or ok))
    elseif key=='status'then local s=m.GetSession();window:Notify('Bounty',string.format('%s · net %s',m.State.Running and 'Running'or'Stopped',tostring(s.Net or s.NetChange or 0)))
    elseif key=='Team'then m.SetTeam(value)else m.SetOption(key,value)end
   elseif f=='tiki'then

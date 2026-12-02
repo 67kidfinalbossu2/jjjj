@@ -99,7 +99,7 @@ HopCheckDelay   = 4,
 NoTargetTimeout = 15,
 AutoBuso        = true,
 AutoV4          = false,
-AutoInstinct    = true,
+AutoInstinct    = false,
 AutoPvPOnDeath  = true,
 }
 getgenv().AB_Settings = Settings
@@ -721,7 +721,7 @@ return true
 end
 local instLast = 0
 local function tryInstinct()
-if not Settings.AutoInstinct then return false end
+if not STATE.Running or not Settings.AutoInstinct then return false end
 local char = LocalPlayer.Character
 if not char then return false end
 local hum = char:FindFirstChildOfClass("Humanoid")
@@ -775,7 +775,7 @@ pcall(function()VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game
 end
 end
 tryInstinct=function()
-if not Settings.AutoInstinct then return false end
+if not STATE.Running or not Settings.AutoInstinct then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 or char:FindFirstChild('KenDisabled')then return false end
 local manager=observationManager()
@@ -833,7 +833,7 @@ return previousV4Activation()
 end
 local function refreshSkillKeepers()
 if skillKeeper then skillKeeper:Disconnect();skillKeeper=nil end
-if not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV4 then return end
+if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV4)then return end
 local elapsed=0
 skillKeeper=ownedConnect(RunService.Heartbeat,function(dt)
 elapsed=elapsed+dt;if elapsed<.5 then return end;elapsed=0
@@ -1391,6 +1391,8 @@ cancelHealthRetreat()
 cancelServerHop()
 releaseAirHold()
 STATE.Running = false
+refreshSkillKeepers()
+releaseKenKey()
 STATE.Killed = {}
 STATE.Target = nil
 STATE.ManualTarget = nil
@@ -1407,6 +1409,7 @@ local function startAutoBounty()
 writeRunIntent(true)
 if STATE.Running then return end
 STATE.Running = true
+refreshSkillKeepers()
 queueTeleportResume()
 STATE.Killed = {}
 STATE.Target = nil
@@ -1776,6 +1779,13 @@ if key=='AntiSeat'then antiSeat.Refresh()end
 if key=='KitOneShot'then kitOneShot.Refresh()end
 if key=='AutoInstinct'or key=='AutoBuso'or key=='AutoV4'then refreshSkillKeepers()end
 normalizeSettings();saveConfig();return Settings[key]
+end
+controller.DisableKen=function()
+Settings.AutoInstinct=false;refreshSkillKeepers();releaseKenKey()
+local manager=observationManager()
+if manager and type(manager.setActive)=='function'then pcall(function()manager:setActive(false)end)end
+if CommE then pcall(function()CommE:FireServer('Ken',false)end)end
+saveConfig()
 end
 controller.GetView=function()return viewSettings end
 controller.SetView=function(key,value)

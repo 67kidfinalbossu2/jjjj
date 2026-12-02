@@ -15,11 +15,10 @@ local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Dragon pose','dragon_pose','enabled'),
  toggle('Dragon target','dragon','panel'),item('Input','Dragon selected player','dragon','target','None',{Hidden=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
  toggle('Gravity TP','gravity','enabled'),
- choice('Gravity target mode','gravity','mode',{'Auto players','Selected player','Island'}),item('Dropdown','Gravity player','gravity','player',nil,{Options={'None'},LivePlayers=true}),choice('Gravity sea','gravity','sea',{'Sea 1','Sea 2','Sea 3'}),choice('Gravity island','gravity','island',{'WindMill','Colosseum','Desert','Fountain City','Jungle','Magma Village','Marine','MarineFord','Middle Town','Mob Island','Pirate Village','Prison','Shank Room','Sky 1','Sky 2','Sky 3','Snow Island','Underwater'}),button('Gravity teleport to island','gravity','go_island'),
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
 local bounty={Id='AutoBounty',Name='Auto Bounty',Controls={
- toggle('Auto bounty','bounty','enabled'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
+ toggle('Auto bounty','bounty','enabled'),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
  toggle('Bounty Kitsune sequence','bounty','KitOneShot'),choice('Join team','bounty','Team',{'Pirates','Marines'}),
  slider('Travel speed','bounty','TweenSpeed',185,50,700,10),slider('Minimum level','bounty','MinLevel',2000,1,2800),slider('Minimum bounty','bounty','MinBounty',2500000,0,30000000,100000),
  slider('Retreat health','bounty','RetreatAtHP',4000,100,15000,100),slider('Return health','bounty','ReturnAtHP',9000,200,15000,100),
@@ -88,6 +87,8 @@ for _,entry in ipairs(tabs.AutoBounty.Controls)do if entry.Name=='Bounty ESP'the
 tabs.Players.Name='Player List';tabs.Dungeon.Name='Dungeons'
 local hudKeys={['Unlock Dragging (Edit Controls)']='edit',['Lock Widgets & Toggles']='lock',['Save & Lock Custom Layout']='save',['Discard Changes']='discard',['Reset to Default Layout']='reset'}
 for _,entry in ipairs(tabs.HUD.Controls)do entry.Feature='controls_hud';entry.Key=hudKeys[entry.Name]end
+local widgetSize=slider('Floating toggle size','widget_style','size',56,44,96,2);widgetSize.Section='Floating controls';table.insert(tabs.HUD.Controls,1,widgetSize)
+local widgetShape=choice('Floating toggle shape','widget_style','shape',{'Circle','Rounded','Square'});widgetShape.Section='Floating controls';table.insert(tabs.HUD.Controls,2,widgetShape)
 tabs.Streaming={Id='Streaming',Name='Streaming Mode',Icon='eye-off',Controls={
  toggle('Streaming mode','streaming','enabled'),toggle('Hide all players','streaming','AllPlayers',true),toggle('Mask names','streaming','Names',true),toggle('Mask avatars','streaming','Avatars',true),toggle('Hide overhead names','streaming','Overheads',true),toggle('Hide Roblox player list','streaming','PlayerList'),toggle('Hide chat','streaming','Chat'),toggle('Resume privacy after teleport','streaming','Resume',true),button('Privacy status','streaming','status'),
 }}

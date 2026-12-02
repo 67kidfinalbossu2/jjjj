@@ -7,6 +7,7 @@
 @media(max-width:679px){#tools span{display:none}#tools{bottom:5px;right:12px}#replay{font-size:10px;padding:5px 9px}.object[data-name="WinterSoulWindow"]{box-shadow:0 16px 45px #0005}}
 [data-motion="reduced"] .object{animation-duration:.001ms!important;transition-duration:.001ms!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.001ms!important;transition-duration:.001ms!important}}
+@keyframes winter-snow{0%{translate:0 -60px;opacity:0}12%{opacity:.18}85%{opacity:.14}100%{translate:14px var(--snow-distance,650px);rotate:75deg;opacity:0}}@media(prefers-reduced-motion:reduce){.snow-particle{animation:none!important}}
 </style></head><body><div id="loading">Winter Soul<small>by Darling</small></div><main id="stage" aria-label="Winter Soul interface"></main><div id="tools"><span>ROBLOX UI · LOCAL PREVIEW</span><button id="replay" aria-label="Replay entrance">↻ Replay entrance</button></div><pre id="error"></pre>
 <script>
 let actions=[],current,queue=Promise.resolve(),first=true;
@@ -23,6 +24,7 @@ function update(node,parent,alive){
  else if(el.parentElement!==parent)parent.append(el);
  el.dataset.name=p.Name;el.dataset.flag=attr.flag||'';if(attr.SoulPage)el.dataset.page=attr.SoulPage;
  const style={display:p.Visible===false||p.Enabled===false?'none':'',width:dim(p.Size?.x),height:dim(p.Size?.y),left:dim(p.Position?.x),top:dim(p.Position?.y),zIndex:p.ZIndex||1,backgroundColor:rgba(p.BackgroundColor3,1-(p.BackgroundTransparency||0)),color:rgba(p.TextColor3,1-(p.TextTransparency||0)),fontSize:(p.TextSize||14)+'px',fontWeight:String(p.FontFace||'').includes('Bold')?'700':String(p.FontFace||'').includes('Medium')?'500':'400',pointerEvents:button||box||k==='ScrollingFrame'||node.events.InputBegan?'auto':'none',overflow:p.ClipsDescendants?'hidden':'visible',opacity:k==='CanvasGroup'?1-(p.GroupTransparency||0):1};
+ if(attr.WinterSnowflake){el.classList.add('snow-particle');style.animation=`winter-snow ${attr.SnowflakeDuration||12}s linear -${Number(node.id)%9}s infinite`;style['--snow-distance']='650px';style.pointerEvents='none'}
  const anchor=p.AnchorPoint||{x:0,y:0};let transform=`translate(${-anchor.x*100}%,${-anchor.y*100}%)`;
  if(p.Rotation)transform+=` rotate(${p.Rotation}deg)`;
  const scale=children.find(c=>c.props.ClassName==='UIScale')?.props.Scale||1;

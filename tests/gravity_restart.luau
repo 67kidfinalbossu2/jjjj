@@ -18,33 +18,26 @@ local gravity;local synced
 local control=page:CreateToggle({Name='Gravity TP',Callback=function(v)gravity.SetEnabled(v)end})
 local scope=rt:Run(fs.readFile('Scope.lua')).new();local env=table.clone(e);env.Scope=scope;env.task=scope.Task;env.WinterSoulWindow=w
 gravity=luau.load(fs.readFile('modules/supplied/gravity.lua'),{environment=env})()
-gravity.AttachControl(control,function(v)synced=v end);gravity.SetMode('Selected player');gravity.SelectPlayer('Target')
+gravity.AttachControl(control,function(v)synced=v end)
 local function beat()rt.Services.RunService.Heartbeat:Fire(.016)end
-control:Set(true);beat();e.advance(.16);assert(not keys[#keys].Down and not gravity.GetStatus().Busy)
--- Stop after cooldown and immediately start again: old delayed key-up callbacks must not release the new F hold.
-e.advance(1.5);control:Set(false);control:Set(true);beat();e.advance(.021);assert(keys[#keys].Down)
-e.advance(.04);assert(keys[#keys].Down,'A previous stop must never release a newer F sequence early')
-e.advance(.1);assert(not keys[#keys].Down and not gravity.GetStatus().Busy)
--- An exception used to strand isExecutingFSequence forever.
-e.advance(1.5);fruit.Parent=bag;hum.EquipTool=function()error('Injected equip failure')end
-beat();assert(not gravity.GetStatus().Busy and gravity.GetStatus().Error)
-hum.EquipTool=equip;e.advance(1.5);beat();e.advance(.16)
-assert(not gravity.GetStatus().Busy and not gravity.GetStatus().Error and not keys[#keys].Down)
--- A stalled native equip must time out, release and permit another attempt.
-e.advance(1.5);fruit.Parent=bag;hum.EquipTool=function()e.task.wait(5)end;beat();assert(gravity.GetStatus().Busy)
-e.advance(2.01);assert(not gravity.GetStatus().Busy and gravity.GetStatus().Error)
-hum.EquipTool=equip;beat();e.advance(.16);assert(not gravity.GetStatus().Busy and not gravity.GetStatus().Error)
-control:Set(false)
-for i=1,3 do
- e.advance(1.5);gravity.SetMode('Island');gravity.SetIsland(e.CFrame.new(4000*i,40,0),'Island '..i)
- control:Set(true);beat();e.advance(.16);root.Position=root.CFrame.Position;beat()
- assert(not control:Get()and synced==false and not gravity.IsEnabled(),'Each island trip must stop and synchronize the actual switch state')
-end
-assert(control.Root:FindFirstChild('Toggle_Gravity TP').Size==e.UDim2.fromOffset(44,44))
-assert(control.Root:FindFirstChild('SwitchTrack',true).Size==e.UDim2.fromOffset(40,40))
-assert(w.Widgets.GravityTP.Pill.Size==e.UDim2.fromOffset(56,56))
-assert(w.Widgets.GravityTP.Pill:FindFirstChild('Icon_sparkles').Image~='')
+control:Set(true);beat();e.advance(.16)
+assert(gravity.IsEnabled()and control:Get()and synced==true,'Original Gravity must remain On after teleport')
+assert(w.Widgets.GravityTP.Type=='Toggle'and w.Widgets.GravityTP.Pill:FindFirstChild('OnOff').Text=='ON')
+e.advance(1.5);beat();e.advance(.16);assert(gravity.IsEnabled()and not keys[#keys].Down)
+w.Widgets.GravityTP.Pill.Activated:Fire();assert(not gravity.IsEnabled()and not control:Get())
+e.advance(1.5);w.Widgets.GravityTP.Pill.Activated:Fire();beat();e.advance(.16);assert(gravity.IsEnabled())
+assert(control.Root:FindFirstChild('Toggle_Gravity TP').Size==e.UDim2.fromOffset(66,44))
+assert(control.Root:FindFirstChild('SwitchTrack',true).Size==e.UDim2.fromOffset(54,30))
+w:SetWidgetStyle('size',80);w:SetWidgetStyle('shape','Square')
+assert(w.Widgets.GravityTP.Pill.Size==e.UDim2.fromOffset(80,80))
+assert(w.Widgets.GravityTP.Pill:FindFirstChildOfClass('UICorner').CornerRadius.Offset==4)
+local another=w:CreateWidget({Id='Another',Type='Toggle'});assert(another.Pill.Size==e.UDim2.fromOffset(80,80))
 assert(control.Root.Size.X.Offset<=340 and w.Width<=880)
+assert(w.SnowLayer.Visible and #w.SnowParticles<=12 and #w.SnowTweens<=12)
+w:SetMinimized(true);assert(not w.SnowLayer.Visible and #w.SnowTweens==0)
+w:SetMinimized(false);assert(w.SnowLayer.Visible)
+w:SetReducedMotion(true);assert(not w.SnowLayer.Visible and #w.SnowTweens==0)
+w:SetReducedMotion(false);w:SetSnowflakes(false);assert(not w.SnowLayer.Visible)
 local fscope=rt:Run(fs.readFile('Scope.lua')).new();env.Scope=fscope
 local fov=luau.load(fs.readFile('modules/combat/fov.lua'),{environment=env})()
 fov.enable();fov.setRainbow(true);fov.setColor(e.Color3.new(1,0,0))
@@ -53,4 +46,4 @@ for _,o in ipairs(gui:GetDescendants())do if o:IsA('UIStroke')then strokes+=1;as
 assert(strokes==1,'FOV must have one white outline, without a halo or ticks')
 fov.destroy();fscope:Destroy();gravity.Destroy();scope:Destroy();w:Destroy();e.advance(8)
 assert(rt:CountInputListeners()==0)
-print('PASS Gravity repeat/cancel/error/timeout recovery, repeated island trips, state sync, compact circles and plain white FOV')
+print('PASS original continuous Gravity On/Off, restored inside switches, HUD styles, snowfall lifecycle and white FOV')

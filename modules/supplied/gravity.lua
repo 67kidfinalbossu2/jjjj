@@ -1,4 +1,4 @@
--- Supplied gravity core; original UI replaced by Winter Soul controls.
+-- Original supplied Gravity logic. Only standalone UI/startup graphics are replaced.
 if not game:IsLoaded() then
     game.Loaded:Wait()
 end
@@ -20,7 +20,7 @@ local CONFIG = {
     TpTriggerDistance = 35,
     PreTpHoldTime = 0.05,
     PostTpHoldTime = 0.08,
-    PostTpLockDuration = 0.08, -- Missing in the supplied config; match its existing post-TP hold.
+    PostTpLockDuration = 0.08, -- Supplied code reads this key but omits it from CONFIG.
     RiseBurstDuration = 0.14,
     FCooldown = 1.4,
     CloseStickOffset = Vector3.new(0, 3.2, 0),
@@ -32,8 +32,6 @@ local CONFIG = {
     ServerHopInterval = 45
 }
 
-local selection={Mode='Auto players',Player='None',Destination=nil}
-local stateChanged
 local currentTarget = nil
 local targetCursor = 0
 local deadPlayersCache = {}
@@ -46,11 +44,10 @@ local serverHopTimer = 0
 local isHopping = false
 local toggleButtonRef = nil
 local mainLoopConn = nil
-local lastError
-local sequenceThread
 
-local function releaseFKey(expectedToken)
-    if expectedToken and expectedToken~=fSequenceToken then return end
+-- UI-only adapter; the supplied movement and target loop below is unchanged.
+local control,widget,onStateChanged
+local function releaseFKey()
     pcall(function()
         VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
     end)
@@ -95,14 +92,12 @@ local function restoreNormalCharacterState()
     end
 end
 
-local function hardStopF(expectedToken)
-    if expectedToken and expectedToken~=fSequenceToken then return end
+local function hardStopF()
     fSequenceToken += 1
     isExecutingFSequence = false
     releaseFKey()
-    local releaseToken=fSequenceToken
-    task.delay(0.02,function()releaseFKey(releaseToken)end)
-    task.delay(0.06,function()releaseFKey(releaseToken)end)
+    task.delay(0.02, releaseFKey)
+    task.delay(0.06, releaseFKey)
     restoreNormalCharacterState()
 end
 
@@ -114,22 +109,12 @@ local function clampAboveWater(pos)
 end
 
 local function updateToggleVisual()
-    if toggleButtonRef and toggleButtonRef.Parent then
-        toggleButtonRef.Text = CONFIG.TpEnabled
-            and ("GRAVITY TP: ON [" .. CONFIG.TpMode .. "]")
-            or "GRAVITY TP: OFF [P]"
-        toggleButtonRef.TextColor3 = CONFIG.TpEnabled
-            and Color3.fromRGB(110, 240, 150)
-            or Color3.fromRGB(245, 115, 115)
-    end
+    if control and control:Get()~=CONFIG.TpEnabled then control:Set(CONFIG.TpEnabled,true)end
+    if widget and not widget.Destroyed then widget:Refresh()end
+    if onStateChanged then onStateChanged(CONFIG.TpEnabled)end
 end
 
 local function setTpEnabled(state)
-    state=state==true
-    if state==CONFIG.TpEnabled and not(not state and isExecutingFSequence)then
-        if stateChanged then stateChanged(state)end
-        return
-    end
     CONFIG.TpEnabled = state and true or false
     currentTarget = nil
     lockUntilClock = 0
@@ -141,7 +126,6 @@ local function setTpEnabled(state)
     end
 
     updateToggleVisual()
-    if stateChanged then stateChanged(CONFIG.TpEnabled)end
 end
 
 getgenv().ToggleGravityTP = function(forceState)
@@ -151,6 +135,13 @@ getgenv().ToggleGravityTP = function(forceState)
         setTpEnabled(not CONFIG.TpEnabled)
     end
 end
+
+Scope:Connect(UserInputService.InputBegan,function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == CONFIG.ToggleKey then
+        setTpEnabled(not CONFIG.TpEnabled)
+    end
+end)
 
 local function isTargetProtected(player)
     if not player or not player.Character then return true end
@@ -176,11 +167,6 @@ local function isTargetProtected(player)
 end
 
 local function pickNextGlobalTarget()
-    if selection.Mode=='Island'then return selection.Destination end
-    if selection.Mode=='Selected player'then
-        local chosen=Players:FindFirstChild(selection.Player)
-        return chosen and chosen~=LocalPlayer and not isTargetProtected(chosen)and chosen or nil
-    end
     local list = Players:GetPlayers()
     local count = #list
     if count <= 1 then return nil end
@@ -248,27 +234,6 @@ local function stickToTarget(myHRP, myHum, targetPos)
     end
 end
 
--- Ownership wrapper: errors and cancelled workers cannot lock or release a newer attempt.
-local function runFSequence(fn,token)
-    sequenceThread=task.spawn(function()
-        if token~=fSequenceToken then return end
-        local ok,err=pcall(fn)
-        if token~=fSequenceToken then return end
-        isExecutingFSequence=false
-        if not ok then
-            hardStopF(token)
-            local message=tostring(err)
-            if lastError~=message then WinterSoulWindow:Notify('Gravity TP','Attempt stopped: '..message:sub(1,130)..'. It can retry after cooldown.')end
-            lastError=message
-        else lastError=nil end
-    end)
-    task.delay(math.max(2,CONFIG.PreTpHoldTime+CONFIG.PostTpHoldTime+CONFIG.RiseBurstDuration+.5),function()
-        if token~=fSequenceToken or not isExecutingFSequence then return end
-        if sequenceThread then pcall(task.cancel,sequenceThread);sequenceThread=nil end
-        hardStopF(token);lastError='The Gravity attempt timed out; ready to retry after cooldown.'
-    end)
-end
-
 local function executeTpWithF(targetPlayer)
     if isExecutingFSequence or not CONFIG.TpEnabled then return end
     if (os.clock() - lastFSequenceClock) < CONFIG.FCooldown then return end
@@ -281,7 +246,7 @@ local function executeTpWithF(targetPlayer)
     isExecutingFSequence = true
     lastFSequenceClock = os.clock()
 
-    runFSequence(function()
+    task.spawn(function()
         local function stillValid()
             return CONFIG.TpEnabled and (fSequenceToken == myToken)
         end
@@ -298,7 +263,7 @@ local function executeTpWithF(targetPlayer)
         equipTool(gravity)
         task.wait(0.02)
         if not stillValid() then
-            hardStopF(myToken)
+            hardStopF()
             return
         end
 
@@ -318,7 +283,7 @@ local function executeTpWithF(targetPlayer)
             end)
 
             task.wait(CONFIG.RiseBurstDuration)
-            releaseFKey(myToken)
+            releaseFKey()
 
             if stillValid() and targetPlayer and targetPlayer.Character then
                 local eHRP = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -335,7 +300,7 @@ local function executeTpWithF(targetPlayer)
 
             task.wait(CONFIG.PreTpHoldTime)
             if not stillValid() then
-                hardStopF(myToken)
+                hardStopF()
                 return
             end
 
@@ -348,13 +313,13 @@ local function executeTpWithF(targetPlayer)
             end
 
             task.wait(CONFIG.PostTpHoldTime)
-            releaseFKey(myToken)
+            releaseFKey()
         end
 
         if fSequenceToken == myToken then
             isExecutingFSequence = false
         end
-    end,myToken)
+    end)
 end
 
 local function doServerHop()
@@ -410,14 +375,12 @@ end
 mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
     if not CONFIG.TpEnabled then return end
 
-    if selection.Mode=='Auto players'then
     serverHopTimer += dt
     if serverHopTimer >= CONFIG.ServerHopInterval then
         serverHopTimer = 0
         task.spawn(doServerHop)
     end
 
-    end
     local myChar = LocalPlayer.Character
     local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
     local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
@@ -437,7 +400,7 @@ mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
         local eHRP = eChar and eChar:FindFirstChild("HumanoidRootPart")
         local eHum = eChar and eChar:FindFirstChildOfClass("Humanoid")
 
-        local expired = selection.Mode=='Auto players'and(os.clock() - targetAcquiredClock) > CONFIG.MaxTargetTime
+        local expired = (os.clock() - targetAcquiredClock) > CONFIG.MaxTargetTime
         if not eHRP or not eHum or eHum.Health <= 0 or expired or isTargetProtected(currentTarget) then
             deadPlayersCache[currentTarget.Name] = os.clock()
             currentTarget = nil
@@ -454,7 +417,6 @@ mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
             executeTpWithF(currentTarget)
         else
             stickToTarget(myHRP, myHum, eHRP.Position)
-            if selection.Mode=='Island'and not isExecutingFSequence and os.clock()>=lockUntilClock then setTpEnabled(false)end
         end
     else
         local nextTarget = pickNextGlobalTarget()
@@ -470,51 +432,19 @@ mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
 end)
 
 getgenv().GravityTpLoopConn = mainLoopConn
-local api={Config=CONFIG}
-local control,widget,destinationModel
-local function clearTarget()
-    currentTarget=nil;lockUntilClock=0
-    if isExecutingFSequence then hardStopF()end
-end
-function api.AttachControl(value,onChanged)
-    control=value
-    stateChanged=function(enabled)
-        if control and control:Get()~=enabled then control:Set(enabled,true)end
-        if enabled and(not widget or widget.Destroyed)then widget=WinterSoulWindow:CreateWidget({Id='GravityTP',Label='Gravity TP',Type='Toggle',Control=control,Default=enabled,Callback=function(v)api.SetEnabled(v)end})end
-        if widget then widget:Refresh()end
-        if onChanged then onChanged(enabled)end
+local api={Config=CONFIG,SetEnabled=setTpEnabled}
+function api.AttachControl(value,changed)
+    control=value;onStateChanged=changed
+    if not widget or widget.Destroyed then
+        widget=WinterSoulWindow:CreateWidget({Id='GravityTP',Label='Gravity TP',Type='Toggle',Control=control,Default=CONFIG.TpEnabled,Callback=function(enabled)setTpEnabled(enabled)end})
     end
-end
-function api.SetMode(value)
-    if selection.Mode==value then return end
-    assert(value=='Auto players'or value=='Selected player'or value=='Island','Unknown Gravity target mode.')
-    clearTarget();selection.Mode=value
-end
-function api.SelectPlayer(value)if selection.Player==tostring(value)then return end;clearTarget();selection.Player=tostring(value)end
-function api.SetIsland(frame,name)
-    clearTarget()
-    if destinationModel then destinationModel:Destroy()end
-    destinationModel=Scope:New('Model');destinationModel.Name='GravityDestination'
-    local root=Scope:New('Part',destinationModel);root.Name='HumanoidRootPart';root.CFrame=frame;root.Position=frame.Position;root.Anchored=true;root.CanCollide=false
-    local hum=Scope:New('Humanoid',destinationModel);hum.Health=100;hum.MaxHealth=100
-    selection.Destination={Name=tostring(name),Character=destinationModel,FindFirstChild=function()return nil end}
-end
-function api.SetEnabled(value)
-    if value then
-        assert(findToolByKeywords({'gravity'}),'Gravity is required. Equip the fruit before enabling Gravity TP.')
-        if selection.Mode=='Selected player'then assert(Players:FindFirstChild(selection.Player),'Choose a Gravity player first.')end
-        if selection.Mode=='Island'then assert(selection.Destination,'Choose a Gravity island first.')end
-    end
-    setTpEnabled(value)
 end
 function api.IsEnabled()return CONFIG.TpEnabled end
-function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock)),Error=lastError}end
+function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock))}end
 function api.Destroy()
     setTpEnabled(false)
     if mainLoopConn then mainLoopConn:Disconnect()end
     if widget then widget:Destroy();widget=nil end
-    if destinationModel then destinationModel:Destroy();destinationModel=nil end
 end
-Scope:Connect(LocalPlayer.CharacterRemoving,function()setTpEnabled(false)end)
 Scope.Hooks[#Scope.Hooks+1]=api.Destroy
 return api

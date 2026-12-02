@@ -17,7 +17,7 @@ camera.WorldToViewportPoint=function(_,pos)return e.Vector3.new(640+pos.X,360-po
 local input={};rt.Services.VirtualInputManager=e.Instance.new('VirtualInputManager');rt.Services.VirtualInputManager.SendKeyEvent=function(_,down,key)input[#input+1]={Down=down,Key=key,Time=e.os.clock()}end
 local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'));local Soul=rt:Run(fs.readFile('WinterSoul.lua'))
 local sources={}
-for _,path in ipairs({'FeatureRuntime.lua','modules/supplied/gravity.lua','modules/utility/islands.lua','modules/esp/esp_pvp.lua','modules/pvp/pulse_tracker.lua','factories/Music.lua','factories/PvP.lua','ScriptCatalog.lua','modules/esp/world_esp.lua','modules/supplied/pain.lua'})do sources[path]=fs.readFile(path)end
+for _,path in ipairs({'FeatureRuntime.lua','modules/supplied/gravity.lua','modules/esp/esp_pvp.lua','modules/pvp/pulse_tracker.lua','factories/Music.lua','factories/PvP.lua','ScriptCatalog.lua','modules/esp/world_esp.lua','modules/supplied/pain.lua'})do sources[path]=fs.readFile(path)end
 local function create()
  local bridge;local w=rt:Run(fs.readFile('Monody.lua'))(Soul,{},catalog,function(window)
   bridge=rt:Run(fs.readFile('MonodyRuntime.lua'))(window,{Folder='.',Read=function(path)path=path:gsub('^%./','');return sources[path]or fs.readFile(path)end,BaseEnvironment=e,Scope=rt:Run(fs.readFile('Scope.lua')),Capture=rt:Run(fs.readFile('Capture.lua')),ModuleInfo=rt:Run(fs.readFile('ModuleInfo.lua')),Compile=function(source,name,env)local merged=table.clone(e);for k,v in pairs(env)do merged[k]=v end;return luau.load(source,{debugName=name,environment=merged})end})
@@ -27,19 +27,11 @@ end
 local w,bridge=create()
 for _,tab in ipairs(catalog)do for _,item in ipairs(tab.Controls)do assert(not item.Name:lower():find('v4',1,true)and item.Feature~='v4_visual')end end
 assert(not fs.isFile('modules/visuals/race_v4.lua'))
-w:ResolveControl('Gravity player'):Set('Target');assert(w:ResolveControl('Gravity target mode'):Get()=='Selected player')
-local gravity=w:ResolveControl('Gravity TP');gravity:Set(true);assert(gravity:Get()and w.Widgets.GravityTP and w.Widgets.GravityTP.Pill.Parent==w.Gui)
-local before=root.CFrame;rt.Services.RunService.Heartbeat:Fire(.016);e.advance(.069)
-assert(root.CFrame==before,'Original F pre-hold must finish before teleport')
-e.advance(.002);assert(root.CFrame~=before and input[#input].Down)
-e.advance(.081);assert(not input[#input].Down,'Original post-hold must release F')
+local gravity=w:ResolveControl('Gravity TP');gravity:Set(true)
+assert(gravity:Get()and w.Widgets.GravityTP.Type=='Toggle')
+rt.Services.RunService.Heartbeat:Fire(.016);e.advance(.16)
+assert(gravity:Get(),'Original Gravity must remain On after arriving')
 w.Widgets.GravityTP.Pill.Activated:Fire();assert(not gravity:Get())
-w:ResolveControl('Gravity sea'):Set('Sea 3');w:ResolveControl('Gravity island'):Set('Tiki Outpost')
-w:ResolveControl('Gravity teleport to island').Options.Callback();assert(gravity:Get())
-e.advance(1.5);rt.Services.RunService.Heartbeat:Fire(.016);e.advance(.16)
-local destination=bridge:Load('modules/utility/islands.lua')['Sea 3']['Tiki Outpost'].Position
-assert((root.CFrame.Position-(destination+e.Vector3.new(0,3.2,0))).Magnitude<.01,'Island travel must use the original F sequence, without a tween')
-root.Position=root.CFrame.Position;rt.Services.RunService.Heartbeat:Fire(.016);assert(not gravity:Get(),'An island trip must stop after its F release and arrival')
 w:ResolveControl('Tracker pulse interval'):Set(.1);local pulseControl=w:ResolveControl('Pulse tracker');pulseControl:Set(true)
 local pulse=bridge.Modules['modules/pvp/pulse_tracker.lua'].Value;assert(pulse.Interval==.1)
 e.advance(.101);assert(not pulse.Following);e.advance(.101);assert(pulse.Following);pulseControl:Set(false)
@@ -57,13 +49,13 @@ flash:Set(true);local firstWidget=w.Widgets.Flashstep;assert(firstWidget)
 w:ResetConfiguration();flash:Set(true);assert(w.Widgets.Flashstep and w.Widgets.Flashstep~=firstWidget,'Reset widgets must recreate on activation')
 flash:Set(false)
 local writes=rt.Files['WinterSoul/config-123-2.json'];assert(writes)
-w:ResolveControl('Gravity target mode'):Set('Island');assert(w:SaveConfig())
+w:ResolveControl('Floating toggle size'):Set(80);w:ResolveControl('Floating toggle shape'):Set('Rounded');assert(w:SaveConfig())
 w:Destroy();e.advance(.3)
 local again,restored=create();again:EnableAutoConfig();e.advance(.05)
-assert(again:ResolveControl('Gravity target mode'):Get()=='Island'and again:ResolveControl('Gravity sea'):Get()=='Sea 3'and again:ResolveControl('Gravity island'):Get()=='Tiki Outpost','Dependent dropdowns must restore in registration order')
+assert(again.WidgetSize==80 and again.WidgetShape=='Rounded','HUD floating styles must restore before features turn on')
 assert(not again:ResolveControl('Master ESP'):Get()and not again:ResolveControl('NPC ESP'):Get()and not again:ResolveControl('Pulse tracker'):Get())
 local restoredESP=restored.Modules['modules/esp/esp_pvp.lua'];assert(not restoredESP or not restoredESP.Value.Enabled)
-print('PASS original Gravity timings, external toggle, selected player, island travel, tracker interval, real reset and fresh-runtime off states')
+print('PASS persistent original Gravity, tracker interval, real reset, saved HUD styles and fresh-runtime off states')
 local launches=0;e.loadstring=function(source)return function()assert(source=='external fixture');launches+=1 end end
 e.game.HttpGet=function(_,url)assert(url:find('cokeboys_keyless.lua',1,true));return 'external fixture'end
 again:SelectPage('Script Hub');assert(launches==0)

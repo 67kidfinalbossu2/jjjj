@@ -61,7 +61,7 @@ local function snapshot(o,inheritedFlag)
     local node={id=o.PreviewId,props={},children={},events={},attributes={}}
     for _,property in ipairs(props) do node.props[property]=value(o[property]) end
     for key,event in pairs(o._events) do for _,listener in ipairs(event.Listeners) do if listener[1].Connected then node.events[key]=true end end end
-    for _,key in ipairs({'SoulIcon','SoulSlider','SoulPage','ChoiceIndex'}) do node.attributes[key]=o:GetAttribute(key) end
+    for _,key in ipairs({'SoulIcon','SoulSlider','SoulPage','ChoiceIndex','WinterSnowflake','SnowflakeDuration'}) do node.attributes[key]=o:GetAttribute(key) end
     local flag=rootFlags[o] or inheritedFlag;node.attributes.flag=flag
     for _,child in ipairs(o:GetChildren()) do if not child._destroyed then node.children[#node.children+1]=snapshot(child,flag) end end
     return node
