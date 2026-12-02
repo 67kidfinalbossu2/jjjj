@@ -1,5 +1,5 @@
 -- Winter Soul — by Darling. Runtime sources are pinned to one reviewed release.
-local release = "9ee8b9384dfc96da582697ec824443abadd58364"
+local release = "72c3556f15f70bcb362ceecfd95a6c8841100267"
 local base = "https://raw.githubusercontent.com/wintersoul002x/justme/" .. release .. "/"
 local config = (getgenv and getgenv().WinterSoulConfig) or {}
 assert(type(loadstring) == "function", "Winter Soul requires loadstring support.")
