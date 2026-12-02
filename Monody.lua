@@ -26,6 +26,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
     end
     local runtime=runtimeFactory and runtimeFactory(w) or nil
     local featureValues={};local controlsByName={}
+    function w:SyncFeatureState(name,value)featureValues[name]=value;if runtime then runtime.Values[name]=value end end
     function w:ResolveControl(name)
         if controlsByName[name] and controlsByName[name][1] then return controlsByName[name][1] end
         for _,tab in ipairs(catalog) do for _,item in ipairs(tab.Controls) do if item.Name==name or item.DisplayName==name then

@@ -288,11 +288,18 @@ function Window:CreateWidget(options)
     if self.Widgets[id] then self.Widgets[id]:Destroy()end
     local count=0;for _ in pairs(self.Widgets)do count+=1 end
     local widget={Window=self,Id=id,Type=options.Type or 'Toggle',Enabled=options.Default==true,Control=options.Control,Connections={},BaseLabel=options.Label or 'Action'}
-    local root=new('TextButton',self.Gui,{Name='Widget_'..id,Position=U(18,90+count*54),Size=U(154,46),AutoButtonColor=false,Active=true,ZIndex=25,Visible=options.Visible~=false});self:_bind(root,'BackgroundColor3','field')
-    root.BackgroundTransparency=.16;corner(root,23);self:_border(root,.58)
-    local name=self:_text(root,'WidgetLabel',widget.BaseLabel,16,0,106,46,13,medium)
-    local status=self:_surface(root,'State',130,19,8,8,4,'muted',.2)
+    local rows=math.max(1,math.floor((Workspace.CurrentCamera.ViewportSize.Y-98)/66))
+    local root=new('TextButton',self.Gui,{Name='Widget_'..id,Position=U(18+math.floor(count/rows)*66,90+(count%rows)*66),Size=U(56,56),AutoButtonColor=false,Active=true,ZIndex=25,Visible=options.Visible~=false});self:_bind(root,'BackgroundColor3','field')
+    root.BackgroundTransparency=.12;corner(root,28);self:_border(root,.4)
+    local tip=self:_surface(root,'Tooltip',64,8,140,40,14,'shade',.08);tip.Visible=false
+    local name=self:_text(tip,'WidgetLabel',widget.BaseLabel,10,0,120,40,12,medium)
+    local symbol=({GravityTP='sparkles',PulseTracker='compass',Tracker='eye',Flashstep='arrow-up-right',Camlock='compass',Macro='play'})[id]or (widget.Type=='Action'and 'play'or 'snowflake')
+    local icon=self:_icon(root,symbol,16,16,24)
+    local status=self:_surface(root,'State',40,40,8,8,4,'muted',.2)
     widget.Pill=root;widget.TextLabel=name
+    local function showTip()tip.Position=U(root.Position.X.Offset>Workspace.CurrentCamera.ViewportSize.X-210 and -148 or 64,8);tip.Visible=true end
+    widget.Connections[#widget.Connections+1]=root.MouseEnter:Connect(showTip)
+    widget.Connections[#widget.Connections+1]=root.MouseLeave:Connect(function()tip.Visible=false end)
     function widget:Refresh()
         if self.Control and self.Control.Get then self.Enabled=self.Control:Get()==true end
         status.BackgroundColor3=self.Type=='Action' and self.Window.Palette.muted or (self.Enabled and self.Window.Palette.toggle or self.Window.Palette.muted)
@@ -318,6 +325,7 @@ function Window:CreateWidget(options)
     local gesture,consumed
     widget.Connections[#widget.Connections+1]=root.InputBegan:Connect(function(input)
         if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+        if input.UserInputType==Enum.UserInputType.Touch then showTip();self:_later(1.4,function()if not widget.Destroyed then tip.Visible=false end end)end
         if self.WidgetsLocked then return end
         consumed=false;self.WidgetDrag={Widget=widget,Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Start=input.Position,Origin=root.Position,Move=function(position)
             local delta=position-input.Position -- Start is stored separately because touch InputObject.Position changes.
@@ -325,7 +333,7 @@ function Window:CreateWidget(options)
             if delta.Magnitude>6 then consumed=true end
             if consumed then
                 local viewport=Workspace.CurrentCamera.ViewportSize
-                root.Position=U(clamp(self.WidgetDrag.Origin.X.Offset+delta.X,8,math.max(8,viewport.X-162)),clamp(self.WidgetDrag.Origin.Y.Offset+delta.Y,8,math.max(8,viewport.Y-54)))
+                root.Position=U(clamp(self.WidgetDrag.Origin.X.Offset+delta.X,8,math.max(8,viewport.X-64)),clamp(self.WidgetDrag.Origin.Y.Offset+delta.Y,8,math.max(8,viewport.Y-64)))
             end
         end};gesture=input.Position
     end)
@@ -651,22 +659,22 @@ local function register(page,options,kind,row,initial)
     return control
 end
 function Page:CreateToggle(options)
-    local w=self.Window;local row=self:_row(options.Name,82)
+    local w=self.Window;local row=self:_row(options.Name,82);row.Compact=true
     local name=w:_text(row.Root,"Name",options.Name,18,12,250,27,16,medium)
     local desc=w:_text(row.Root,"Description",options.Description or "",18,41,250,28,12,nil,"muted");desc.TextWrapped=true;desc.TextYAlignment=Enum.TextYAlignment.Top
     local control=register(self,options,"Toggle",row,options.CurrentValue==true)
-    local button=w:_button(row.Root,"Toggle_"..options.Name,0,19,66,44,function() control:Set(not control.Value) end,"clear")
-    local track=w:_surface(button,"SwitchTrack",6,7,54,30,15,"field",.2)
-    local knob=w:_surface(track,"Knob",3,3,24,24,12,"white")
+    local button=w:_button(row.Root,"Toggle_"..options.Name,0,19,44,44,function() control:Set(not control.Value) end,"clear")
+    local track=w:_surface(button,"SwitchTrack",2,2,40,40,20,"field",.2)
+    local knob=w:_surface(track,"Knob",8,8,24,24,12,"white")
     local check=w:_icon(knob,"check",6,6,12,C(40,50,34))
     control.Refresh=function()
         w:_tween(track,{BackgroundColor3=control.Value and w.Palette.toggle or w.Palette.switchOff,BackgroundTransparency=control.Value and 0 or .25},.2)
-        w:_tween(knob,{Position=U(control.Value and 27 or 3,3)},.2);check.Visible=control.Value
+        w:_tween(knob,{BackgroundTransparency=control.Value and 0 or .82},.2);check.Visible=control.Value
     end
     function control:Set(value,silent) self:_change(value==true,silent) end
     name.TextWrapped=true
     row.Layout=function(width)
-        local textWidth=math.max(80,width-108)
+        local textWidth=math.max(80,width-90)
         local titleH=math.max(20,math.ceil(#options.Name*16*.56/textWidth)*20)
         local compact=not options.Description or options.Description==""
         if compact then row.Height=math.max(62,titleH+24);name.Position=U(18,(row.Height-titleH)/2);desc.Visible=false
@@ -674,7 +682,7 @@ function Page:CreateToggle(options)
             local descH=math.max(18,math.ceil(#options.Description*12*.58/textWidth)*17)
             row.Height=math.max(82,12+titleH+3+descH+12);name.Position=U(18,12);desc.Position=U(18,15+titleH);desc.Size=U(textWidth,descH);desc.Visible=true
         end
-        name.Size=U(textWidth,titleH);button.Position=U(width-78,(row.Height-44)/2)
+        name.Size=U(textWidth,titleH);button.Position=U(width-62,(row.Height-44)/2)
     end
     control.Refresh();w:_layout();return control
 end
@@ -731,7 +739,7 @@ function Page:CreateSlider(options)
     control.Refresh();w:_layout();return control
 end
 function Page:CreateButton(options)
-    local w=self.Window;local row=self:_row(options.Name,88)
+    local w=self.Window;local row=self:_row(options.Name,88);row.Compact=true
     local name=w:_text(row.Root,"Name",options.Name,18,12,260,27,16,medium)
     local desc=w:_text(row.Root,"Description",options.Description or "",18,41,260,28,12,nil,"muted")
     local button=w:_circle(row.Root,"Button_"..options.Name,options.Icon or "check",0,22,44,function() safe(options.Callback) end,true)
@@ -1123,14 +1131,14 @@ function Window:_layout()
     local viewport=Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or V(1280,800)
     local fitted=viewport.X>=680 and viewport.Y<520
     local mobile=viewport.X<680
-    local width=mobile and math.max(240,viewport.X-32) or math.min(1080,viewport.X-64)
+    local width=mobile and math.max(240,viewport.X-32) or math.min(880,viewport.X-64)
     local height=mobile and math.max(200,viewport.Y-32) or math.min(720,viewport.Y-72,math.max(660,width*.667))
     local scale=1
     local safeTop=12
     if fitted then
         local topInset=game:GetService('GuiService'):GetGuiInset()
         safeTop=math.max(UIS.TouchEnabled and 48 or 12,topInset.Y+8)
-        width,height=1280,640
+        width,height=1040,640
         scale=math.min((viewport.X-(UIS.TouchEnabled and 40 or 24))/width,(viewport.Y-safeTop-12)/height,1)
     end
     self.LayoutScale=scale;self.FittedLandscape=fitted
@@ -1179,12 +1187,14 @@ function Window:_layout()
             for _,row in ipairs(page.Rows) do
                 if row.Hidden then continue end
                 local full=row.FullWidth or columns==1
-                local rowWidth=full and contentWidth or cellWidth
+                local slotWidth=full and contentWidth or cellWidth
+                local rowWidth=row.Compact and math.min(340,slotWidth)or slotWidth
+                local offset=(slotWidth-rowWidth)/2
                 if row.Layout then row.Layout(rowWidth) end
                 if full then
-                    local y=math.max(left,right);rect(row.Root,0,y,rowWidth,row.Height);left=y+row.Height+12;right=left
-                elseif left<=right then rect(row.Root,0,left,rowWidth,row.Height);left+=row.Height+12
-                else rect(row.Root,cellWidth+14,right,rowWidth,row.Height);right+=row.Height+12 end
+                    local y=math.max(left,right);rect(row.Root,offset,y,rowWidth,row.Height);left=y+row.Height+12;right=left
+                elseif left<=right then rect(row.Root,offset,left,rowWidth,row.Height);left+=row.Height+12
+                else rect(row.Root,cellWidth+14+offset,right,rowWidth,row.Height);right+=row.Height+12 end
             end
             page.Scroll.CanvasSize=U(0,math.max(left,right)+8)
         end

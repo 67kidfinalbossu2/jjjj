@@ -122,3 +122,14 @@ Added an amplitude-driven music bar panel with no idle render subscription, body
 Validation: 24 local Luau suites and 91 production sources compile. Ten sensitive algorithm checks and both complete original fruit-body checks still match. Tests cover fresh-runtime settings, full reset, Gravity timing/player/island travel, music state/cleanup, Script Hub click-only execution and touch dragging. Live Roblox VFX, physics and executor behavior are not established by these mocks.
 
 Floating Flashstep and shared widgets also recreate correctly after Reset or Remove floating controls. The regression test resets a live Flashstep widget and activates it again.
+
+
+## Gravity restart, circular controls and fruit window access
+
+- Fixed old delayed F-up callbacks releasing a newly started Gravity attempt. Cancellation and release callbacks are now token-owned. The supplied F hold durations and TP operations are preserved.
+- Added error finalization and bounded stalled-attempt recovery so a failed equip cannot leave Gravity permanently busy. Repeated enable calls preserve the current attempt; island completion synchronizes actual control and saved values.
+- Narrowed the main window and shared control cards. Shared switches and floating controls are circular; floating labels appear on hover/touch and circles wrap into columns on short screens.
+- Fruit storage/gacha now use a display layer above the main UI and full-viewport coordinates. A full-header drag handle tracks one touch, panels start higher on phones and orientation changes refit them.
+- Simplified FOV to one white outline and removed the color/rainbow choice. No FOV animation loop remains.
+
+25 local suites pass; 91 production sources compile. Native teleport acceptance and actual F cooldown still need in-game validation.

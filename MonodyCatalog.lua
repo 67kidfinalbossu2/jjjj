@@ -118,6 +118,7 @@ for _,tab in pairs(tabs)do
   if entry.Feature~='v4_visual'and not entry.Name:lower():find('v4',1,true)and entry.Key~='v4'then keep[#keep+1]=entry end
  end;tab.Controls=keep
 end
+local plainFOV={};for _,entry in ipairs(tabs.Aimbot.Controls)do if entry.Name~='FOV Color'then if entry.Name=='FOV Thickness'then entry.Default=1 end;plainFOV[#plainFOV+1]=entry end end;tabs.Aimbot.Controls=plainFOV
 local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','Macro','Players','Streaming','TikiKaitun','Dungeon','Teleport','FFlags','Skins','Fruits','Shop','Visuals','WaifuAI','ScriptHub','Keybinds','HUD','Music','Config','Themes'}
 local ordered={};local seen={}
 for _,id in ipairs(order)do if tabs[id]then ordered[#ordered+1]=tabs[id];seen[id]=true end end

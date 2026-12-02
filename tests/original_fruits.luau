@@ -51,9 +51,10 @@ end
 rt.Services.UserInputService.TouchEnabled=true;rt.Services.Workspace.CurrentCamera.ViewportSize=e.Vector2.new(390,844)
 for _,panel in ipairs({storageSkin,gachaSkin})do
  local main=panel.Ref.Main;main.Position=e.UDim2.fromOffset(18,100);panel:Layout()
+ assert(panel.Ref.Gui.IgnoreGuiInset and panel.Ref.Gui.DisplayOrder>w.Gui.DisplayOrder,'Fruit drag area must render above the main UI')
  local oldY=main.Position.Y.Offset
  local touch={UserInputType=e.Enum.UserInputType.Touch,Position=e.Vector3.new(100,oldY+20,0)}
- panel.Ref.Title.InputBegan:Fire(touch);touch.Position=e.Vector3.new(100,oldY,0)
+ panel.DragHandle.InputBegan:Fire(touch);touch.Position=e.Vector3.new(100,oldY,0)
  rt.Services.UserInputService.InputChanged:Fire(touch);rt.Services.UserInputService.InputEnded:Fire(touch)
  assert(main.Position.Y.Offset<oldY,'Fruit panels must drag upward on touch')
  assert(main.Size.Y.Offset<=520 and main.Size.X.Offset<=354,'Phone fruit panels must be compact')

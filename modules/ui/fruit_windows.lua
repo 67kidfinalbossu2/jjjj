@@ -12,6 +12,8 @@ function api.Attach(ref)
  if panels[ref.Gui]then return panels[ref.Gui]end
  local self={Connections={},Ref=ref};panels[ref.Gui]=self
  local gui,main,body=ref.Gui,ref.Main,ref.Body
+ gui.IgnoreGuiInset=true;gui.DisplayOrder=window.Gui.DisplayOrder+10
+ local UIS=game:GetService('UserInputService')
  local function connect(signal,fn)local c=Scope:Connect(signal,fn);self.Connections[#self.Connections+1]=c;return c end
  local function bind(o,property,key)window:_bind(o,property,key)end
  local function text(o,size,key)
@@ -49,6 +51,25 @@ function api.Attach(ref)
  ref.Scroll.ScrollBarThickness=3;ref.Scroll.ScrollBarImageTransparency=.4;ref.Scroll.ClipsDescendants=true
  ref.Scroll.ScrollingEnabled=true;ref.Scroll.Active=true;bind(ref.Scroll,'ScrollBarImageColor3','muted')
  local scaler=Instance.new('UIScale',main);scaler.Scale=1
+ local handle=Instance.new('TextButton',main);handle.Name='FruitDragHandle';handle.Text='';handle.BackgroundTransparency=1;handle.AutoButtonColor=false;handle.Active=true
+ handle.ZIndex=(main.ZIndex or 1)+3;ref.Close.ZIndex=(main.ZIndex or 1)+5;ref.Minimize.ZIndex=(main.ZIndex or 1)+5
+ local drag
+ connect(handle.InputBegan,function(input)
+  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+   drag={Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Start=input.Position,Origin=main.Position}
+  end
+ end)
+ connect(UIS.InputChanged,function(input)
+  if not drag then return end
+  if(drag.Touch and input==drag.Input)or(not drag.Touch and input.UserInputType==Enum.UserInputType.MouseMovement)then
+   local delta=input.Position-drag.Start
+   main.Position=UDim2.new(drag.Origin.X.Scale,drag.Origin.X.Offset+delta.X,drag.Origin.Y.Scale,drag.Origin.Y.Offset+delta.Y)
+  end
+ end)
+ connect(UIS.InputEnded,function(input)if drag and(input==drag.Input or(not drag.Touch and input.UserInputType==Enum.UserInputType.MouseButton1))then drag=nil end end)
+ connect(UIS.WindowFocusReleased,function()drag=nil end)
+ connect(gui:GetPropertyChangedSignal('Enabled'),function()if not gui.Enabled then drag=nil end end)
+ self.DragHandle=handle
  local rows={}
  if ref.Kind=='storage'then
   button(ref.Filter);field(ref.Amount);button(ref.Missing);button(ref.All);button(ref.Reset);ref.Help.Visible=false
@@ -99,15 +120,17 @@ function api.Attach(ref)
   local inset=game:GetService('GuiService'):GetGuiInset()
   local top=math.max(12,inset.Y+8,(game:GetService('UserInputService').TouchEnabled and viewport.Y<520)and 48 or 0)
   local touch=game:GetService('UserInputService').TouchEnabled
-  local width=math.max(272,math.min(touch and 480 or(ref.Kind=='storage'and 560 or 620),viewport.X-(touch and 36 or 24)))
-  local height=math.max(240,math.min(touch and 520 or 620,viewport.Y-top-(touch and 44 or 12)))
+  local width=math.max(272,math.min(touch and 410 or(ref.Kind=='storage'and 560 or 620),viewport.X-(touch and 40 or 24)))
+  local height=math.max(240,math.min(touch and 480 or 620,viewport.Y-top-(touch and 24 or 12)))
   local minimized=not body.Visible;local h=minimized and 72 or height
+  if touch and self.Viewport~=viewport then self.Placed=false end;self.Viewport=viewport
   local x=self.Placed and(main.Position.X.Scale*viewport.X+main.Position.X.Offset)or(viewport.X-width)/2
-  local y=self.Placed and(main.Position.Y.Scale*viewport.Y+main.Position.Y.Offset)or math.max(top,(viewport.Y-height)/2)
+  local y=self.Placed and(main.Position.Y.Scale*viewport.Y+main.Position.Y.Offset)or(touch and top+8 or math.max(top,(viewport.Y-height)/2))
   main.Size=U(width,h);main.Position=U(math.clamp(x,8,math.max(8,viewport.X-width-8)),math.clamp(y,top,math.max(top,viewport.Y-h-8)))
   self.Placed=true;self.Width=width;self.Height=h
   if self.LastWidth==width and self.LastHeight==height and self.LastMinimized==minimized then layingOut=false;return end
   self.LastWidth=width;self.LastHeight=height;self.LastMinimized=minimized
+  rect(handle,0,0,width-108,72)
   rect(ref.Title,60,4,width-166,62);subtitle.Visible=false;ref.Title.Active=true
   rect(ref.Close,width-56,20,36,36);rect(ref.Minimize,width-100,20,36,36)
   minusIcon.Visible=not minimized;plusIcon.Visible=minimized

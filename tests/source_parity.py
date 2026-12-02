@@ -8,6 +8,11 @@ for proof in proofs:
  block=text[start:end]
  block=re.sub(r'^.*-- Winter Soul cleanup ownership\n','',block,flags=re.M)
  block=re.sub(r'([A-Za-z_][\w.]*)\s*:Connect\(',r'Scope:Connect(\1,',block)
+ if proof['File']=='modules/supplied/gravity.lua':
+  # Only cancellation/error ownership differs; preserve all supplied timing and TP operations.
+  block=block.replace('runFSequence(function()', 'task.spawn(function()')
+  block=block.replace('hardStopF(myToken)', 'hardStopF()').replace('releaseFKey(myToken)', 'releaseFKey()')
+  block=block.replace('end,myToken)', 'end)')
  block=re.sub(r'\s+','',block)
  assert hashlib.sha256(block.encode()).hexdigest()==proof['SHA256'],proof['File']+': '+proof['Start']
 print('PASS',len(proofs),'critical blocks match the supplied source algorithms')

@@ -46,8 +46,11 @@ local serverHopTimer = 0
 local isHopping = false
 local toggleButtonRef = nil
 local mainLoopConn = nil
+local lastError
+local sequenceThread
 
-local function releaseFKey()
+local function releaseFKey(expectedToken)
+    if expectedToken and expectedToken~=fSequenceToken then return end
     pcall(function()
         VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
     end)
@@ -92,12 +95,14 @@ local function restoreNormalCharacterState()
     end
 end
 
-local function hardStopF()
+local function hardStopF(expectedToken)
+    if expectedToken and expectedToken~=fSequenceToken then return end
     fSequenceToken += 1
     isExecutingFSequence = false
     releaseFKey()
-    task.delay(0.02, releaseFKey)
-    task.delay(0.06, releaseFKey)
+    local releaseToken=fSequenceToken
+    task.delay(0.02,function()releaseFKey(releaseToken)end)
+    task.delay(0.06,function()releaseFKey(releaseToken)end)
     restoreNormalCharacterState()
 end
 
@@ -120,6 +125,11 @@ local function updateToggleVisual()
 end
 
 local function setTpEnabled(state)
+    state=state==true
+    if state==CONFIG.TpEnabled and not(not state and isExecutingFSequence)then
+        if stateChanged then stateChanged(state)end
+        return
+    end
     CONFIG.TpEnabled = state and true or false
     currentTarget = nil
     lockUntilClock = 0
@@ -238,6 +248,27 @@ local function stickToTarget(myHRP, myHum, targetPos)
     end
 end
 
+-- Ownership wrapper: errors and cancelled workers cannot lock or release a newer attempt.
+local function runFSequence(fn,token)
+    sequenceThread=task.spawn(function()
+        if token~=fSequenceToken then return end
+        local ok,err=pcall(fn)
+        if token~=fSequenceToken then return end
+        isExecutingFSequence=false
+        if not ok then
+            hardStopF(token)
+            local message=tostring(err)
+            if lastError~=message then WinterSoulWindow:Notify('Gravity TP','Attempt stopped: '..message:sub(1,130)..'. It can retry after cooldown.')end
+            lastError=message
+        else lastError=nil end
+    end)
+    task.delay(math.max(2,CONFIG.PreTpHoldTime+CONFIG.PostTpHoldTime+CONFIG.RiseBurstDuration+.5),function()
+        if token~=fSequenceToken or not isExecutingFSequence then return end
+        if sequenceThread then pcall(task.cancel,sequenceThread);sequenceThread=nil end
+        hardStopF(token);lastError='The Gravity attempt timed out; ready to retry after cooldown.'
+    end)
+end
+
 local function executeTpWithF(targetPlayer)
     if isExecutingFSequence or not CONFIG.TpEnabled then return end
     if (os.clock() - lastFSequenceClock) < CONFIG.FCooldown then return end
@@ -250,7 +281,7 @@ local function executeTpWithF(targetPlayer)
     isExecutingFSequence = true
     lastFSequenceClock = os.clock()
 
-    task.spawn(function()
+    runFSequence(function()
         local function stillValid()
             return CONFIG.TpEnabled and (fSequenceToken == myToken)
         end
@@ -267,7 +298,7 @@ local function executeTpWithF(targetPlayer)
         equipTool(gravity)
         task.wait(0.02)
         if not stillValid() then
-            hardStopF()
+            hardStopF(myToken)
             return
         end
 
@@ -287,7 +318,7 @@ local function executeTpWithF(targetPlayer)
             end)
 
             task.wait(CONFIG.RiseBurstDuration)
-            releaseFKey()
+            releaseFKey(myToken)
 
             if stillValid() and targetPlayer and targetPlayer.Character then
                 local eHRP = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -304,7 +335,7 @@ local function executeTpWithF(targetPlayer)
 
             task.wait(CONFIG.PreTpHoldTime)
             if not stillValid() then
-                hardStopF()
+                hardStopF(myToken)
                 return
             end
 
@@ -317,13 +348,13 @@ local function executeTpWithF(targetPlayer)
             end
 
             task.wait(CONFIG.PostTpHoldTime)
-            releaseFKey()
+            releaseFKey(myToken)
         end
 
         if fSequenceToken == myToken then
             isExecutingFSequence = false
         end
-    end)
+    end,myToken)
 end
 
 local function doServerHop()
@@ -445,19 +476,21 @@ local function clearTarget()
     currentTarget=nil;lockUntilClock=0
     if isExecutingFSequence then hardStopF()end
 end
-function api.AttachControl(value)
+function api.AttachControl(value,onChanged)
     control=value
     stateChanged=function(enabled)
         if control and control:Get()~=enabled then control:Set(enabled,true)end
         if enabled and(not widget or widget.Destroyed)then widget=WinterSoulWindow:CreateWidget({Id='GravityTP',Label='Gravity TP',Type='Toggle',Control=control,Default=enabled,Callback=function(v)api.SetEnabled(v)end})end
         if widget then widget:Refresh()end
+        if onChanged then onChanged(enabled)end
     end
 end
 function api.SetMode(value)
+    if selection.Mode==value then return end
     assert(value=='Auto players'or value=='Selected player'or value=='Island','Unknown Gravity target mode.')
     clearTarget();selection.Mode=value
 end
-function api.SelectPlayer(value)clearTarget();selection.Player=tostring(value)end
+function api.SelectPlayer(value)if selection.Player==tostring(value)then return end;clearTarget();selection.Player=tostring(value)end
 function api.SetIsland(frame,name)
     clearTarget()
     if destinationModel then destinationModel:Destroy()end
@@ -475,6 +508,7 @@ function api.SetEnabled(value)
     setTpEnabled(value)
 end
 function api.IsEnabled()return CONFIG.TpEnabled end
+function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock)),Error=lastError}end
 function api.Destroy()
     setTpEnabled(false)
     if mainLoopConn then mainLoopConn:Disconnect()end

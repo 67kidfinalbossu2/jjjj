@@ -135,3 +135,12 @@ V4 transformation logic remains unchanged following the user's correction that i
 V4 presentation is removed and controller activation defaults/calls are disabled. The audio display follows real amplitude, not an FFT or invented frequency measurements. Its render subscription stops on hidden/paused states. No new feature runs at startup, and external Script Hub scripts were tested through a controlled fixture rather than fetched or executed against the user's game.
 
 The reset regression additionally verifies that the floating Flashstep action can be recreated after all widgets are cleared. Shared floating widgets use the same destroyed-instance guard.
+
+
+## Gravity lifecycle and compact interface
+
+25 local suites pass; 91 production sources compile. `tests/gravity_restart.luau` checks successful attempts followed by immediate off/on restarts after cooldown, stale delayed releases, injected equip exceptions, a hung equip with watchdog recovery, three consecutive island trips, switch synchronization, circular control geometry, bounded card width and a single permanently white FOV stroke.
+
+`tests/original_fruits.luau` now drags the real full-header handle and verifies the panels' screen order is above the main UI, in addition to phone geometry and ownership checks. Navigation/responsive suites still cover every tab. The Gravity source proof explicitly normalizes the new cancellation/error wrapper and token arguments; every supplied hold duration and TP operation remains covered by the original hash. Both full original fruit bodies remain unchanged.
+
+These tests use controlled services and fault injection. They do not prove the game's live cooldown duration, server teleport acceptance, native UI hit testing or device rendering.

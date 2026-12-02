@@ -67,7 +67,7 @@ return function(runtime,window,config)
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
   if f=='gravity'then
-   local m=get('gravity');m.AttachControl(window:ResolveControl('Gravity TP'))
+   local m=get('gravity');m.AttachControl(window:ResolveControl('Gravity TP'),function(v)window:SyncFeatureState('Gravity TP',v)end)
    if key=='mode'then m.SetMode(value)
    elseif key=='player'then
     m.SelectPlayer(value)

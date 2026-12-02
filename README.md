@@ -214,3 +214,12 @@ HUD controls now call their module directly. Unlock Dragging minimizes the main 
 - The supplied fruit windows remain hidden during construction and skin loading. Both use smaller phone bounds, a larger drag handle and compact short-screen controls. The main phone UI is slightly narrower and higher.
 
 The available Sweet Exploit UI source contains no Soru button implementation. The native Soru dispatcher now recognizes the game's actual `handleAction` / `BoundActionSoru` route, retaining the game's movement, animation and sounds. Live executor compatibility still needs an in-game check.
+
+
+## Gravity restart and compact controls
+
+Gravity attempts now own their cancellation token and F-release callbacks. A previous stop cannot release a newer F hold; errors and stalled equip calls release the busy state so another attempt can run. Repeated On commands are idempotent, and automatic island completion synchronizes the switch and saved state. The supplied hold durations and teleport operations are unchanged. These lifecycle checks do not verify server acceptance or the game's live cooldown.
+
+The main window is narrower, action/toggle cards are capped in width, switches are circular, and floating controls use 56-pixel circles with hover/touch labels. The FOV is one white circle with no halo, ticks or rainbow updates.
+
+Fruit storage and gacha windows now render above the main window, use full-viewport coordinates, start near the top on phones, and expose a transparent full-header drag handle. Touch dragging follows only the finger that started the drag; changing orientation refits the panel.
