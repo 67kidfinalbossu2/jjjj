@@ -133,3 +133,5 @@ V4 transformation logic remains unchanged following the user's correction that i
 `tests/original_fruits.luau` also asserts the supplied root is hidden until styled, tests upward touch dragging and compact bounds, and includes a narrow short-screen case. `tests/soru_action.luau` exercises the source-backed handleAction/BoundActionSoru signature. The available Sweet Exploit UI source contains no working Soru implementation to copy; native game source was used to correct dispatch. `tests/pulse_visuals.luau` covers longer fruit sessions and cleanup. Existing source proofs remain unchanged.
 
 V4 presentation is removed and controller activation defaults/calls are disabled. The audio display follows real amplitude, not an FFT or invented frequency measurements. Its render subscription stops on hidden/paused states. No new feature runs at startup, and external Script Hub scripts were tested through a controlled fixture rather than fetched or executed against the user's game.
+
+The reset regression additionally verifies that the floating Flashstep action can be recreated after all widgets are cleared. Shared floating widgets use the same destroyed-instance guard.

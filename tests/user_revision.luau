@@ -52,6 +52,10 @@ local world=bridge.Modules['modules/esp/world_esp.lua'].Value;assert(world.Cache
 esp.Tracers=true;w:ResolveControl('Player Tracers'):Set(false,true)
 assert(w:ResetConfiguration());assert(not esp.Enabled and not esp.Tracers and next(world.Cache)==nil)
 for _,control in ipairs(w.Controls)do if control.Kind=='Toggle'then assert(not control:Get(),control.Options.Name)end end
+local flash=w:ResolveControl('Flashstep button');assert(flash,'Native flashstep widget switch must resolve')
+flash:Set(true);local firstWidget=w.Widgets.Flashstep;assert(firstWidget)
+w:ResetConfiguration();flash:Set(true);assert(w.Widgets.Flashstep and w.Widgets.Flashstep~=firstWidget,'Reset widgets must recreate on activation')
+flash:Set(false)
 local writes=rt.Files['WinterSoul/config-123-2.json'];assert(writes)
 w:ResolveControl('Gravity target mode'):Set('Island');assert(w:SaveConfig())
 w:Destroy();e.advance(.3)

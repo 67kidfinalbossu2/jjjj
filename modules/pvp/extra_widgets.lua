@@ -34,14 +34,14 @@ local targets={SuperJump={'Super jump','Super Jump','Action'},Camlock={'Camlock'
 for name,spec in pairs(targets)do
  API['Set'..name..'WidgetVisible']=function(value)
   local widget=widgets[name]
-  if value and not widget then
+  if value and(not widget or widget.Destroyed)then
    local control=window:ResolveControl(spec[2])
    local callback
    if name=='SuperJump'then callback=function()RequireModule('modules/mobility/movement_engine.lua').DoSuperJump()end
    elseif name=='Sanguine'then callback=doSanguineBoost end
    widget=window:CreateWidget({Id=name,Label=spec[1],Type=spec[3],Control=callback and nil or control,Callback=callback});widgets[name]=widget
   end
-  if widget then widget:SetVisible(value)end
+  if widget and not widget.Destroyed then widget:SetVisible(value)end
  end
  API['Update'..name..'Visual']=function(value)local widget=widgets[name];if widget then if type(value)=='boolean'then widget:SetState(value)else widget:Refresh()end end end
 end

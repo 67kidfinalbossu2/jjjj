@@ -120,3 +120,5 @@ Gravity retains the exact supplied F sequence with native main/floating controls
 Added an amplitude-driven music bar panel with no idle render subscription, body outlines for world ESP, longer configurable fruit preview sessions and explicit Stop. Fruit roots stay hidden until styled; both original windows have compact phone/short-screen layouts and larger touch drag handles. The main phone UI is slightly narrower and higher. V4 previews/controls are removed, and automatic V4 requests are disabled.
 
 Validation: 24 local Luau suites and 91 production sources compile. Ten sensitive algorithm checks and both complete original fruit-body checks still match. Tests cover fresh-runtime settings, full reset, Gravity timing/player/island travel, music state/cleanup, Script Hub click-only execution and touch dragging. Live Roblox VFX, physics and executor behavior are not established by these mocks.
+
+Floating Flashstep and shared widgets also recreate correctly after Reset or Remove floating controls. The regression test resets a live Flashstep widget and activates it again.
