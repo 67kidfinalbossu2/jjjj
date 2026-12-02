@@ -74,7 +74,9 @@ return function(runtime,window,config)
     local sea=window:ResolveControl('Gravity sea'):Get()
     m.SetIsland(islands.Get(sea,window:ResolveControl('Gravity island'):Get()),window:ResolveControl('Gravity island'):Get())
    end
-   if key=='mode'then m.SetMode(value);if value=='Island'then island()end
+   if key=='status'then
+    local s=m.GetStatus();window:Notify('Gravity TP',s.Phase..' · '..s.Mode..(s.Error and(' · '..s.Error)or''));return
+   elseif key=='mode'then m.SetMode(value);if value=='Island'then island()end
    elseif key=='player'then
     m.SelectPlayer(value)
     if not window.ConfigLoading and value~='None'then window:ResolveControl('Gravity destination'):Set('Player')end

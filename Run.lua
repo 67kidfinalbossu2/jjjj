@@ -15,6 +15,7 @@ for key,file in pairs({Rain="rain.png",Room="room.png",Night="night.png"}) do
 end
 if not images.HomePortrait and type(getAsset)=="function" then images.HomePortrait=getAsset(folder.."/assets/home-portrait.png")end
 images.HomePortrait=images.HomePortrait or images.Room
+if not images.Snowflake and type(getAsset)=="function"then images.Snowflake=getAsset(folder.."/assets/snowflake-icon.png")end
 -- The avatar is resolved from LocalPlayer in Roblox. No username is hardcoded.
 local Soul=loadstring(readfile(folder.."/WinterSoul.lua"),"WinterSoul")()
 local catalog=loadstring(readfile(folder.."/MonodyCatalog.lua"),"MonodyCatalog")()

@@ -18,7 +18,7 @@ local op={Id='OpStuff',Name='Op Stuff',Controls={
  item('Dropdown','Gravity player','gravity','player',nil,{Options={'None'},LivePlayers=true}),
  choice('Gravity sea','gravity','sea',{'Sea 1','Sea 2','Sea 3'}),
  choice('Gravity island','gravity','island',{'WindMill','Marine','Middle Town','Jungle','Pirate Village','Desert','Snow Island','MarineFord','Colosseum','Sky 1','Sky 2','Sky 3','Prison','Magma Village','Underwater','Fountain City','Shank Room','Mob Island'}),
- toggle('Gravity TP','gravity','enabled'),
+ toggle('Gravity TP','gravity','enabled'),button('Gravity status','gravity','status'),
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
 local bounty={Id='AutoBounty',Name='Auto Bounty',Controls={

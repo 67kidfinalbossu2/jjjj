@@ -239,3 +239,10 @@ The complete Gravity movement helpers, F sequence, target rotation, hopping and 
 ## Current floating-control fixes
 
 Sanguine and Super Jump floating actions stay available after tapping. Their main UI switches control visibility. Gravity's main Off switch removes its floating button; choosing a destination while Off does not spawn one. Enable Gravity again from Op Stuff to recreate it. Gravity reports a missing fruit or task error and can retry after an equip exception. Its supplied F order and hold durations are unchanged; stop cleanup now guards delayed releases against newer attempts. Reopening the window recenters it with a short animation, and visible snowfall pauses while minimized.
+
+
+## Effects preference repair
+
+Old profiles that were saved by Reset Configuration can contain Animations=Off, suppressing both snow and transitions. This release repairs that legacy state once. Reset now preserves Snowflakes and Animations; later explicit preference changes still save normally. Enabling Snowflakes also enables its required motion. Config shows the runtime build for update checks.
+
+For Gravity, use Player mode for manual travel; its selected player may be protected from hunting. Automatic retains the original target filters. Gravity status shows local input phase/errors. Rejected F input stops the feature instead of performing a bare teleport. Native server acceptance still requires in-game verification.

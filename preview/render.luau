@@ -13,7 +13,7 @@ local leader=rt.Env.Instance.new('Folder',player);leader.Name='leaderstats';stat
 local Soul=rt:Run(fs.readFile('WinterSoul.lua'),'WinterSoul')
 local create=rt:Run(fs.readFile('Monody.lua'),'WinterSoulMonody')
 local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'),'MonodyCatalog')
-local window=create(Soul,{Rain='/assets/rain.png',Room='/assets/room.png',Night='/assets/night.png',HomePortrait='/assets/home-portrait.png',Avatar=fs.isFile('assets/avatar.png') and '/assets/avatar.png' or '/assets/room.png'},catalog,nil,{Preview=true,ScriptCatalog=rt:Run(fs.readFile('ScriptCatalog.lua'))})
+local window=create(Soul,{Snowflake='/assets/snowflake-icon.png',Rain='/assets/rain.png',Room='/assets/room.png',Night='/assets/night.png',HomePortrait='/assets/home-portrait.png',Avatar=fs.isFile('assets/avatar.png') and '/assets/avatar.png' or '/assets/room.png'},catalog,nil,{Preview=true,ScriptCatalog=rt:Run(fs.readFile('ScriptCatalog.lua'))})
 rt.Env.advance(3.2)
 for _,a in ipairs(request.actions or {}) do
     local target=a.id and rt.Instances[tonumber(a.id)]

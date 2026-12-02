@@ -6,6 +6,7 @@ function Runtime.new(options)
     local env={}
     for _,key in ipairs({'Color3','Vector2','Vector3','UDim','UDim2','Enum','CFrame','ColorSequence','ColorSequenceKeypoint','NumberSequence','NumberSequenceKeypoint','NumberRange','Font'}) do env[key]=roblox[key] end
     local pending,now={},0
+    local updateTweens=function()end
     local function signal()
         local s={Listeners={}}
         function s:Connect(fn)
@@ -36,11 +37,11 @@ function Runtime.new(options)
         while true do
             table.sort(pending,function(a,b) return a.Due<b.Due end)
             if not pending[1] or pending[1].Due>target then break end
-            local event=table.remove(pending,1);now=event.Due
+            local event=table.remove(pending,1);now=event.Due;updateTweens(now)
             if coroutine.status(event.Thread)=='suspended' then env.task.spawn(event.Thread,table.unpack(event.Args,1,event.Args.n)) end
             count+=1;assert(count<10000,'Unsettled scheduler')
         end
-        now=target
+        now=target;updateTweens(now)
     end
     env.os=setmetatable({clock=function() return now end},{__index=os});env.tick=function() return now end
     env.warn=function(...) if options.verbose then print('WARN',...) end end
@@ -161,6 +162,32 @@ function Runtime.new(options)
     services.TweenService={Create=function(_,o,_,properties)
         return {Completed=signal(),Play=function() for key,value in pairs(properties) do o[key]=value end end,Cancel=function() end}
     end}
+    if options.timedTweens then
+        local active={}
+        updateTweens=function(time)
+            for tween,state in pairs(table.clone(active))do
+                if not active[tween]then continue end
+                local elapsed=time-state.Started;local duration=math.max(state.Duration,.001)
+                local ratio=state.Repeat and(elapsed%duration)/duration or math.clamp(elapsed/duration,0,1)
+                for key,goal in pairs(state.Goals)do
+                    local start=state.From[key]
+                    if type(start)=='number'then state.Object[key]=start+(goal-start)*ratio
+                    else state.Object[key]=start:Lerp(goal,ratio)end
+                end
+                if not state.Repeat and elapsed>=duration then active[tween]=nil;tween.Completed:Fire(env.Enum.PlaybackState.Completed)end
+            end
+        end
+        services.TweenService.Create=function(_,object,info,properties)
+            local tween={Completed=signal()}
+            function tween:Play()
+                local from={};for key in pairs(properties)do from[key]=object[key]end
+                active[self]={Object=object,From=from,Goals=properties,Started=now,Duration=info[1],Repeat=info[4]==-1}
+            end
+            function tween:Cancel()active[self]=nil end
+            function tween:Destroy()active[self]=nil end
+            return tween
+        end
+    end
     local player=env.Instance.new('Player');env.Instance.new('PlayerGui',player)
     player.UserId=123;player.Name='TestPlayer';player.DisplayName='Test Player'
     services.Players.LocalPlayer=player;services.Players.GetPlayers=function() return {player} end

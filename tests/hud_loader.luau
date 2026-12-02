@@ -9,7 +9,7 @@ end
 e.setfenv=function(fn,env)environments[fn]=env;return fn end
 e.getcustomasset=function(path)assert(rt.Files[path]);return path end
 local fixtures={}
-for _,path in ipairs({'Loader.lua','WinterSoul.lua','Monody.lua','MonodyRuntime.lua','MonodyCatalog.lua','Scope.lua','Capture.lua','ModuleInfo.lua','FeatureRuntime.lua','modules/ui/controls_hud.lua','assets/rain.png','assets/room.png','assets/night.png','assets/home-portrait.png'})do fixtures[path]=fs.readFile(path)end
+for _,path in ipairs({'Loader.lua','WinterSoul.lua','Monody.lua','MonodyRuntime.lua','MonodyCatalog.lua','Scope.lua','Capture.lua','ModuleInfo.lua','FeatureRuntime.lua','modules/ui/controls_hud.lua','assets/rain.png','assets/room.png','assets/night.png','assets/home-portrait.png','assets/snowflake-icon.png'})do fixtures[path]=fs.readFile(path)end
 local release=assert(fixtures['Loader.lua']:match('local release = "([%x]+)"'))
 e.game.HttpGet=function(_,url)
  local path=assert(url:match('/'..release..'/(.+)$'));requests[path]=(requests[path]or 0)+1

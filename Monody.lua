@@ -3,6 +3,13 @@ return function(Soul,images,catalog,runtimeFactory,options)
     options=options or {}
     local w=Soul:CreateWindow({Name=game:GetService('Players').LocalPlayer.DisplayName,Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true})
     w.Options.MigrateConfig=function(saved)
+        -- Earlier resets saved all switches Off, including appearance preferences.
+        -- Repair that legacy profile once; later explicit appearance choices persist.
+        if saved.EffectsVersion~=1 then
+            saved.ReducedMotion=false;saved.SnowEnabled=true
+            saved.Flags.Motion=true;saved.Flags.Snowflakes=true
+            saved.Pages=saved.Pages or {};saved.Pages.Motion='Themes';saved.Pages.Snowflakes='Themes'
+        end
         local espStyle=saved.Flags['Esp/ESP Style'];if espStyle=='2D Boxes'then saved.Flags['Esp/ESP Style']='Corner boxes'elseif espStyle=='Overhead Billboard'then saved.Flags['Esp/ESP Style']='Overhead labels'end
         local previous=saved.Flags['OpStuff/Dragon target']
         if type(previous)=='string'then
@@ -102,7 +109,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
     function w:ResetConfiguration()
         self.ConfigLoading=true
         for _,control in ipairs(table.clone(self.Controls))do
-            if control.Kind=='Toggle'then
+            if control.Kind=='Toggle'and not control.Options.AppearancePreference then
                 -- Reconcile disabled controls too: their runtime effect may still be active.
                 local needsStop=control:Get()or not runtime or runtime:ShouldStopControl(control)
                 control:Set(false,true)
@@ -122,14 +129,15 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     page:CreateSection({Name='Appearance'})
                     page:CreateDropdown({Name='Theme',Options=Soul:GetThemes(),CurrentOption=w.Theme,Flag='Theme',Callback=function(v) w:SetTheme(v) end})
                     page:CreateSlider({Name='Background blur',Min=0,Max=16,CurrentValue=8,Flag='Blur',Callback=function(n) w.Options.BackgroundBlur=n;if w.Blur then w:_tween(w.Blur,{Size=n}) end end})
-                    page:CreateToggle({Name='Snowflakes',CurrentValue=w.SnowEnabled~=false,Flag='Snowflakes',Callback=function(v)w:SetSnowflakes(v)end})
-                    page:CreateToggle({Name='Animations',CurrentValue=not w.ReducedMotion,Flag='Motion',Callback=function(v) w:SetReducedMotion(not v) end})
+                    page:CreateToggle({Name='Snowflakes',AppearancePreference=true,CurrentValue=w.SnowEnabled~=false,Flag='Snowflakes',Callback=function(v)w:SetSnowflakes(v)end})
+                    page:CreateToggle({Name='Animations',AppearancePreference=true,CurrentValue=not w.ReducedMotion,Flag='Motion',Callback=function(v) w:SetReducedMotion(not v) end})
                     page:CreateButton({Name='Replay entrance',Icon='sparkles',Callback=function() w:ReplayEntrance() end})
                     return
                 end
                 if tab.Id=='Config'then
                     page:CreateButton({Name='Reset configuration',Icon='rotate-ccw',Callback=function()w:ResetConfiguration()end})
                     page:CreateSection({Name='Configuration'})
+                    page:CreateParagraph({Name='Build',Content=w.Release or Soul.Version})
                     page:CreateButton({Name='Save configuration',Icon='check',Callback=function()local ok,message=w:SaveConfig();w:Notify(ok and 'Saved'or'Configuration',message)end})
                     page:CreateButton({Name='Load configuration',Icon='rotate-ccw',Callback=function()local ok,message=w:LoadConfig();w:Notify(ok and 'Loaded'or'Configuration',message)end})
                 end

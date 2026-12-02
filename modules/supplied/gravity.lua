@@ -439,6 +439,38 @@ end)
 getgenv().GravityTpLoopConn = mainLoopConn
 -- Destination adapter only. The supplied helpers, F sequence and Heartbeat above stay intact.
 local destination={Mode='Automatic',Player='None'}
+local phase='Off'
+-- Manual destinations are travel targets, not candidates for automatic hunting.
+local originalProtected=isTargetProtected
+isTargetProtected=function(candidate)
+    if destination.Mode=='Player'and candidate and candidate.Name==destination.Player then
+        local char=candidate.Character
+        local root=char and char:FindFirstChild('HumanoidRootPart')
+        local hum=char and char:FindFirstChildOfClass('Humanoid')
+        return not(root and hum and hum.Health>0)
+    end
+    return originalProtected(candidate)
+end
+-- Keep the original key events and timings, but surface rejected input and release UI focus.
+local nativeInput=VirtualInputManager
+VirtualInputManager={SendKeyEvent=function(_,down,key,...)
+    if down then
+        local focused=UserInputService:GetFocusedTextBox()
+        if focused then focused:ReleaseFocus(false)end
+    end
+    local ok,result=pcall(nativeInput.SendKeyEvent,nativeInput,down,key,...)
+    if not ok then
+        lastError='F input rejected: '..tostring(result)
+        if down then
+            setTpEnabled(false)
+            if not WinterSoulWindow.Destroyed then WinterSoulWindow:Notify('Gravity TP',lastError:sub(1,170))end
+        end
+        error(lastError,0)
+    end
+    if key==Enum.KeyCode.F then phase=down and 'F held'or'F released'end
+    return result
+end}
+
 local pendingSelection
 local function clearSelection()
     currentTarget=nil;lockUntilClock=0
@@ -454,9 +486,12 @@ local function selectionChanged()
 end
 local originalPick=pickNextGlobalTarget
 pickNextGlobalTarget=function()
-    if destination.Mode=='Automatic' then return originalPick()end
+    if destination.Mode=='Automatic'then
+        local target=originalPick();if not target then phase='No eligible automatic target'end;return target
+    end
     if destination.Mode=='Player' then
         local selected=Players:FindFirstChild(destination.Player)
+        if not selected or isTargetProtected(selected)then phase='Waiting for selected player character'end
         return selected~=LocalPlayer and not isTargetProtected(selected)and selected or nil
     end
     return destination.Island
@@ -488,6 +523,7 @@ function api.SetEnabled(enabled)
             assert(selected and selected~=LocalPlayer,'Choose a player currently in this server.')
         elseif destination.Mode=='Island'then assert(destination.Island,'Choose a Gravity island.')end
     end
+    if enabled then lastError=nil;phase='Waiting for target'end
     setTpEnabled(enabled)
 end
 ensureWidget=function()
@@ -509,7 +545,7 @@ local function recoverSequence(message)
 end
 Scope.OnError=recoverSequence
 function api.IsEnabled()return CONFIG.TpEnabled end
-function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Error=lastError,Mode=destination.Mode,Player=destination.Player,Island=destination.Island and destination.Island.Name,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock))}end
+function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Error=lastError,Phase=CONFIG.TpEnabled and phase or 'Off',Mode=destination.Mode,Player=destination.Player,Island=destination.Island and destination.Island.Name,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock))}end
 function api.Destroy()
     if Scope.OnError==recoverSequence then Scope.OnError=previousError end
     setTpEnabled(false)

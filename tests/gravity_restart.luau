@@ -47,6 +47,28 @@ gravity.SetIsland(e.CFrame.new(9000,90,100),'Next island')
 e.advance(.14);beat();e.advance(1.5);beat();e.advance(.16)
 assert(root.CFrame.Position.X==9000 and gravity.IsEnabled(),'Changing destination waits for the current F sequence')
 gravity.SetEnabled(false)
+-- A protected player remains a valid manual travel destination; automatic hunting
+-- retains the original protection filters.
+local protected=obj('BoolValue','PvpDisabled',other.Character);protected.Value=true
+gravity.SetMode('Player');gravity.SelectPlayer('Target');e.advance(1.5)
+gravity.SetEnabled(true);local protectedKeys=#keys;beat();e.advance(.16)
+assert(#keys>protectedKeys and root.CFrame.Position.X==enemy.Position.X,'Manual travel must not be rejected by hunting protection flags')
+gravity.SetEnabled(false);gravity.SetMode('Automatic');e.advance(1.5)
+gravity.SetEnabled(true);local automaticKeys=#keys;beat();e.advance(.16)
+assert(#keys==automaticKeys,'Automatic targeting must retain original protection filters')
+gravity.SetEnabled(false);protected:Destroy();gravity.SetMode('Player')
+-- A focused UI input must release before synthetic F is delivered.
+local focused=true;rt.Services.UserInputService.GetFocusedTextBox=function()return focused and{ReleaseFocus=function()focused=false end}or nil end
+e.advance(1.5);gravity.SetEnabled(true);beat();e.advance(.16);assert(not focused)
+gravity.SetEnabled(false)
+-- Rejected F input must not perform a bare teleport or leave a ghost switch.
+local send=rt.Services.VirtualInputManager.SendKeyEvent
+rt.Services.VirtualInputManager.SendKeyEvent=function(_,down,...)if down then error('Input unavailable')end;return send(_,down,...)end
+e.advance(1.5);gravity.SetEnabled(true);local before=root.CFrame;beat();e.advance(.16)
+assert(not gravity.IsEnabled()and not gravity.GetStatus().Busy and root.CFrame.Position==before.Position,require('@lune/serde').encode('json',gravity.GetStatus())..' changed='..tostring(root.CFrame.Position~=before.Position))
+assert(gravity.GetStatus().Error:find('F input rejected',1,true)and w.Widgets.GravityTP==nil)
+rt.Services.VirtualInputManager.SendKeyEvent=send;rt.Services.UserInputService.GetFocusedTextBox=function()return nil end
+gravity.SetMode('Island')
 assert(w.Widgets.GravityTP==nil)
 gravity.AttachControl(control);assert(w.Widgets.GravityTP==nil,'Selecting destinations while Off must not create a widget')
 -- Pending Off callbacks cannot release a newer F hold.

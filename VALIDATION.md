@@ -171,3 +171,14 @@ Gravity settings no longer create a floating control while the feature is Off. S
 Snowflakes are larger, higher contrast and drawn above opaque cards, still using at most twelve desktop/eight touch particles and owned native tweens. Minimize shrinks and fades the window; reopening recenters it and uses a short upward fade/scale transition. Reduced motion, interruption, unload and minimized snowfall cleanup remain supported.
 
 26 local suites pass; all 91 production sources compile. Regressions cover live-adapter Sanguine impulses and repeat taps, Super Jump dispatch, all shared toggle mappings, Gravity removal/recreation, stale stop callbacks, injected equip failure/retry and restoring the window center. Live Gravity teleport acceptance remains unverified.
+
+
+## Saved effects state and Gravity input diagnostics
+
+Found a reproducible shared cause for absent snowfall and window transitions: Reset Configuration set every constructed toggle Off, including Animations, and saved ReducedMotion=true. Appearance switches are now excluded from feature reset. An EffectsVersion marker repairs older profiles once by enabling the requested snow/motion preferences; subsequent explicit Off choices remain persistent. Snow has its own saved state, and explicitly enabling snow enables motion rather than leaving its switch ineffective.
+
+The loader and local entry now use the separately cached snowflake PNG for particles when local assets are available. Config shows the runtime build. The final launch URL includes a release query to request a fresh Loader instead of reusing an unchanged main URL; no client caching failure was reproduced locally.
+
+Manual Gravity travel now accepts a living selected player even when hunting protection flags are present. Automatic targeting retains the supplied protection filters. The input adapter releases focused text fields before F, reports rejected native key calls, and disables/reconciles the feature before it can teleport without a working F press. Gravity status reports the current local input phase or error. The supplied F sequence, hold durations and Heartbeat body still pass the original-source checks; manual filtering and input diagnostics are integration adaptations, not claims of identical overall behavior.
+
+27 local suites pass and 91 production sources compile. The added effects_state fixture advances tween goals over time and checks intermediate minimize/restore opacity and scale, repeating particle movement, interrupted transitions, old-profile repair, reset isolation and new explicit Off persistence. Gravity checks cover protected manual travel versus automatic filtering, releasing UI focus and rejected F input without bare movement. Public native teleport acceptance remains unverified. The sandbox denied creating a listening socket, and the browser reported connection refused at 127.0.0.1:8768; no browser screenshot or live visual verification is claimed for this revision.

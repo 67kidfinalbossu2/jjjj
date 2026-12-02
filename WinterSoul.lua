@@ -1,6 +1,6 @@
 -- Winter Soul · by Darling
 -- Native Roblox UI. The audio visualizer updates only during visible playback.
-local WinterSoul = { Version = "0.1.0" }
+local WinterSoul = { Version = "0.2.1" }
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -198,7 +198,8 @@ function Window:SetReducedMotion(enabled)
     self:_refreshSnowfall()
 end
 function Window:SetSnowflakes(value)
-    self.SnowEnabled=value==true;self:_refreshSnowfall()
+    self.SnowEnabled=value==true
+    if self.SnowEnabled and self.ReducedMotion then self:SetReducedMotion(false)else self:_refreshSnowfall()end
 end
 function Window:_refreshSnowfall()
     for _,tween in ipairs(self.SnowTweens or {})do tween:Cancel();if tween.Destroy then tween:Destroy()end end
@@ -223,6 +224,7 @@ function Window:_initSnowfall()
     for i=1,count do
         local size=14+(i*3)%10
         local flake=self:_icon(self.SnowLayer,'snowflake',0,0,size)
+        if self.Images.Snowflake then flake.Image=self.Images.Snowflake end
         flake.Name='Snowflake_'..i;flake.Active=false;flake:SetAttribute('WinterSnowflake',true);flake:SetAttribute('SnowflakeDuration',10+i*.65)
         self.SnowParticles[#self.SnowParticles+1]=flake
     end
@@ -511,7 +513,7 @@ function Window:SaveConfig()
     end
     local ok,err=pcall(function()
         if type(isfolder)~='function'or not isfolder('WinterSoul')then makefolder('WinterSoul')end
-        local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,ReducedMotion=self.ReducedMotion,Blur=self.Options.BackgroundBlur or 8}
+        local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,EffectsVersion=1,SnowEnabled=self.SnowEnabled~=false,ReducedMotion=self.ReducedMotion,Blur=self.Options.BackgroundBlur or 8}
         local encoded=game:GetService('HttpService'):JSONEncode(data)
         writefile(configPath(self),encoded)
         if type(readfile)=='function'then assert(readfile(configPath(self))==encoded,'The saved file could not be read back.')end
@@ -555,6 +557,7 @@ function Window:LoadConfig()
             if success and control:Get()==value then applied+=1 else skipped+=1 end
         end
     end end
+    if type(saved.SnowEnabled)=='boolean'then self:SetSnowflakes(saved.SnowEnabled)end
     if palettes[saved.Theme]then self:SetTheme(saved.Theme)end
     if type(saved.ReducedMotion)=='boolean'then self:SetReducedMotion(saved.ReducedMotion)end
     if type(saved.Blur)=='number'and saved.Blur==saved.Blur then self.Options.BackgroundBlur=clamp(saved.Blur,0,16);if self.Blur then self:_tween(self.Blur,{Size=self.Minimized and 0 or self.Options.BackgroundBlur})end end
