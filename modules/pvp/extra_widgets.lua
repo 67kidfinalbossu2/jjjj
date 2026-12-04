@@ -38,7 +38,15 @@ for name,spec in pairs(targets)do
    local control=window:ResolveControl(spec[2])
    local callback
    if name=='SuperJump'then callback=function()RequireModule('modules/mobility/movement_engine.lua').DoSuperJump()end
-   elseif name=='Sanguine'then callback=doSanguineBoost end
+   elseif name=='Sanguine'then callback=doSanguineBoost
+   elseif name=='Camlock'then callback=function(value)
+    local camlock=RequireModule('modules/pvp/camlock.lua')
+    local acquired=camlock.SetActive(value)
+    if value and not camlock.Active then
+     if widgets.Camlock then widgets.Camlock:SetState(false)end
+     window:Notify('Camlock','No living player is in range.')
+    end
+   end end
    local linkedControl=control;if callback then linkedControl=nil end
    widget=window:CreateWidget({Id=name,Label=spec[1],Type=spec[3],Control=linkedControl,Callback=callback});widgets[name]=widget
   end

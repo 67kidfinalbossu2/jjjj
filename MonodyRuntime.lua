@@ -139,7 +139,7 @@ return function(window,config)
         if path=='modules/supplied/tiki.lua'then
             local real=base.getgenv and base.getgenv()or {}
             globals.TikiKaitunResume=real.TikiKaitunResume;real.TikiKaitunResume=nil
-            globals.TikiKaitunSource="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeTiki=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/wintersoul002x/justme/main/Loader.lua'))()"
+            globals.TikiKaitunSource="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeTiki=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()"
         end
         local ok,result=pcall(function()
             local source=read(folder..'/'..path)

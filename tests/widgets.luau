@@ -28,7 +28,7 @@ local shared=luau.load(fs.readFile('modules/pvp/extra_widgets.lua'),{environment
 shared.SetSuperJumpWidgetVisible(true);local jump=w.Widgets.SuperJump
 jump.Pill.Activated:Fire();jump.Pill.Activated:Fire()
 assert(jumps==2 and jump.Pill.Visible and jump.Control==nil,'Super Jump taps must run the action without switching it off')
-for _,name in ipairs({'Camlock','DragonM1','FruitFastAttack','Macro','KitOneShot','AimLock'})do
+for _,name in ipairs({'DragonM1','FruitFastAttack','Macro','KitOneShot','AimLock'})do
  shared['Set'..name..'WidgetVisible'](true);local item=w.Widgets[name]
  item.Pill.Activated:Fire();assert(item.Control:Get()and item.Pill.Visible)
  item.Pill.Activated:Fire();assert(not item.Control:Get()and item.Pill.Visible,'On/Off widgets must remain available to turn back on')

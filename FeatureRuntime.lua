@@ -26,10 +26,10 @@ return function(runtime,window,config)
    local ok,state=pcall(function()
     if name=='dungeon'then return m.GetLogStatus()end
     local state=m.State or {}
-    return {Running=m.Config and m.Config.Enabled,Phase=state.Phase,Target=state.Target and state.Target.Name or 'None',Recovery=state.RecoveryStatus,Error=state.LastError,BossDefeats=state.BossDefeats,Webhook=state.WebhookStatus}
+    return {Running=m.Config and m.Config.Enabled,Phase=state.Phase,Target=state.Target and state.Target.Name or 'None',Recovery=state.RecoveryStatus,Error=state.LastError,BossDefeats=state.BossDefeats,Webhook=state.WebhookStatus,V4=state.V4Status}
    end)
    if ok then
-    for _,key in ipairs({'Phase','Room','Target','Recovering','Recovery','BossDefeats','Webhook','Error'})do
+    for _,key in ipairs({'Phase','Room','Target','Recovering','Recovery','BossDefeats','Webhook','V4','Error'})do
      local current=state[key]
      if current~=nil and current~=previous[key]then
       if not(key=='Error'and(current==''or current=='None'))then window:LogAutomation(name,key=='Error'and'ERROR'or'INFO',key..': '..tostring(current))end
@@ -50,12 +50,25 @@ return function(runtime,window,config)
   monitor(name,m,value)
  end
  local function stopOthers(name)
+  for _,entry in ipairs({{'modules/pvp/pulse_tracker.lua','Pulse tracker'},{'modules/pvp/tracker.lua','Combat Tracker'}})do
+   local record=(runtime.Modules or {})[entry[1]]
+   if record then
+    record.Value.SetEnabled(false)
+    local c=window:ResolveControl(entry[2]);if c then c:Set(false,true)end
+   end
+  end
   if movementOwner and movementOwner~=name then
    enabled(movementOwner,false)
    for _,control in ipairs(window.Controls)do if control.Options and control.Options.FeatureOwner==movementOwner and control.Options.FeatureKey=='enabled' and control.Set then control:Set(false,true)end end
   end
   movementOwner=name
  end
+ if runtime.Globals then runtime.Globals.WinterSoulClaimMovement=function()
+  if movementOwner then
+   local previous=movementOwner;movementOwner=nil;enabled(previous,false)
+   for _,control in ipairs(window.Controls)do if control.Options.FeatureOwner==previous and control.Options.FeatureKey=='enabled'then control:Set(false,true)end end
+  end
+ end end
  function api:Reset()
   movementOwner=nil
   for name,m in pairs(modules)do
@@ -86,7 +99,7 @@ return function(runtime,window,config)
     c:SetOptions(names,table.find(names,current)and current or names[1],true);island()
    elseif key=='island'then island();if not window.ConfigLoading then window:ResolveControl('Gravity destination'):Set('Island')end
    elseif key=='enabled'then
-    if value then stopOthers('gravity')end
+    if value then if m.CanStart then local ok,reason=m.CanStart();assert(ok,reason)end;stopOthers('gravity')end
     m.SetEnabled(value)
    end
    return
@@ -195,7 +208,11 @@ return function(runtime,window,config)
    return
   end
   if key=='enabled'then
-   if value and (f=='gravity'or f=='bounty'or f=='tiki'or f=='dungeon')then stopOthers(f)end
+   if value and f=='bounty'then
+    local data=game:GetService('Players').LocalPlayer:FindFirstChild('Data');local fruit=data and data:FindFirstChild('DevilFruit')
+    assert(fruit and tostring(fruit.Value):lower():find('kitsune',1,true),'Auto Bounty currently requires Kitsune.')
+   elseif value and f=='tiki'then local m=get(f);if m.CanStart then local ok,reason=m.CanStart();assert(ok,reason)end end
+   if value and(f=='bounty'or f=='tiki'or f=='dungeon')then stopOthers(f)end
    if value and f=='dragon_pose' and modules.dragon then modules.dragon.SetEnabled(false);for _,c in ipairs(window.Controls)do if c.Options.FeatureOwner=='dragon'and c.Options.FeatureKey=='enabled'then c:Set(false,true)end end end
    if value and f=='dragon' and modules.dragon_pose then modules.dragon_pose.SetEnabled(false);if self.DragonList then self.DragonList:SetVisible(false)end;for _,c in ipairs(window.Controls)do if c.Options.FeatureOwner=='dragon_pose'and c.Options.FeatureKey=='enabled'then c:Set(false,true)end end end
    if f=='bounty'then
@@ -227,7 +244,8 @@ return function(runtime,window,config)
    elseif key=='status'then local s=m.GetSession();window:Notify('Bounty',string.format('%s · net %s',m.State.Running and 'Running'or'Stopped',tostring(s.Net or s.NetChange or 0)))
    elseif key=='Team'then m.SetTeam(value)else m.SetOption(key,value)end
   elseif f=='tiki'then
-   if key=='weapon'then m.SetWeapon(value)
+   if key=='AutoV4'then m.SetAutoV4(value)
+   elseif key=='weapon'then m.SetWeapon(value)
    elseif key=='status'then window:Notify('Tiki Kaitun',m:GetStats())
    elseif key=='diagnostics'then window:Notify('Arena',game:GetService('HttpService'):JSONEncode(m:GetBreakableDiagnostics()):sub(1,400))
    elseif key=='save'then local ok,msg=m.SaveWebhook(m.Config.WebhookURL,m.Config.WebhookIntervalMinutes);assert(ok,msg);m:SaveSettings()

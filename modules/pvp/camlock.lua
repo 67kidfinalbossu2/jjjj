@@ -227,6 +227,7 @@ function Camlock.SetEnabled(state)
     _G.DarlingX_CamlockEnabled = Camlock.Enabled
 
     local ew = _G.DarlingX_ExtraWidgets
+    if not ew and Camlock.Enabled then ew=RequireModule("modules/pvp/extra_widgets.lua")end
     if ew and ew.SetCamlockWidgetVisible then
         pcall(ew.SetCamlockWidgetVisible, Camlock.Enabled)
     end

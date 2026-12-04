@@ -92,7 +92,7 @@ local cfg = {
     WebhookEnabled = true,
     WebhookURL = "",
     WebhookIntervalMinutes = 60,
-    AutoV4 = false,
+    AutoV4 = true,
     ESPNPCs = false,
     ESPBoss = false,
     AntiAFK = true,
@@ -109,7 +109,7 @@ if type(resume) == "table" and type(resume.Config) == "table" then
     end
     cfg.TweenSpeed = math.max(100, math.min(300, cfg.TweenSpeed))
     resumeEnabled=cfg.Enabled
-    cfg.Enabled, cfg.AutoV4, cfg.ESPNPCs, cfg.ESPBoss = false, false, false, false
+    cfg.Enabled, cfg.ESPNPCs, cfg.ESPBoss = false, false, false
 end
 local ctx={Summon={NextLoad=0,NextShot=0},Safety={},Report={Queue={},NextAt=0,Generation=0}}
 ctx.Continue=type(resume)=="table"and resume.StatsVersion==2 and type(resume.Stats)=="table"
@@ -272,23 +272,28 @@ local function awakeningRemote()
 end
 
 local function setAutoV4(enabled)
-    cfg.AutoV4 = enabled and state.Alive or false
+    local active=enabled and state.Alive and cfg.Enabled and cfg.AutoV4
     v4Generation = v4Generation + 1
     local generation = v4Generation
     cancelThread(v4Thread)
     v4Thread = nil
-    state.V4Status = cfg.AutoV4 and "Waiting for Awakening" or "Off"
-    if not cfg.AutoV4 then return end
+    state.V4Status = active and "Waiting for full V4 charge" or "Off"
+    if not active then return end
     v4Thread = task.spawn(function()
-        while state.Alive and cfg.AutoV4 and generation == v4Generation do
+        local nextActivation=0
+        while state.Alive and cfg.Enabled and cfg.AutoV4 and generation == v4Generation do
             local char = character()
             local remote = char and awakeningRemote()
             local energy=char and char:FindFirstChild("RaceEnergy")
             local transformed=char and char:FindFirstChild("RaceTransformed")
             local ready=energy and energy.Value>=1 and not(transformed and transformed.Value==true)
-            if remote and ready then
+            local events=RS:FindFirstChild('Events')
+            local activation=events and events:FindFirstChild('ActivateRaceV4')
+            local native=activation and activation:IsA('BindableEvent')
+            if (native or remote) and ready and os.clock()>=nextActivation then
+                nextActivation=os.clock()+2
                 state.V4Status = "Requesting activation"
-                local ok, result = pcall(function() return remote:InvokeServer(true) end)
+                local ok, result = pcall(function()if native then activation:Fire()else return remote:InvokeServer(true)end end)
                 if generation ~= v4Generation or not state.Alive then return end
                 state.V4Status = ok and "Request sent; waiting for server readiness"
                     or ("Request failed: " .. tostring(result))
@@ -1945,7 +1950,7 @@ function ctx.SetFarming(value)
     local _,_,root=character()
     state.TravelToTiki=root and(root.Position-tikiEntry).Magnitude>2500 or false
     nextSweep,sweepUntil,nextEyeRead=0,0,0
-    setAutoV4(false);fast.MaintainBuso()
+    setAutoV4(cfg.AutoV4);fast.MaintainBuso()
     if ctx.UI then ctx.UI:Refresh()end
 end
 function ctx.SetWeapon(value)
@@ -1972,6 +1977,8 @@ end
 ctx.UI={Log=function(_,message)if AutomationLog then AutomationLog('INFO',message)end end,Refresh=function()end,Destroy=function()end}
 controller.UI=ctx.UI;window=ctx.UI
 masterToggle={Set=function(_,value)ctx.SetFarming(value)end}
+controller.CanStart=detectThirdSea
+controller.SetAutoV4=function(value)cfg.AutoV4=value==true;setAutoV4(cfg.AutoV4)end
 controller.SetEnabled=ctx.SetFarming;controller.SetWeapon=ctx.SetWeapon;controller.SaveWebhook=ctx.SaveWebhook
 connections[#connections + 1] = Scope:Connect(player.CharacterAdded,function()
     restorePhysics()
@@ -2100,7 +2107,7 @@ state.ResumeStatus = queueFunction() and "Executor queue support detected" or "N
 if type(resume) == "table" and type(resume.Config) == "table" then
     -- Some UI constructors invoke callbacks; restore saved values once construction finishes.
     for key, value in pairs(resume.Config) do
-        if type(cfg[key]) == type(value) and key ~= "Enabled" and key ~= "AutoV4" and key ~= "ESPNPCs" and key ~= "ESPBoss" then
+        if type(cfg[key]) == type(value) and key ~= "Enabled"  and key ~= "ESPNPCs" and key ~= "ESPBoss" then
             cfg[key] = value
         end
     end

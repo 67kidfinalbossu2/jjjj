@@ -897,7 +897,7 @@ writeRunIntent(STATE.Running)
 if teleportBootstrapQueued then return true end
 local queue=queue_on_teleport or queueonteleport or(syn and syn.queue_on_teleport)or(fluxus and fluxus.queue_on_teleport)
 if type(queue)~='function'then recordLog('Hop','Automatic reload requires teleport queue support.');return false end
-local script="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeBounty=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/wintersoul002x/justme/main/Loader.lua'))()"
+local script="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeBounty=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()"
 local ok,reason=pcall(queue,script)
 if ok then teleportBootstrapQueued=true;recordLog('Hop','Sweet Bounty queued to reload and resume in the destination server.')
 else recordLog('Hop','Could not queue automatic reload: '..tostring(reason))end

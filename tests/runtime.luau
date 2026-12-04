@@ -18,6 +18,9 @@ function Runtime.new(options)
         function s:Wait() return coroutine.yield() end
         return s
     end
+    env.Random={new=function()
+        return {NextNumber=function(_,a,b)if a==nil then return math.random()end;return a+math.random()*((b or 1)-a)end,NextInteger=function(_,a,b)return math.random(a,b)end}
+    end}
     env.task={}
     function env.task.spawn(fn,...)
         local thread=type(fn)=='thread' and fn or coroutine.create(fn)

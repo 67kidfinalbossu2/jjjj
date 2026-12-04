@@ -231,7 +231,7 @@ local function stickToTarget(myHRP, myHum, targetPos)
 
     myHRP.AssemblyLinearVelocity = Vector3.zero
     myHRP.AssemblyAngularVelocity = Vector3.zero
-    myHRP.CFrame = CFrame.lookAt(dest, targetPos)
+    myHRP.CFrame = CFrame.lookAt(dest, targetPos, Vector3.new(0, 0, -1))
 
     local cam = workspace.CurrentCamera
     if cam then
@@ -496,6 +496,26 @@ pickNextGlobalTarget=function()
     end
     return destination.Island
 end
+-- Read the same native skill cooldown bar used by the supplied movement engine.
+local originalSequence=executeTpWithF
+executeTpWithF=function(target)
+    local tool=findToolByKeywords({'gravity'})
+    local pg=LocalPlayer:FindFirstChildOfClass('PlayerGui')
+    local main=pg and pg:FindFirstChild('Main');local skills=main and main:FindFirstChild('Skills')
+    local panel=tool and skills and skills:FindFirstChild(tool.Name)
+    if tool and skills and not panel then
+        local wanted=tool.Name:lower():gsub('[^%w]','')
+        for _,child in ipairs(skills:GetChildren())do
+            local actual=child.Name:lower():gsub('[^%w]','')
+            if actual==wanted or actual==wanted..wanted or wanted==actual..actual then panel=child;break end
+        end
+    end
+    local entry=panel and panel:FindFirstChild('F');local bar=entry and entry:FindFirstChild('Cooldown')
+    if bar and bar:IsA('GuiObject')and bar.Visible~=false and(math.abs(bar.Size.X.Scale)>.002 or math.abs(bar.Size.X.Offset)>1)then
+        phase='Waiting for Gravity F cooldown';return
+    end
+    return originalSequence(target)
+end
 local originalHop=doServerHop
 doServerHop=function()
     if destination.Mode=='Automatic'then return originalHop()end
@@ -515,14 +535,16 @@ function api.SetIsland(frame,name)
     destination.Island={Name='Island: '..name,Character=character,FindFirstChild=function()return nil end}
     selectionChanged()
 end
+function api.CanStart()
+    if not findToolByKeywords({'gravity'})then return false,'Gravity fruit is not in your character or backpack.'end
+    if destination.Mode=='Player'then
+        local selected=Players:FindFirstChild(destination.Player)
+        if not selected or selected==LocalPlayer then return false,'Choose a player currently in this server.'end
+    elseif destination.Mode=='Island'and not destination.Island then return false,'Choose a Gravity island.'end
+    return true
+end
 function api.SetEnabled(enabled)
-    if enabled then
-        assert(findToolByKeywords({'gravity'}),'Gravity fruit is not in your character or backpack.')
-        if destination.Mode=='Player'then
-            local selected=Players:FindFirstChild(destination.Player)
-            assert(selected and selected~=LocalPlayer,'Choose a player currently in this server.')
-        elseif destination.Mode=='Island'then assert(destination.Island,'Choose a Gravity island.')end
-    end
+    if enabled then local ok,reason=api.CanStart();assert(ok,reason)end
     if enabled then lastError=nil;phase='Waiting for target'end
     setTpEnabled(enabled)
 end

@@ -57,10 +57,10 @@ for _,panel in ipairs({storageSkin,gachaSkin})do
  panel.DragHandle.InputBegan:Fire(touch);touch.Position=e.Vector3.new(100,oldY,0)
  rt.Services.UserInputService.InputChanged:Fire(touch);rt.Services.UserInputService.InputEnded:Fire(touch)
  assert(main.Position.Y.Offset<oldY,'Fruit panels must drag upward on touch')
- assert(main.Size.Y.Offset<=520 and main.Size.X.Offset<=354,'Phone fruit panels must be compact')
+ assert(main.Size.Y.Offset<=420 and main.Size.X.Offset<=340,'Phone fruit panels must be compact')
 end
-storageSkin.Ref.Minimize.MouseButton1Click:Fire();assert(not storageSkin.Ref.Body.Visible and storageSkin.Ref.Main.Size.Y.Offset==72)
-storageSkin.Ref.Minimize.MouseButton1Click:Fire();assert(storageSkin.Ref.Body.Visible and storageSkin.Ref.Main.Size.Y.Offset>72)
+storageSkin.Ref.Minimize.MouseButton1Click:Fire();assert(not storageSkin.Ref.Body.Visible and storageSkin.Ref.Main.Size.Y.Offset==56)
+storageSkin.Ref.Minimize.MouseButton1Click:Fire();assert(storageSkin.Ref.Body.Visible and storageSkin.Ref.Main.Size.Y.Offset>56)
 local beforeQty=qty;storageSkin.Rows[1].Plus.MouseButton1Click:Fire();assert(qty==beforeQty+1,'The redesigned plus button must retain its original callback')
 w:SetTheme('Rose');assert(gui:FindFirstChild('WinterSoulFruitWindow').BackgroundColor3==w.Palette.shade)
 print('PASS redesigned original fruit windows: responsive bounds, centered quantities, footer clearance, minimize and themes')

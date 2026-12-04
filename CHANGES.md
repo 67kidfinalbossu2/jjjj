@@ -175,3 +175,12 @@ The loader and local entry now use the separately cached snowflake PNG for parti
 Manual Gravity travel now accepts a living selected player even when hunting protection flags are present. Automatic targeting retains the supplied protection filters. The input adapter releases focused text fields before F, reports rejected native key calls, and disables/reconciles the feature before it can teleport without a working F press. Gravity status reports the current local input phase or error. The supplied F sequence, hold durations and Heartbeat body still pass the original-source checks; manual filtering and input diagnostics are integration adaptations, not claims of identical overall behavior.
 
 27 local suites pass and 91 production sources compile. The added effects_state fixture advances tween goals over time and checks intermediate minimize/restore opacity and scale, repeating particle movement, interrupted transitions, old-profile repair, reset isolation and new explicit Off persistence. Gravity checks cover protected manual travel versus automatic filtering, releasing UI focus and rejected F input without bare movement. Public native teleport acceptance remains unverified. The sandbox denied creating a listening socket, and the browser reported connection refused at 127.0.0.1:8768; no browser screenshot or live visual verification is claimed for this revision.
+
+
+## Full audit and new repository — 2026-12-04
+
+Reviewed aim setup/lock state, shared toggles/actions, movement ownership, Bounty activation, Tiki V4 and mobile auxiliary UI. Added native Mouse aim capability handling, idempotent adaptation and restoration, separate camlock master/acquire behavior, honest failed-control state, finite Gravity orientation, native cooldown gating and tracker/automation handoff. Invalid starts preserve the current movement owner. Supplied attack/cast spans remain checked.
+
+Restored farming-owned Tiki Auto V4 with charge/transformation checks and bounded retries. Exposed Dragon Z hold. Reduced mobile pose/player/fruit overlays and corrected the missing expand icon. Integrated the provided nine-second anime scene without loading caption/progress and with a transparent white Skip button; completion, skip, minimize, reduced motion and unload own all temporary work.
+
+Production entry and teleport continuations now target 67kidfinalbossu2/jjjj. Current documentation is rewritten around the actual implementation and validation limits. 30 local suites pass and 92 production sources compile. See AUDIT.md and VALIDATION.md.

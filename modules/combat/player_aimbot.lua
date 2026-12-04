@@ -52,9 +52,13 @@ end
 
 function PlayerAimbot.enable()
     local core = getCore()
-    if not core then return false end
+    assert(core,"Aim core could not be loaded.")
     core.PlayerAimEnabled = true
     core.startLoop()
+    if not core.IsHooked then
+        core.PlayerAimEnabled=false;core.stopLoop()
+        error(core.HookStatus or 'Aim hooks are unavailable.',0)
+    end
     return true
 end
 

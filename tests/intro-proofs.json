@@ -1,0 +1,26 @@
+[
+  {
+    "Name": "Geometry",
+    "Start": "local core = {",
+    "End": "local function strike",
+    "SHA256": "a5e8ed2eb216dba4811a45ce537759562b1aa9e838905f9ff1cff692e104be6b"
+  },
+  {
+    "Name": "Eye cut-in",
+    "Start": "local band = frame",
+    "End": "local chars = {}",
+    "SHA256": "a2abf99c4fb06c7c237838d72c387a9309e98dd85d1b23f51b96eac5c5476adb"
+  },
+  {
+    "Name": "Timeline",
+    "Start": "local events = {",
+    "End": "local DURATION = 9",
+    "SHA256": "7b751b9b50b90936379f32241ba6445f60fc9e9b50ff03d883a19a8457668d94"
+  },
+  {
+    "Name": "Frame update",
+    "Start": "local function update(dt)",
+    "End": "connection = RunService.RenderStepped",
+    "SHA256": "fb01f7cad9ea1d7d4af519e75e5bd690c534034014ece9666f76d7b55505118a"
+  }
+]

@@ -19,7 +19,7 @@
         "bytes": 2986
       }
     ],
-    "moduleSha256": "0d8bb8e46ff58c6beeba653b970bbd090ced61023d2c3ac257ee452f8d71c753"
+    "moduleSha256": "f63ce3d2c7f15c629c9f0ff00ec0b100a0c2a15a8248fd4c47db4fa4df4cd1c4"
   },
   "pain": {
     "sha256": "edc0d820bd98d0f1485205d41b21c9fac3f6befddd7c50c48d4c14559b3a49a8",
@@ -41,7 +41,7 @@
         "bytes": 5110
       }
     ],
-    "moduleSha256": "58b1e849de186d1941987d97a2f3ed127e4abbddb1f21db39263031c56f1c59a"
+    "moduleSha256": "1f391843908b168ca390aafab0864aa1f4601c08a826c8557ff3e7d9b4ac69bf"
   },
   "buddha": {
     "sha256": "1083e0870e10a609b2b4cb8ad9d249a0a430e79ecd0e178a061d051ba03776ce",
@@ -142,5 +142,17 @@
     "bytes": 6990,
     "moduleSha256": "b74eb6a74d1222807234b4c54c7d54dea047c5c0bc4f42a6ecc02c8f6a1d8a8d",
     "integration": "Adapted to native controls, lifecycle ownership and the documented fixes; not a claim of byte-identical logic."
+  },
+  "entrance": {
+    "sha256": "a339184362c833242927fa19042fba26359d6a9d0b2f82d61355c73b4c59dbf9",
+    "bytes": 25170,
+    "moduleSha256": "df979efa5386d2682f738abc426b61b6309dce1b16118056af488216f7d1bc58",
+    "adaptations": [
+      "Winter Soul branding",
+      "Remove loading caption and progress bar",
+      "Transparent white Skip",
+      "Owned task/tween/render/GUI cleanup"
+    ],
+    "proofs": "tests/intro-proofs.json"
   }
 }

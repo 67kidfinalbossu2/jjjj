@@ -190,6 +190,7 @@ function Tracker.CreateWidget()
     if trackerGui then trackerGui:Destroy()end
     trackerGui=WinterSoulWindow:CreateWidget({Id='Tracker',Label='Tracker',Type='Toggle',Default=Tracker.StickEnabled,Callback=function(value)
         if value and _G.WinterSoulPulseTracker then _G.WinterSoulPulseTracker.SetEnabled(false)end
+        if value and _G.WinterSoulClaimMovement then _G.WinterSoulClaimMovement()end
         Tracker.StickEnabled=value
         if value then startTrackingLoop()else stopTracker()end
     end})

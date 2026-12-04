@@ -70,6 +70,7 @@ end
 function api.SetEnabled(value)
  value=value==true
  if value==api.Enabled then sync(value);return end
+ if value and _G.WinterSoulClaimMovement then _G.WinterSoulClaimMovement()end
  generation+=1;api.Enabled=value
  if timer then task.cancel(timer);timer=nil end
  release();api.Target=nil;nextScan=0

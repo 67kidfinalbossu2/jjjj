@@ -34,7 +34,7 @@ function api.Attach(ref)
   o.ClipsDescendants=true;bind(o,'PlaceholderColor3','muted')
   if not o:FindFirstChildOfClass('UIPadding')then local p=Instance.new('UIPadding',o);p.PaddingLeft=UDim.new(0,12);p.PaddingRight=UDim.new(0,12)end
  end
- main.Name='WinterSoulFruitWindow';main.Active=true;main.ClipsDescendants=true;main.AnchorPoint=Vector2.zero
+ main.Name='WinterSoulFruitWindow';main.Active=true;main.Draggable=false;main.ClipsDescendants=true;main.AnchorPoint=Vector2.zero
  surface(main,28,'shade',.07)
  local line=main:FindFirstChildOfClass('UIStroke')or Instance.new('UIStroke',main)
  bind(line,'Color','line');line.Transparency=.64;line.Thickness=1
@@ -45,7 +45,7 @@ function api.Attach(ref)
  button(ref.Close);button(ref.Minimize);ref.Close.TextTransparency=1;ref.Minimize.TextTransparency=1
  local closeIcon=window:_icon(ref.Close,'x',9,9,18)
  local minusIcon=window:_icon(ref.Minimize,'minus',9,9,18)
- local plusIcon=window:_icon(ref.Minimize,'plus',9,9,18);plusIcon.Visible=false
+ local plusIcon=window:_text(ref.Minimize,'Expand','+',9,7,18,20,19,medium);plusIcon.TextXAlignment=Enum.TextXAlignment.Center;plusIcon.Visible=false
  field(ref.Search);ref.Search.TextXAlignment=Enum.TextXAlignment.Left;ref.Search.PlaceholderText='Search fruits'
  text(ref.Status,11,'muted');ref.Status.TextWrapped=true;ref.Status.TextYAlignment=Enum.TextYAlignment.Center
  ref.Scroll.ScrollBarThickness=3;ref.Scroll.ScrollBarImageTransparency=.4;ref.Scroll.ClipsDescendants=true
@@ -120,9 +120,10 @@ function api.Attach(ref)
   local inset=game:GetService('GuiService'):GetGuiInset()
   local top=math.max(12,inset.Y+8,(game:GetService('UserInputService').TouchEnabled and viewport.Y<520)and 48 or 0)
   local touch=game:GetService('UserInputService').TouchEnabled
-  local width=math.max(272,math.min(touch and 410 or(ref.Kind=='storage'and 560 or 620),viewport.X-(touch and 40 or 24)))
-  local height=math.max(240,math.min(touch and 480 or 620,viewport.Y-top-(touch and 24 or 12)))
-  local minimized=not body.Visible;local h=minimized and 72 or height
+  local width=math.max(240,math.min(touch and math.min(340,viewport.X*.8)or(ref.Kind=='storage'and 560 or 620),viewport.X-24))
+  local height=math.max(220,math.min(touch and(viewport.Y<520 and 280 or math.min(420,viewport.Y*.62))or 620,viewport.Y-top-20))
+  local headerHeight=touch and 56 or 72
+  local minimized=not body.Visible;local h=minimized and headerHeight or height
   if touch and self.Viewport~=viewport then self.Placed=false end;self.Viewport=viewport
   local x=self.Placed and(main.Position.X.Scale*viewport.X+main.Position.X.Offset)or(viewport.X-width)/2
   local y=self.Placed and(main.Position.Y.Scale*viewport.Y+main.Position.Y.Offset)or(touch and top+8 or math.max(top,(viewport.Y-height)/2))
@@ -130,11 +131,11 @@ function api.Attach(ref)
   self.Placed=true;self.Width=width;self.Height=h
   if self.LastWidth==width and self.LastHeight==height and self.LastMinimized==minimized then layingOut=false;return end
   self.LastWidth=width;self.LastHeight=height;self.LastMinimized=minimized
-  rect(handle,0,0,width-108,72)
-  rect(ref.Title,60,4,width-166,62);subtitle.Visible=false;ref.Title.Active=true
-  rect(ref.Close,width-56,20,36,36);rect(ref.Minimize,width-100,20,36,36)
+  rect(handle,0,0,width-108,headerHeight)
+  rect(ref.Title,60,4,width-166,headerHeight-10);subtitle.Visible=false;ref.Title.Active=true
+  rect(ref.Close,width-56,touch and 10 or 20,36,36);rect(ref.Minimize,width-100,touch and 10 or 20,36,36)
   minusIcon.Visible=not minimized;plusIcon.Visible=minimized
-  rect(body,0,74,width,height-74)
+  rect(body,0,headerHeight+2,width,height-headerHeight-2)
   local narrow=width<460
   rect(ref.Search,20,10,width-(ref.Kind=='storage'and 170 or 154),40)
   local start=66
@@ -152,24 +153,25 @@ function api.Attach(ref)
    end
    local cardWidth=width-44
    for _,row in ipairs(rows)do
-    row.Root.Size=UDim2.new(1,-4,0,narrow and 108 or 72)
+    row.Root.Size=UDim2.new(1,-4,0,narrow and(touch and 92 or 108)or 72)
     rect(row.Icon,14,12,44,44)
     rect(row.Name,72,9,narrow and cardWidth-90 or cardWidth-294,24)
     rect(row.Info,72,34,narrow and cardWidth-90 or cardWidth-294,18)
-    local x=narrow and 14 or cardWidth-212;local y=narrow and 64 or 18
+    local x=narrow and 14 or cardWidth-212;local y=narrow and(touch and 54 or 64)or 18
     rect(row.Minus,x,y,34,34);rect(row.Quantity,x+42,y,52,34);rect(row.Plus,x+102,y,34,34);rect(row.Reset,x+144,y,54,34)
    end
   else
    rect(ref.Random,width-122,10,102,40)
    local available=width-40;local columns=math.max(2,math.floor((available+12)/132));local cell=(available-12*(columns-1))/columns
-   ref.Grid.CellSize=U(cell,156)
+   ref.Grid.CellSize=U(cell,touch and 132 or 156)
    for _,card in ipairs(rows)do
-    rect(card.Icon,(cell-80)/2,12,80,80);rect(card.Name,10,101,cell-20,22);rect(card.Rarity,10,126,cell-20,18)
+    local iconSize=touch and 60 or 80
+    rect(card.Icon,(cell-iconSize)/2,12,iconSize,iconSize);rect(card.Name,10,touch and 80 or 101,cell-20,22);rect(card.Rarity,10,touch and 105 or 126,cell-20,18)
     rect(card.Badge,cell-38,10,28,18)
    end
   end
-  rect(ref.Scroll,20,start,width-40,math.max(44,height-74-start-50))
-  rect(ref.Status,20,height-74-44,width-40,38)
+  rect(ref.Scroll,20,start,width-40,math.max(44,height-headerHeight-2-start-50))
+  rect(ref.Status,20,height-headerHeight-2-44,width-40,38)
   layingOut=false
  end
  function self:Show()

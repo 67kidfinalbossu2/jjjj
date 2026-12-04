@@ -50,9 +50,13 @@ end
 
 function NPCAimbot.enable()
     local core = getCore()
-    if not core then return false end
+    assert(core,"Aim core could not be loaded.")
     core.NPCAimEnabled = true
     core.startLoop()
+    if not core.IsHooked then
+        core.NPCAimEnabled=false;core.stopLoop()
+        error(core.HookStatus or 'Aim hooks are unavailable.',0)
+    end
     return true
 end
 

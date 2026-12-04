@@ -13,7 +13,7 @@ local function choice(n,f,k,values,index)return item('Dropdown',n,f,k,nil,{Optio
 local function input(n,f,k,d)return item('Input',n,f,k,d or '',{Placeholder='Enter a value'})end
 local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Dragon pose','dragon_pose','enabled'),
- toggle('Dragon target','dragon','panel'),item('Input','Dragon selected player','dragon','target','None',{Hidden=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),
+ toggle('Dragon target','dragon','panel'),item('Input','Dragon selected player','dragon','target','None',{Hidden=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),slider('Dragon Z hold','dragon','hold',1.5,.1,5,.1),
  choice('Gravity destination','gravity','mode',{'Automatic','Player','Island'}),
  item('Dropdown','Gravity player','gravity','player',nil,{Options={'None'},LivePlayers=true}),
  choice('Gravity sea','gravity','sea',{'Sea 1','Sea 2','Sea 3'}),
@@ -30,7 +30,7 @@ local bounty={Id='AutoBounty',Name='Auto Bounty',Controls={
  toggle('Resume bounty after hop','bounty','ResumeAfterHop',true),toggle('Bounty webhook','bounty','WebhookEnabled'),input('Bounty webhook URL','bounty','WebhookURL'),slider('Bounty report interval','bounty','WebhookInterval',300,60,3600,60),button('Send bounty report','bounty','report'),
 }}
 local tiki={Id='TikiKaitun',Name='Tiki Kaitun',Controls={
- toggle('Tiki Kaitun','tiki','enabled'),choice('Tiki weapon','tiki','weapon',{'Sword','Melee','Blox Fruit','Gun'}),slider('Tiki travel speed','tiki','TweenSpeed',250,100,300,10),
+ toggle('Tiki Kaitun','tiki','enabled'),toggle('Tiki Auto V4','tiki','AutoV4',true),choice('Tiki weapon','tiki','weapon',{'Sword','Melee','Blox Fruit','Gun'}),slider('Tiki travel speed','tiki','TweenSpeed',250,100,300,10),
  button('Tiki status','tiki','status'),button('Arena diagnostics','tiki','diagnostics'),toggle('Tiki webhook','tiki','WebhookEnabled'),input('Tiki webhook URL','tiki','WebhookURL'),slider('Tiki report minutes','tiki','WebhookIntervalMinutes',60,1,1440),button('Save Tiki settings','tiki','save'),
 }}
 for _,tab in ipairs(catalog)do
@@ -120,7 +120,7 @@ for _,entry in ipairs(extras)do entry.Section=entry.Feature=='world_esp'and'Worl
 -- V4 controls and previews are removed, including their old saved flags.
 for _,tab in pairs(tabs)do
  local keep={};for _,entry in ipairs(tab.Controls)do
-  if entry.Feature~='v4_visual'and not entry.Name:lower():find('v4',1,true)and entry.Key~='v4'then keep[#keep+1]=entry end
+  if(entry.Feature=='tiki'and entry.Key=='AutoV4')or(entry.Feature~='v4_visual'and not entry.Name:lower():find('v4',1,true)and entry.Key~='v4')then keep[#keep+1]=entry end
  end;tab.Controls=keep
 end
 local plainFOV={};for _,entry in ipairs(tabs.Aimbot.Controls)do if entry.Name~='FOV Color'then if entry.Name=='FOV Thickness'then entry.Default=1 end;plainFOV[#plainFOV+1]=entry end end;tabs.Aimbot.Controls=plainFOV

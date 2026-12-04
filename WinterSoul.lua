@@ -1,6 +1,6 @@
 -- Winter Soul · by Darling
 -- Native Roblox UI. The audio visualizer updates only during visible playback.
-local WinterSoul = { Version = "0.2.1" }
+local WinterSoul = { Version = "0.3.0" }
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
@@ -190,6 +190,7 @@ function Window:SetReducedMotion(enabled)
     self:_queueConfigSave()
     self.ReducedMotion=enabled==true
     local selector=self.FlagMap.Motion;if selector and selector:Get()==self.ReducedMotion then selector:Set(not self.ReducedMotion,true)end
+    if self.ReducedMotion and self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil;self.Main.GroupTransparency=self.Minimized and 1 or 0 end
     if self.ReducedMotion then for o,t in pairs(self.Tweens) do t:Cancel();for k,v in pairs(self.TweenGoals[o] or {}) do o[k]=v end;self.Tweens[o]=nil;self.TweenGoals[o]=nil end end
     if self.ReducedMotion and self.Intro and self.Intro.Visible then
         self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false
@@ -304,6 +305,19 @@ function Window:Notify(title,description)
 end
 function Window:ReplayEntrance()
     if self.Destroyed or self.Minimized then return end
+    if self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil end
+    if self.Options.IntroFactory and not self.ReducedMotion then
+        self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
+        self.Intro.Visible=false;self.Main.GroupTransparency=1
+        local ok,result=pcall(self.Options.IntroFactory,self,function()
+            if self.Destroyed or self.Minimized or self.EntranceVersion~=version then return end
+            self.Cinematic=nil;self.Main.Visible=true
+            self:_tween(self.Main,{GroupTransparency=0},.3)
+        end)
+        if ok then self.Cinematic=result
+        else self.Main.GroupTransparency=0;self:Notify('Intro',tostring(result):sub(1,160))end
+        return
+    end
     self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
     if self.ReducedMotion then self.Intro.Visible=false;self.Main.GroupTransparency=0;self.MainScale.Scale=self.LayoutScale or 1;return end
     self.Intro.Visible=true;self.Intro.GroupTransparency=1;self.IntroScale.Scale=.9;self.IntroIcon.Rotation=-28
@@ -357,6 +371,7 @@ function Window:CreateWidget(options)
         status.BackgroundTransparency=self.Type=='Action' and .25 or (self.Enabled and 0 or .65)
         stateLabel.Text=self.Enabled and 'ON'or'OFF'
         name.Text=self.BaseLabel..(self.Type=='Toggle'and(self.Enabled and ' · ON'or' · OFF')or'')
+        local border=root:FindFirstChildOfClass('UIStroke');if border then border.Thickness=self.Enabled and 1.5 or 1;border.Transparency=self.Enabled and .15 or .55 end
     end
     function widget:ApplyStyle()
         local side=self.Window.WidgetSize or 56;local shape=self.Window.WidgetShape or 'Circle'
@@ -379,7 +394,8 @@ function Window:CreateWidget(options)
     widget.Toggle=function(me)me:Set(not me.Enabled)end
     function widget:TriggerAction()
         if self.Destroyed then return end
-        if self.Control and self.Control.Options then safe(self.Control.Options.Callback)else safe(options.Callback)end
+        if self.Control and self.Control.Get and self.Control.Set then self.Control:Set(not self.Control:Get())
+        elseif self.Control and self.Control.Options then safe(self.Control.Options.Callback)else safe(options.Callback)end
         self.Window:_tween(root,{BackgroundTransparency=.4},.12)
         self.Window:_later(.14,function()if not self.Destroyed then self.Window:_tween(root,{BackgroundTransparency=.16},.2)end end)
     end
@@ -454,10 +470,15 @@ function Window:CreateFloatingList(options)
     function panel:Layout()
         local viewport=Workspace.CurrentCamera.ViewportSize
         local topInset=game:GetService('GuiService'):GetGuiInset();local top=math.max(12,topInset.Y+8)
-        root.Size=U(250,math.max(160,math.min(440,viewport.Y-top-12)))
+        local touch=UIS.TouchEnabled
+        local width=math.min(touch and 228 or 250,viewport.X-24)
+        local height=math.max(120,math.min(touch and(viewport.Y<520 and 220 or 320)or 440,viewport.Y-top-20))
+        root.Size=U(width,height)
+        header:FindFirstChild('Close list').Position=U(width-46,9)
+        header:FindFirstChild('ListTitle').Size=U(width-74,52)
         local position=root.Position
-        local x=self.Placed and position.X.Offset or viewport.X-262;local y=self.Placed and position.Y.Offset or math.max(top,48)
-        root.Position=U(clamp(x,8,math.max(8,viewport.X-258)),clamp(y,top,math.max(top,viewport.Y-root.Size.Y.Offset-8)));self.Placed=true
+        local x=self.Placed and position.X.Offset or viewport.X-width-12;local y=self.Placed and position.Y.Offset or math.max(top,48)
+        root.Position=U(clamp(x,8,math.max(8,viewport.X-width-8)),clamp(y,top,math.max(top,viewport.Y-height-8)));self.Placed=true
     end
     self:_connect(header.InputBegan,function(input)
         if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
@@ -476,6 +497,7 @@ end
 function Window:SetMinimized(minimized)
     if self.Minimized==minimized then return end
     self.Minimized=minimized
+    if minimized and self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil end
     self:_refreshSnowfall()
     self:_endSliderDrag();self.NavDrag=nil;self.Drag=nil;self.DragConsumed=false
     if minimized then self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false end
@@ -610,6 +632,7 @@ function Window:Destroy()
     self:_endSliderDrag();self:ClearWidgets()
     for _,panel in pairs(table.clone(self.FloatingLists or {}))do panel:Destroy()end
     self.Destroyed=true
+    if self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil end
     for i=#self.Cleanups,1,-1 do safe(self.Cleanups[i]) end;table.clear(self.Cleanups)
     for _,c in ipairs(self.Connections) do c:Disconnect() end
     for _,t in pairs(self.Tweens) do t:Cancel() end
@@ -719,9 +742,17 @@ local function register(page,options,kind,row,initial)
     w.Controls[#w.Controls+1]=control
     function control:_change(value,silent)
         if self.Value==value then return end
+        local previous=self.Value
         self.Value=value;if options.Flag then w.Flags[options.Flag]=value end
         if self.Refresh then self.Refresh() end
-        if not silent then safe(options.Callback,value) end
+        if not silent and options.Callback then
+            local ok,result=pcall(options.Callback,value)
+            if not ok or result==false then
+                self.Value=previous;if options.Flag then w.Flags[options.Flag]=previous end
+                if self.Refresh then self.Refresh()end
+                if not ok then w:Notify(options.Name,tostring(result):sub(1,170))end
+            end
+        end
         for _,widget in pairs(w.Widgets or {})do if widget.Control==self then widget:Refresh()end end
         w:_queueConfigSave()
     end
@@ -734,12 +765,14 @@ function Page:CreateToggle(options)
     local name=w:_text(row.Root,"Name",options.Name,18,12,250,27,16,medium)
     local desc=w:_text(row.Root,"Description",options.Description or "",18,41,250,28,12,nil,"muted");desc.TextWrapped=true;desc.TextYAlignment=Enum.TextYAlignment.Top
     local control=register(self,options,"Toggle",row,options.CurrentValue==true)
-    local button=w:_button(row.Root,"Toggle_"..options.Name,0,19,66,44,function() control:Set(not control.Value) end,"clear")
-    local track=w:_surface(button,"SwitchTrack",6,7,54,30,15,"field",.2)
-    local knob=w:_surface(track,"Knob",3,3,24,24,12,"white")
-    local check=w:_icon(knob,"check",6,6,12,C(40,50,34))
+    local button=w:_button(row.Root,"Toggle_"..options.Name,0,19,64,44,function() control:Set(not control.Value) end,"clear")
+    local track=w:_surface(button,"SwitchTrack",6,8,52,28,14,"field",.32)
+    local knob=w:_surface(track,"Knob",3,3,22,22,11,"white")
+    local check=w:_icon(knob,"check",5,5,12,C(40,50,34))
+    local outline=w:_border(track,.55)
     control.Refresh=function()
-        w:_tween(track,{BackgroundColor3=control.Value and w.Palette.toggle or w.Palette.switchOff,BackgroundTransparency=control.Value and 0 or .25},.2)
+        outline.Transparency=control.Value and .18 or .55
+        w:_tween(track,{BackgroundColor3=control.Value and w.Palette.toggle or w.Palette.switchOff,BackgroundTransparency=control.Value and .05 or .42},.2)
         w:_tween(knob,{Position=U(control.Value and 27 or 3,3)},.2);check.Visible=control.Value
     end
     function control:Set(value,silent) self:_change(value==true,silent) end
@@ -748,7 +781,7 @@ function Page:CreateToggle(options)
         local textWidth=math.max(80,width-108)
         local titleH=math.max(20,math.ceil(#options.Name*16*.56/textWidth)*20)
         local compact=not options.Description or options.Description==""
-        if compact then row.Height=math.max(62,titleH+24);name.Position=U(18,(row.Height-titleH)/2);desc.Visible=false
+        if compact then row.Height=math.max(58,titleH+22);name.Position=U(18,(row.Height-titleH)/2);desc.Visible=false
         else
             local descH=math.max(18,math.ceil(#options.Description*12*.58/textWidth)*17)
             row.Height=math.max(82,12+titleH+3+descH+12);name.Position=U(18,12);desc.Position=U(18,15+titleH);desc.Size=U(textWidth,descH);desc.Visible=true

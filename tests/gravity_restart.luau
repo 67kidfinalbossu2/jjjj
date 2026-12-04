@@ -22,14 +22,15 @@ gravity.AttachControl(control,function(v)synced=v end)
 local function beat()rt.Services.RunService.Heartbeat:Fire(.016)end
 control:Set(true);beat();e.advance(.16)
 assert(gravity.IsEnabled()and control:Get()and synced==true,'Original Gravity must remain On after teleport')
+for _,component in ipairs({root.CFrame:GetComponents()})do assert(component==component and math.abs(component)<math.huge,'Gravity must produce a finite destination rotation')end
 assert(w.Widgets.GravityTP.Type=='Toggle'and w.Widgets.GravityTP.Pill:FindFirstChild('OnOff').Text=='ON')
 e.advance(1.5);beat();e.advance(.16);assert(gravity.IsEnabled()and not keys[#keys].Down)
 local firstWidget=w.Widgets.GravityTP
 firstWidget.Pill.Activated:Fire();assert(not gravity.IsEnabled()and not control:Get())
 assert(firstWidget.Destroyed and w.Widgets.GravityTP==nil,'Off must remove the floating Gravity control')
 e.advance(1.5);control:Set(true);beat();e.advance(.16);assert(gravity.IsEnabled()and w.Widgets.GravityTP~=firstWidget)
-assert(control.Root:FindFirstChild('Toggle_Gravity TP').Size==e.UDim2.fromOffset(66,44))
-assert(control.Root:FindFirstChild('SwitchTrack',true).Size==e.UDim2.fromOffset(54,30))
+assert(control.Root:FindFirstChild('Toggle_Gravity TP').Size==e.UDim2.fromOffset(64,44))
+assert(control.Root:FindFirstChild('SwitchTrack',true).Size==e.UDim2.fromOffset(52,28))
 w:SetWidgetStyle('size',80);w:SetWidgetStyle('shape','Square')
 assert(w.Widgets.GravityTP.Pill.Size==e.UDim2.fromOffset(80,80))
 assert(w.Widgets.GravityTP.Pill:FindFirstChildOfClass('UICorner').CornerRadius.Offset==4)
@@ -47,6 +48,13 @@ gravity.SetIsland(e.CFrame.new(9000,90,100),'Next island')
 e.advance(.14);beat();e.advance(1.5);beat();e.advance(.16)
 assert(root.CFrame.Position.X==9000 and gravity.IsEnabled(),'Changing destination waits for the current F sequence')
 gravity.SetEnabled(false)
+local pg=player:FindFirstChildOfClass('PlayerGui');local skillsGui=obj('ScreenGui','Main',pg)
+local skills=obj('Frame','Skills',skillsGui);local panel=obj('Frame','Gravity-Gravity',skills);local f=obj('Frame','F',panel);local cooldown=obj('Frame','Cooldown',f)
+cooldown.Visible=true;cooldown.Size=e.UDim2.fromScale(1,1)
+e.advance(1.5);gravity.SetEnabled(true);local waitingKeys=#keys;beat();e.advance(.2)
+assert(#keys==waitingKeys and gravity.GetStatus().Phase=='Waiting for Gravity F cooldown','No new F sequence may start during native cooldown')
+cooldown.Size=e.UDim2.fromScale(0,1);beat();e.advance(.16);assert(#keys>waitingKeys)
+gravity.SetEnabled(false);skillsGui:Destroy()
 -- A protected player remains a valid manual travel destination; automatic hunting
 -- retains the original protection filters.
 local protected=obj('BoolValue','PvpDisabled',other.Character);protected.Value=true

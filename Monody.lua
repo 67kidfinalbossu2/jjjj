@@ -1,7 +1,7 @@
 -- Monody's actual control catalog rendered by Winter Soul.
 return function(Soul,images,catalog,runtimeFactory,options)
     options=options or {}
-    local w=Soul:CreateWindow({Name=game:GetService('Players').LocalPlayer.DisplayName,Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true})
+    local w=Soul:CreateWindow({Name=game:GetService('Players').LocalPlayer.DisplayName,Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true,IntroFactory=options.IntroFactory})
     w.Options.MigrateConfig=function(saved)
         -- Earlier resets saved all switches Off, including appearance preferences.
         -- Repair that legacy profile once; later explicit appearance choices persist.

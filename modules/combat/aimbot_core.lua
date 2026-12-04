@@ -11,7 +11,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
 local Camera = Workspace.CurrentCamera
 local Mouse = LocalPlayer and LocalPlayer:GetMouse()
+Scope:Connect(Workspace:GetPropertyChangedSignal("CurrentCamera"),function()Camera=Workspace.CurrentCamera end)
 
+local makeClosure=type(newcclosure)=="function"and newcclosure or function(fn)return fn end
+local hookedMouseModules=setmetatable({},{__mode="k"})
+local function readMetatable(object)
+    if type(getrawmetatable)=='function'then local ok,mt=pcall(getrawmetatable,object);if ok and type(mt)=='table'then return mt end end
+    local ok,mt=pcall(getmetatable,object);if ok and type(mt)=='table'then return mt end
+end
 local Core = {
     -- Master Toggles
     PlayerAimEnabled = false,
@@ -78,13 +85,14 @@ local SKILL_KEYS = { "Z", "X", "C", "V", "F", "TAP" }
 -- tool categorization
 function Core.getToolCategory(tool)
     if not tool or not tool:IsA("Tool") then return "Melee" end
-    pcall(function()
+    local categorized,category=pcall(function()
         local tip = string.lower(tool.ToolTip or "")
         if string.find(tip, "melee") then return "Melee" end
         if string.find(tip, "sword") then return "Sword" end
         if string.find(tip, "fruit") then return "Fruit" end
         if string.find(tip, "gun") then return "Gun" end
     end)
+    if categorized and category then return category end
     local name = string.lower(tool.Name)
 
     local gunNames = { "guitar", "rifle", "cannon", "gun", "slingshot", "kabucha", "bow" }
@@ -556,14 +564,17 @@ end
 -- metatable hooks
 function Core.installHooks()
     if Core.IsHooked then return end
-    Core.IsHooked = true
+    local installed=false
+    local gameMeta=readMetatable(game)
+    local originalIndex=gameMeta and gameMeta.__index
+    local originalNamecall=gameMeta and gameMeta.__namecall
 
     -- Hook 1: Mouse.__index (Hit, Target, UnitRay, Origin, Direction)
     local mouse = LocalPlayer and LocalPlayer:GetMouse()
     if mouse then
         local okHook, _ = pcall(function()
             local oldIndex
-            oldIndex = hookmetamethod(game, "__index", newcclosure(function(self, key)
+            oldIndex = hookmetamethod(game, "__index", makeClosure(function(self, key)
                 -- Fast-exit 1: Must be LocalPlayer mouse object
                 if self ~= mouse or (checkcaller and checkcaller()) then
                     return oldIndex(self, key)
@@ -581,7 +592,7 @@ function Core.installHooks()
                     local isSword = (Core.CurrentToolCategory == "Sword") or (Core.CurrentTool and (string.find(Core.CurrentTool.Name, "Sword") or string.find(Core.CurrentTool.Name, "Buddy")))
                     local tp = (isSword and Core.CurrentTargetRawPosition) or Core.CurrentTargetPosition or (target and target.Position) or Core.CurrentTargetRawPosition
                     if tp and (tp.X == tp.X) then
-                        local cam = Camera or Workspace.CurrentCamera
+                        local cam = Workspace.CurrentCamera or Camera
                         local cp = cam and cam.CFrame.Position or Vector3.zero
                         local diff = tp - cp
                         local dir = diff.Magnitude > 0.01 and diff.Unit or Vector3.new(0, 0, -1)
@@ -602,12 +613,14 @@ function Core.installHooks()
             end))
         end)
 
+        if okHook then installed=true end
         if not okHook then
-            local rawMt = getrawmetatable(game)
-            if rawMt then
+            local rawMt = readMetatable(game)
+            if rawMt and type(rawMt.__index)=="function"then
+                installed=true
                 local oldIndex = rawMt.__index
                 pcall(setreadonly, rawMt, false)
-                rawMt.__index = newcclosure(function(t, k)
+                rawMt.__index = makeClosure(function(t, k)
                     if t ~= mouse or (checkcaller and checkcaller()) then
                         return oldIndex(t, k)
                     end
@@ -623,7 +636,7 @@ function Core.installHooks()
                         local isSword = (Core.CurrentToolCategory == "Sword") or (Core.CurrentTool and (string.find(Core.CurrentTool.Name, "Sword") or string.find(Core.CurrentTool.Name, "Buddy")))
                         local tp = (isSword and Core.CurrentTargetRawPosition) or Core.CurrentTargetPosition or (target and target.Position) or Core.CurrentTargetRawPosition
                         if tp and (tp.X == tp.X) then
-                            local cam = Camera or Workspace.CurrentCamera
+                            local cam = Workspace.CurrentCamera or Camera
                             local cp = cam and cam.CFrame.Position or Vector3.zero
                             local diff = tp - cp
                             local dir = diff.Magnitude > 0.01 and diff.Unit or Vector3.new(0, 0, -1)
@@ -656,22 +669,33 @@ function Core.installHooks()
         if mouseModInstance then
             local ok, mouseMod = pcall(require, mouseModInstance)
             if ok and typeof(mouseMod) == "table" then
+                if hookedMouseModules[mouseMod]then installed=true;return end
                 local realStore = { Hit = rawget(mouseMod, "Hit"), Target = rawget(mouseMod, "Target") }
-                local mmt = getrawmetatable(mouseMod) or {}
+                local existingMeta=readMetatable(mouseMod)
+                if not existingMeta and getmetatable(mouseMod)~=nil then return end
+                local mmt = existingMeta or {}
+                if type(mmt)~="table"then return end
+                local priorIndex,priorNewIndex=mmt.__index,mmt.__newindex
+                local function originalValue(self,key)
+                    if realStore[key]~=nil then return realStore[key]end
+                    if type(priorIndex)=="function"then return priorIndex(self,key)elseif type(priorIndex)=="table"then return priorIndex[key]end
+                    return rawget(self,key)
+                end
                 pcall(setreadonly, mmt, false)
                 rawset(mouseMod, "Hit", nil)
                 rawset(mouseMod, "Target", nil)
-                mmt.__index = function(self, key)
+                local ourIndex,ourNewIndex
+                ourIndex = function(self, key)
                     local target = Core.CurrentTargetPart or _G.currentSilentAimTarget or _G.DarlingSilentAimTarget
-                    if (Core.PlayerAimEnabled or Core.NPCAimEnabled or _G.G_SilentAimSkill) and target then
+                    if (Core.PlayerAimEnabled or Core.NPCAimEnabled or Core.PlayerLockEnabled or Core.LockPlayer or _G.DarlingX_TargetLock or _G.G_SilentAimSkill) and target then
                         local activeKey = Core.CurrentSkillKey
                         if activeKey and Core.isKeyBlacklisted(Core.CurrentToolCategory, activeKey) then
-                            return realStore[key] or rawget(self, key)
+                            return originalValue(self,key)
                         end
                         local isSword = (Core.CurrentToolCategory == "Sword") or (Core.CurrentTool and (string.find(Core.CurrentTool.Name, "Sword") or string.find(Core.CurrentTool.Name, "Buddy")))
                         local tp = (isSword and Core.CurrentTargetRawPosition) or (target and target.Position) or Core.CurrentTargetPosition or Core.CurrentTargetRawPosition
                         if tp then
-                            local cam = Camera or Workspace.CurrentCamera
+                            local cam = Workspace.CurrentCamera or Camera
                             local cp = cam and cam.CFrame.Position or Vector3.zero
                             local diff = tp - cp
                             local dir = diff.Magnitude > 0.01 and diff.Unit or Vector3.new(0, 0, -1)
@@ -679,16 +703,23 @@ function Core.installHooks()
                             if key == "Target" then return target end
                         end
                     end
-                    return realStore[key] or rawget(self, key)
+                    return originalValue(self,key)
                 end
-                mmt.__newindex = function(self, key, value)
+                ourNewIndex = function(self, key, value)
                     if key == "Hit" or key == "Target" then
                         realStore[key] = value
-                    else
-                        rawset(self, key, value)
-                    end
+                    elseif type(priorNewIndex)=='function'then priorNewIndex(self,key,value)
+                    else rawset(self, key, value)end
                 end
-                setmetatable(mouseMod, mmt)
+                mmt.__index=ourIndex;mmt.__newindex=ourNewIndex
+                if not existingMeta then setmetatable(mouseMod, mmt)end
+                Scope.Hooks[#Scope.Hooks+1]=function()
+                    if type(setreadonly)=='function'then pcall(setreadonly,mmt,false)end
+                    if mmt.__index==ourIndex then mmt.__index=priorIndex end
+                    if mmt.__newindex==ourNewIndex then mmt.__newindex=priorNewIndex end
+                    rawset(mouseMod,'Hit',realStore.Hit);rawset(mouseMod,'Target',realStore.Target)
+                end
+                hookedMouseModules[mouseMod]=true;installed=true
                 pcall(setreadonly, mmt, true)
             end
         end
@@ -704,7 +735,7 @@ function Core.installHooks()
     if hookmetamethod then
         local ok, _ = pcall(function()
             local oldNamecall
-            oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+            oldNamecall = hookmetamethod(game, "__namecall", makeClosure(function(self, ...)
                 local method = getnamecallmethod()
                 local args = { ... }
 
@@ -723,7 +754,7 @@ function Core.installHooks()
                     isBlacklisted = true
                 end
 
-                if not isBlacklisted and (Core.LockPlayer or Core.PlayerAimEnabled or Core.NPCAimEnabled) and Core.CurrentTargetPart then
+                if not isBlacklisted and (Core.LockPlayer or Core.PlayerLockEnabled or _G.DarlingX_TargetLock or Core.PlayerAimEnabled or Core.NPCAimEnabled) and Core.CurrentTargetPart then
                     if Core.CurrentToolCategory == "Gun" then
                         return oldNamecall(self, unpack(args))
                     end
@@ -752,12 +783,13 @@ function Core.installHooks()
     end
 
     if not okNamecall then
-        local rawMt = getrawmetatable(game)
-        if rawMt then
+        local rawMt = readMetatable(game)
+        if rawMt and type(rawMt.__namecall)=="function"and type(getnamecallmethod)=="function"then
+            installed=true
             local oldNamecall = rawMt.__namecall
             pcall(setreadonly, rawMt, false)
 
-            rawMt.__namecall = newcclosure(function(self, ...)
+            rawMt.__namecall = makeClosure(function(self, ...)
                 local method = getnamecallmethod()
                 local args = { ... }
 
@@ -776,7 +808,7 @@ function Core.installHooks()
                     isBlacklisted = true
                 end
 
-                if not isBlacklisted and (Core.LockPlayer or Core.PlayerAimEnabled or Core.NPCAimEnabled) and Core.CurrentTargetPart then
+                if not isBlacklisted and (Core.LockPlayer or Core.PlayerLockEnabled or _G.DarlingX_TargetLock or Core.PlayerAimEnabled or Core.NPCAimEnabled) and Core.CurrentTargetPart then
                     if Core.CurrentToolCategory == "Gun" then
                         return oldNamecall(self, unpack(args))
                     end
@@ -804,6 +836,17 @@ function Core.installHooks()
             pcall(setreadonly, rawMt, true)
         end
     end
+    if gameMeta then
+        local ownIndex,ownNamecall=gameMeta.__index,gameMeta.__namecall
+        Scope.Hooks[#Scope.Hooks+1]=function()
+            if type(setreadonly)=='function'then pcall(setreadonly,gameMeta,false)end
+            if ownIndex~=originalIndex and gameMeta.__index==ownIndex then gameMeta.__index=originalIndex end
+            if ownNamecall~=originalNamecall and gameMeta.__namecall==ownNamecall then gameMeta.__namecall=originalNamecall end
+            if type(setreadonly)=='function'then pcall(setreadonly,gameMeta,true)end
+        end
+    end
+    Core.IsHooked=installed or okNamecall
+    Core.HookStatus=Core.IsHooked and "Ready"or "No supported aim hook is available"
 end
 
 -- ============================================================================
@@ -920,7 +963,7 @@ local function updateTargetCycle()
     lastTargetScanTick = now
     local targetPart, predictedPos, targetChar = nil, nil, nil
 
-    if Core.PlayerAimEnabled then
+    if Core.PlayerAimEnabled or Core.PlayerLockEnabled or _G.DarlingX_TargetLock then
         targetPart, predictedPos, targetChar = resolvePlayerTarget(lpHRP)
         if targetPart then Core.CurrentTargetIsPlayer = true end
     end
