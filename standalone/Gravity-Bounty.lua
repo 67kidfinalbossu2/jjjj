@@ -1,10 +1,10 @@
--- Darling Gravity Bounty v0.1.0. Separate from Winter Soul.
+-- Darling Gravity Bounty v0.2.0.
 -- Native Gravity protocol adapted from the user-supplied RJR source.
 
 local function makeSettings()
 -- All distances are studs. Gravity uses the subsequently supplied RJR protocol.
 return {
-    Version = '0.1.0',
+    Version = '0.2.0',
     TweenDistance = 600, TweenSpeed = 300, MaxHorizontal = 30000,
     AttackRange = 60, ApproachDistance = 14,
     EquipDelay = 0.08, SettleTime = 0.25,
@@ -14,10 +14,12 @@ return {
     WaterMinY = 8, TargetOffset = 3.2,
     SkillHold = 0.1, SkillInterval = 0.25, M1Interval = 0.2,
     MinLevel = 0, MinBounty = 2500000, TeamCheck = true,
-    ScanInterval = 0.5, SkipDuration = 60, MaxTargetTime = 90,
+    ScanInterval = 0.15, SkipDuration = 60, MaxTargetTime = 90, NoDamageSeconds = 12,
     RetreatAt = 0.25, ReturnAt = 0.65, RetreatHeight = 650,
-    AutoHop = false, NoTargetSeconds = 20,
-    CameraAim = true, Prediction = 0.08,
+    AutoHop = true, NoTargetSeconds = 20, EmptyServerDelay = 0, ResumeAfterHop = true,
+    HopMinPlayers = 1, HopMaxPlayers = 12, HopMaxAttempts = 10,
+    IdleMinHeight = 650, IdleRiseDistance = 100, HopAscentSpeed = 200,
+    Aimbot = true, CameraAim = true, Prediction = 0.08,
     AutoBuso = true, AutoPvP = true,
     Categories = {Sword = true, Gun = true, Melee = true, Fruit = true},
     Skills = {Sword = {'Z', 'X'}, Gun = {'Z', 'X'}, Melee = {'Z', 'X', 'C'}, Fruit = {'Z', 'X', 'C'}},
@@ -167,6 +169,7 @@ end
 function Controller:Log(message)
     table.insert(self.Logs, 1, {At = self.Now, Text = message})
     if #self.Logs > 40 then table.remove(self.Logs) end
+    if self.OnLog then pcall(self.OnLog,message)end
 end
 
 function Controller:SetPhase(phase, status)
@@ -203,6 +206,7 @@ end
 
 function Controller:Fault(reason)
     self.Running = false
+    self.Hopping=nil;pcall(self.Adapter.CancelHop,self.Adapter)
     pcall(self.Adapter.CancelGravity, self.Adapter)
     if self.Transfer then self.Transfer.Recovering = true end
     local ok, cleanup = self:ReleaseAll()
@@ -215,6 +219,7 @@ function Controller:Fault(reason)
 end
 
 function Controller:Start()
+    if self.Hopping then self.Adapter:CancelHop();self.Hopping,self.HopNeedsStart=nil,nil;self.Adapter:EndIdle()end
     if self.Running then return end
     local ok, reason = self:ReleaseAll()
     if not ok then self:Fault('Cannot restart until input releases: ' .. reason); return end
@@ -233,6 +238,7 @@ end
 function Controller:Stop()
     self.Running = false
     self.Adapter:CancelGravity()
+    self.Adapter:CancelHop();self.Hopping,self.PendingHop=nil,nil
     local ok, why = self:ReleaseAll()
     self.Adapter:ClearAim()
     self.Adapter:RestoreMovement()
@@ -242,9 +248,11 @@ function Controller:Stop()
     self:Log(self.Status)
 end
 
-function Controller:Skip()
+function Controller:Skip(reason,keepPreference)
     if self.TargetId then self.Skipped[self.TargetId] = self.Now + self.Settings.SkipDuration end
     self.TargetId, self.TargetToken, self.Skill = nil, nil, nil
+    self.ProgressAt,self.ProgressHealth,self.WasInRange=nil,nil,nil
+    if not keepPreference then self.PreferredTarget=nil end
     local ok, why = self:ReleaseAll()
     self.Adapter:ClearAim()
     self.Adapter:RestoreMovement()
@@ -257,7 +265,37 @@ function Controller:Skip()
         self:SetPhase('RecoverFlight', 'Skipped target; finishing flight exit first')
     elseif self.Running then self:SetPhase('Searching', 'Target skipped') end
     self.NextScan = 0
-    self:Log('Target skipped')
+    self:Log(reason or'Target skipped')
+end
+
+function Controller:Select(target)
+    self.TargetId,self.TargetToken,self.TargetAt=target.Id,target.Token,self.Now
+    self.NoTargetSince,self.TransferMisses=nil,0
+    self.ProgressAt,self.ProgressHealth,self.WasInRange=nil,nil,nil
+    self.Adapter:EndIdle()
+    self:Log('Target: '..target.Name)
+    self:SetPhase('Chasing','Target acquired')
+end
+
+function Controller:HopStep(dt)
+    if self.HopNeedsStart then
+        self.HopNeedsStart=nil
+        local ok,why=self.Adapter:Hop()
+        if not ok then self.Hopping=false;self.Status=tostring(why);return end
+    end
+    if not self.HopManual and self.Running and self.Now>=(self.NextScan or 0)then
+        self.NextScan=self.Now+self.Settings.ScanInterval
+        local candidate=self.Adapter:Choose(self.Skipped,self.PreferredTarget)
+        if candidate then
+            self.Adapter:CancelHop();self.Hopping=false;self:Select(candidate)
+            self:Log('New target found; pending automatic hop cancelled');return
+        end
+    end
+    if not self.Adapter:HopActive()then
+        self.Hopping=false;self.NextScan=0;self.Adapter:EndIdle();return
+    end
+    self.Adapter:ClearAim();self.Adapter:IdleRise('Hop',dt)
+    self:SetPhase('ServerHop',self.Adapter.HopStatus or'Ascending while changing server')
 end
 
 -- Native protocol follows the supplied RJR GravityTeleport / InFlight logic.
@@ -352,7 +390,7 @@ function Controller:CombatStep(s)
             return
         end
         if s.Busy or s.Stunned then
-            if now - skill.At > 10 then self:Fault('Combat action did not finish; input released') end
+            if now - skill.At > 10 then self:Skip('Combat action stalled; released input and selecting another player') end
             return
         end
         if skill.Done then
@@ -400,6 +438,7 @@ end
 
 function Controller:Tick(now, dt)
     self.Now = now
+    if self.Hopping and not self.Transfer then self:HopStep(dt);return end
     -- Retry failed key-up while paused; never issue any new key-down here.
     if not self.Running then
         if next(self.Held) then self:ReleaseAll() end
@@ -407,11 +446,6 @@ function Controller:Tick(now, dt)
             local sample = self.Adapter:Read(self.TargetId)
             if self.Transfer.Started then self.Transfer.Recovering = true; self:GravityStep(sample)
             else self.Transfer = nil end
-        end
-        if not self.Transfer and self.PendingHop then
-            self.PendingHop = nil
-            local ok, why = self.Adapter:Hop()
-            self.Status = ok and 'Server hop requested' or tostring(why)
         end
         return
     end
@@ -428,26 +462,36 @@ function Controller:Tick(now, dt)
         self:SetPhase('Waiting', 'Waiting for a living character'); return
     end
     if s.InputError then self:Fault('Input failed: ' .. s.InputError); return end
-    if self.TargetId and (not s.Target or s.Target.Token ~= self.TargetToken) then self:Skip(); return end
+    if self.TargetId and (not s.Target or s.Target.Token ~= self.TargetToken) then
+        self:Skip(s.TargetFailure=='Defeated'and'Target defeated; selecting another player'or'Target unavailable; selecting another player')
+        if self.Transfer then return end
+    end
     if not self.TargetId then
         self.Adapter:ClearAim()
+        self.Adapter:IdleRise('Search',dt)
         if now < self.NextScan then return end
         self.NextScan = now + c.ScanInterval
         for id, untilTime in pairs(self.Skipped) do if now >= untilTime then self.Skipped[id] = nil end end
         local target = self.Adapter:Choose(self.Skipped, self.PreferredTarget)
         if target then
-            self.TargetId, self.TargetToken, self.TargetAt = target.Id, target.Token, now
-            self.NoTargetSince, self.TransferMisses = nil, 0
-            self:Log('Target: ' .. target.Name)
-            self:SetPhase('Chasing', 'Target acquired')
+            self:Select(target)
         else
             self.NoTargetSince = self.NoTargetSince or now
-            self:SetPhase('Searching', 'No eligible targets')
-            if c.AutoHop and now - self.NoTargetSince >= c.NoTargetSeconds then self:RequestHop() end
+            local scan=self.Adapter.LastScan
+            local detail=scan and scan.BountyFilter and(' · '..scan.BountyFilter..' below bounty filter')or''
+            self:SetPhase('Searching', 'Ascending while scanning'..detail..(not c.AutoHop and' · auto hop is off'or''))
+            local exhausted=scan and scan.Others>0 and scan.Defeated+scan.Skipped>=scan.Others
+            local delay=scan and scan.Others==0 and c.EmptyServerDelay or c.NoTargetSeconds
+            if c.AutoHop and(exhausted or now-self.NoTargetSince>=delay)then self:RequestHop(false) end
         end
         return
     end
     if now - self.TargetAt > c.MaxTargetTime then self:Skip(); return end
+    if type(s.Target.Health)=='number'and s.Target.Distance<=c.AttackRange then
+        if not self.WasInRange or not self.ProgressHealth or s.Target.Health<self.ProgressHealth then self.ProgressAt=now end
+        self.WasInRange,self.ProgressHealth=true,s.Target.Health
+        if now-(self.ProgressAt or now)>=c.NoDamageSeconds then self:Skip('No damage progress; selecting another player');return end
+    else self.WasInRange=false end
     if s.HealthFraction <= c.RetreatAt then self.Retreating = true end
     if self.Retreating then
         self:ClearInputs(); self.Skill = nil; self.Adapter:ClearAim()
@@ -490,11 +534,15 @@ function Controller:Step(now, dt)
     if not ok then self:Fault('Controller error: ' .. tostring(reason)) end
 end
 
-function Controller:RequestHop()
-    self:Stop()
-    if self.Transfer then self.PendingHop = true; self.Status = 'Hop queued until Gravity exits'; return end
-    local ok, reason = self.Adapter:Hop()
-    self.Status = ok and 'Server hop requested' or tostring(reason)
+function Controller:RequestHop(manual)
+    if self.Hopping then return end
+    self:ClearInputs();self.Skill=nil;self.Adapter:ClearAim()
+    self.TargetId,self.TargetToken=nil,nil
+    self.Hopping,self.HopNeedsStart,self.HopManual=true,true,manual~=false
+    if self.Transfer then
+        self.Adapter:CancelGravity();self.Transfer.Recovering=true
+        self.Status='Hop queued until Gravity exits'
+    else self:SetPhase('ServerHop','Preparing server hop · ascending')end
     self:Log(self.Status)
 end
 
@@ -548,6 +596,249 @@ end
 
 end)()
 
+local ServerHop=(function()
+-- Port of Sweet-Bounty-fixed.lua's hop flow: native UI/browser, public API,
+-- TeleportService fallback, combat wait, acknowledgment and retry.
+local Hop = {}
+Hop.__index = Hop
+
+function Hop.new(adapter)
+    local self=setmetatable({Adapter=adapter,Generation=0,Visited={},Connections={},Active=false},Hop)
+    local teleport=adapter.S.TeleportService
+    if teleport and teleport.TeleportInitFailed then
+        table.insert(self.Connections,teleport.TeleportInitFailed:Connect(function(who,result,message)
+            if self.Active and who==adapter.Player and self.Expected then
+                self.Failure=tostring(message or result);self.Started=false
+                adapter.HopStatus='Teleport rejected: '..self.Failure
+            end
+        end))
+    end
+    if adapter.Player.OnTeleport then
+        table.insert(self.Connections,adapter.Player.OnTeleport:Connect(function(state)
+            if not self.Active or not self.Expected then return end
+            if state==Enum.TeleportState.Failed then self.Failure='Teleport failed';self.Started=false
+            elseif state==Enum.TeleportState.RequestedFromServer or state==Enum.TeleportState.Started
+                or state==Enum.TeleportState.WaitingForServer or state==Enum.TeleportState.InProgress then
+                self.Started=true;adapter.HopStatus='Teleport handoff received'
+            end
+        end))
+    end
+    return self
+end
+
+function Hop:Valid(generation)
+    return self.Active and self.Adapter.Alive and self.Generation==generation
+end
+
+function Hop:RestoreBrowser()
+    local saved=self.BrowserUI;self.BrowserUI=nil
+    if saved then pcall(function()
+        saved.Screen.Enabled=saved.Enabled;saved.Frame.Visible=saved.Visible;saved.Frame.Position=saved.Position
+        if saved.Scroll then saved.Scroll.CanvasPosition=saved.Canvas end
+    end)end
+end
+
+function Hop:Cancel()
+    self.Generation+=1;self.Active=false
+    self:RestoreBrowser()
+    self.Adapter.HopStatus=nil
+end
+
+function Hop:Wait(generation,seconds,stop)
+    local deadline=os.clock()+seconds
+    repeat
+        if not self:Valid(generation)then return false end
+        if stop and stop()then return true end
+        if os.clock()>=deadline then return true end
+        task.wait(.1)
+    until false
+end
+
+function Hop:BeforeJoin(generation)
+    while self:Valid(generation)and self.Adapter:InCombat()do
+        self.Adapter.HopStatus='Waiting for combat to end · ascending'
+        task.wait(.1)
+    end
+    if not self:Valid(generation)then return false end
+    if self.Adapter.ShouldHop and not self.Adapter.ShouldHop()then self:Cancel();return false end
+    return true
+end
+
+function Hop:BrowserCall(generation,browser,...)
+    if self.BrowserPending then return false,'Native browser still responding',true end
+    local args=table.pack(...);local call={Done=false}
+    self.BrowserPending=call
+    task.spawn(function()
+        if not self:Valid(generation)then call.Done=true;self.BrowserPending=nil;return end
+        call.Ok,call.Result=pcall(browser.InvokeServer,browser,table.unpack(args,1,args.n))
+        call.Done=true
+        if self.BrowserPending==call then self.BrowserPending=nil end
+    end)
+    self:Wait(generation,8,function()return call.Done or self.Started end)
+    if self.Started then return true,nil,false end
+    if not call.Done then return false,'Native browser did not respond',true end
+    return call.Ok and call.Result~=false,call.Result,false
+end
+
+function Hop:Candidates(generation)
+    local adapter,c=self.Adapter,self.Adapter.Settings
+    local candidates,seen={},{}
+    local function add(id,count,capacity)
+        count,capacity=tonumber(count),tonumber(capacity)
+        if type(id)~='string'or id==''or id==game.JobId or seen[id]then return end
+        if count and(count<c.HopMinPlayers or count>c.HopMaxPlayers or(capacity and count>=capacity))then return end
+        if self.Visited[id]and os.clock()-self.Visited[id]<1800 then return end
+        seen[id]=true;table.insert(candidates,{Id=id,Count=count or 0})
+    end
+    local pg=adapter.Player:FindFirstChildOfClass('PlayerGui')
+    local screen=pg and pg:FindFirstChild('ServerBrowser')
+    local frame=screen and screen:FindFirstChild('Frame')
+    if frame then
+        local scroll=frame:FindFirstChild('ScrollingFrame')
+        self.BrowserUI={Screen=screen,Frame=frame,Scroll=scroll,Enabled=screen.Enabled,
+            Visible=frame.Visible,Position=frame.Position,Canvas=scroll and scroll.CanvasPosition}
+        pcall(function()
+            frame.Position=UDim2.new(2,0,0,0);frame.Visible=true;screen.Enabled=true
+            if not self:Wait(generation,.15)then return end
+            local total=scroll and math.max(0,scroll.AbsoluteCanvasSize.Y-scroll.AbsoluteSize.Y)or 0
+            local stride=scroll and math.max(200,scroll.AbsoluteSize.Y*.9)or 400
+            for index=0,math.min(50,math.ceil(total/stride))do
+                if not self:Valid(generation)then return end
+                if scroll then scroll.CanvasPosition=Vector2.new(0,math.min(total,index*stride))end
+                if not self:Wait(generation,.05)then return end
+                for _,join in screen:GetDescendants()do
+                    if join:IsA('GuiButton')and join.Name=='Join'then
+                        local label=join.Parent and join.Parent:FindFirstChild('TextLabel',true)
+                        local count,capacity
+                        if label then count,capacity=label.Text:match('Players:%s*(%d+)%s*/%s*(%d+)')end
+                        add(join:GetAttribute('Job'),count,capacity)
+                    end
+                end
+                if #candidates>0 then break end
+            end
+        end)
+        self:RestoreBrowser()
+    end
+    local browser=adapter.S.ReplicatedStorage:FindFirstChild('__ServerBrowser')
+    if #candidates==0 and browser and browser:IsA('RemoteFunction')then
+        for page=1,15 do
+            if not self:Valid(generation)then return candidates,browser end
+            adapter.HopStatus='Reading native server page '..page
+            local good,data,pending=self:BrowserCall(generation,browser,page)
+            if good and type(data)=='table'then
+                for id,info in pairs(data)do
+                    if type(info)=='table'then add(info.Job or info.JobId or id,info.Count or info.playing,info.Capacity or info.MaxPlayers or info.maxPlayers)end
+                end
+            end
+            if pending or #candidates>0 then break end
+        end
+    end
+    if #candidates==0 then
+        local cursor
+        for _=1,6 do
+            if not self:Valid(generation)then return candidates,browser end
+            adapter.HopStatus='Reading public server list'
+            local url='https://games.roblox.com/v1/games/'..game.PlaceId..'/servers/Public?sortOrder=Asc&limit=100&excludeFullGames=true'
+            if cursor then url..='&cursor='..adapter.S.HttpService:UrlEncode(cursor)end
+            local good,data=pcall(function()
+                local fetch=request or http_request or(syn and syn.request)or(http and http.request)or(fluxus and fluxus.request)
+                local raw
+                if type(fetch)=='function'then
+                    local response=fetch({Url=url,Method='GET'})
+                    assert(tonumber(response.StatusCode or response.Status)==200,'Server list request failed')
+                    raw=response.Body
+                else raw=game:HttpGet(url,true)end
+                return adapter.S.HttpService:JSONDecode(raw)
+            end)
+            if not self:Valid(generation)then return candidates,browser end
+            if not good or type(data)~='table'then break end
+            for _,info in data.data or{}do add(info.id,info.playing,info.maxPlayers)end
+            cursor=data.nextPageCursor
+            if #candidates>0 or type(cursor)~='string'or cursor==''then break end
+            if not self:Wait(generation,.3)then break end
+        end
+    end
+    table.sort(candidates,function(a,b)return a.Count==b.Count and a.Id<b.Id or a.Count>b.Count end)
+    return candidates,browser
+end
+
+function Hop:Round(generation)
+    local adapter=self.Adapter
+    self.Started,self.Failure,self.Expected=false,nil,nil
+    if adapter.QueueResume then
+        local ok,why=pcall(adapter.QueueResume)
+        if not ok then adapter.HopStatus='Resume queue unavailable: '..tostring(why)end
+    end
+    local candidates,browser=self:Candidates(generation)
+    if not self:Valid(generation)then return false end
+    if #candidates==0 then
+        if not self:BeforeJoin(generation)then return false end
+        self.Expected='public-matchmaking';self.Started,self.Failure=false,nil
+        adapter.HopStatus='No filtered servers; requesting Roblox matchmaking'
+        local ok,why=pcall(adapter.S.TeleportService.Teleport,adapter.S.TeleportService,game.PlaceId,adapter.Player)
+        if not ok then self.Failure=tostring(why);return false end
+        self:Wait(generation,10,function()return self.Started or self.Failure end)
+        return self.Started==true
+    end
+    for index=1,math.min(#candidates,adapter.Settings.HopMaxAttempts)do
+        if not self:BeforeJoin(generation)then return false end
+        local chosen=candidates[index]
+        self.Visited[chosen.Id]=os.clock();self.Expected=chosen.Id;self.Started,self.Failure=false,nil
+        adapter.HopStatus='Joining server · attempt '..index
+        if browser and not self.BrowserPending then
+            local _,_,pending=self:BrowserCall(generation,browser,'teleport',chosen.Id)
+            if self.Started then return true end
+            if pending then adapter.HopStatus='Join service still responding; no overlapping join sent';return false end
+            self:Wait(generation,.3,function()return self.Started or self.Failure end)
+        end
+        if self.Started then return true end
+        if not self:BeforeJoin(generation)then return false end
+        self.Failure=nil
+        local ok,why=pcall(adapter.S.TeleportService.TeleportToPlaceInstance,adapter.S.TeleportService,game.PlaceId,chosen.Id,adapter.Player)
+        if not ok then self.Failure=tostring(why)end
+        self:Wait(generation,10,function()return self.Started or self.Failure end)
+        if self.Started then return true end
+        adapter.HopStatus=self.Failure or'Join timed out; trying another server'
+        if not self:Wait(generation,.75)then return false end
+    end
+    return false
+end
+
+function Hop:Begin()
+    if self.Active then return true end
+    self.Generation+=1;local generation=self.Generation
+    self.Active=true;self.Adapter.HopStatus='Preparing server hop · ascending'
+    task.spawn(function()
+        while self:Valid(generation)do
+            if self.BrowserPending then
+                self.Adapter.HopStatus='Waiting for outstanding native browser response'
+                if not self:Wait(generation,.5)then break end
+                continue
+            end
+            local ok,sent=pcall(self.Round,self,generation)
+            self:RestoreBrowser()
+            if not self:Valid(generation)then break end
+            if ok and sent then
+                self:Wait(generation,15,function()return self.Failure end)
+            elseif not ok then self.Adapter.HopStatus='Server hop error: '..tostring(sent)end
+            if not self:Valid(generation)then break end
+            self.Adapter.HopStatus='Retrying server hop in 3s · ascending'
+            if not self:Wait(generation,3)then break end
+        end
+        if self.Generation==generation then self.Active=false end
+    end)
+    return true
+end
+
+function Hop:Destroy()
+    self:Cancel()
+    for _,c in self.Connections do c:Disconnect()end
+    table.clear(self.Connections)
+end
+return Hop
+
+end)()
+
 local Adapter=(function()
 local Adapter = {}
 Adapter.__index = Adapter
@@ -583,10 +874,12 @@ local function frameAt(position, target)
     return CFrame.lookAt(position, target, up)
 end
 
-function Adapter.new(services, settings, Transport)
-    return setmetatable({S = services, Settings = settings, Player = services.Players.LocalPlayer,
+function Adapter.new(services, settings, Transport, Hop)
+    local self=setmetatable({S = services, Settings = settings, Player = services.Players.LocalPlayer,
         Keys = {}, SavedParts = {}, Connections = {}, Capability = 'Initializing native modules',
-        CombatFlag = nil, HopGeneration = 0, Alive = true, Transport = Transport.new()}, Adapter)
+        CombatFlag = nil, HopGeneration = 0, Alive = true, Transport = Transport.new(),Defeated={}}, Adapter)
+    self.Hopper=Hop.new(self)
+    return self
 end
 
 function Adapter:Initialize(bridgeFactory)
@@ -651,45 +944,67 @@ function Adapter:Cooldown(tool, key)
 end
 
 function Adapter:Target(player)
-    if not player or player == self.Player or not player.Parent or protected(player) then return nil end
+    if not player or player == self.Player or not player.Parent then return nil,'Unavailable'end
+    if self.Defeated[player.UserId]then return nil,'Defeated'end
+    if protected(player)then return nil,'Protected'end
     local c = self.Settings
     local char = player.Character
     local root = char and char:FindFirstChild('HumanoidRootPart')
     local hum = char and char:FindFirstChildOfClass('Humanoid')
     local _, own = self:Character()
-    if not root or not hum or hum.Health <= 0 or not own then return nil end
+    if not root or not hum or hum.Health <= 0 or not own then return nil,'Unavailable' end
     if c.TeamCheck then
         -- Pirates can fight pirates; two Marines cannot fight one another.
-        if player.Team and self.Player.Team and player.Team.Name == 'Marines' and self.Player.Team.Name == 'Marines' then return nil end
+        if player.Team and self.Player.Team and player.Team.Name == 'Marines' and self.Player.Team.Name == 'Marines' then return nil,'Ally' end
         local main = self.Player:FindFirstChildOfClass('PlayerGui')
         main = main and main:FindFirstChild('Main')
         local allies = main and main:FindFirstChild('Allies')
-        if allies and allies:FindFirstChild(player.Name, true) then return nil end
+        if allies and allies:FindFirstChild(player.Name, true) then return nil,'Ally' end
     end
     local bounty = value(player:FindFirstChild('leaderstats'), {'Bounty/Honor', 'Bounty', 'Honor'})
     local level = value(player:FindFirstChild('Data'), {'Level'}) or value(player:FindFirstChild('leaderstats'), {'Level', 'Lvl'})
-    if c.MinBounty > 0 and (not bounty or bounty < c.MinBounty) then return nil end
-    if c.MinLevel > 0 and (not level or level < c.MinLevel) then return nil end
+    if c.MinBounty > 0 and (not bounty or bounty < c.MinBounty) then return nil,'BountyFilter' end
+    if c.MinLevel > 0 and (not level or level < c.MinLevel) then return nil,'LevelFilter' end
     local delta = root.Position - own.Position
-    if Vector3.new(delta.X, 0, delta.Z).Magnitude > c.MaxHorizontal then return nil end
+    if Vector3.new(delta.X, 0, delta.Z).Magnitude > c.MaxHorizontal then return nil,'DistanceFilter' end
     return {Id = player.UserId, Token = char, Player = player, Root = root, Position = root.Position,
         Name = player.DisplayName, Username = player.Name, Distance = delta.Magnitude,
         Health = hum.Health, MaxHealth = hum.MaxHealth, Bounty = bounty, Level = level}
 end
 
 function Adapter:Choose(skipped, preferred)
-    local chosen
+    local chosen;local scan={Others=0,Eligible=0,Skipped=0,Defeated=0}
     for _, player in self.S.Players:GetPlayers() do
-        if not skipped[player.UserId] and (not preferred or player.UserId == preferred) then
-            local target = self:Target(player)
-            if target and (not chosen or target.Distance < chosen.Distance
-                or (target.Distance == chosen.Distance and target.Id < chosen.Id)) then chosen = target end
+        if player==self.Player then continue end
+        scan.Others+=1
+        if self.Defeated[player.UserId]then scan.Defeated+=1
+        elseif skipped[player.UserId]then scan.Skipped+=1 end
+        if not skipped[player.UserId] then
+            local target,reason = self:Target(player)
+            if target then scan.Eligible+=1 elseif reason~='Defeated'then scan[reason or'Unavailable']=(scan[reason or'Unavailable']or 0)+1 end
+            if target and(not chosen or target.Id==preferred or(chosen.Id~=preferred and(target.Distance<chosen.Distance or(target.Distance==chosen.Distance and target.Id<chosen.Id))))then chosen=target end
         end
     end
+    self.LastScan=scan
     return chosen
 end
 
+function Adapter:WatchTarget(id)
+    local player=id and self.S.Players:GetPlayerByUserId(id)
+    local char=player and player.Character
+    local hum=char and char:FindFirstChildOfClass('Humanoid')
+    if hum~=self.WatchedHumanoid then
+        if self.DeathConnection then self.DeathConnection:Disconnect();self.DeathConnection=nil end
+        self.WatchedHumanoid=hum
+        if hum then self.DeathConnection=hum.Died:Connect(function()
+            if self.Alive then self.Defeated[id]=true end
+        end)end
+    end
+    if hum and hum.Health<=0 then self.Defeated[id]=true end
+end
+
 function Adapter:Read(targetId)
+    self:WatchTarget(targetId)
     local char, root, hum = self:Character()
     if char ~= self.LastCharacter then
         self:RestoreMovement(); self.Transport:DiscardCharacter(char); self.InputError = nil; self.LastCharacter = char
@@ -708,13 +1023,15 @@ function Adapter:Read(targetId)
     local flight = inFlight and inFlight:IsA('BoolValue') and (inFlight.Value and 'Active' or 'Inactive') or 'Unknown'
     local reason = flight == 'Unknown' and 'Gravity InFlight BoolValue unavailable' or 'Native tool.InFlight'
     local stun = char and char:FindFirstChild('Stun')
+    local target,why
+    if targetId then target,why=self:Target(self.S.Players:GetPlayerByUserId(targetId))end
     return {OwnToken = char, Alive = hum ~= nil and hum.Health > 0 and root ~= nil,
         HealthFraction = hum and hum.Health / math.max(1, hum.MaxHealth) or 0,
         Gravity = gravity, Equipped = equipped, FCooldown = self:Cooldown(gravity, 'F'),
         Busy = busy == true, Stunned = stun ~= nil and (tonumber(stun.Value) or 0) > 0,
         Flight = flight, FlightReason = reason, InputError = self.InputError,
         LocalProtected = protected(self.Player),
-        Target = targetId and self:Target(self.S.Players:GetPlayerByUserId(targetId)) or nil}
+        Target = target,TargetFailure=why}
 end
 
 function Adapter:Equip(tool)
@@ -779,6 +1096,7 @@ function Adapter:PrepareMovement(noclip)
 end
 
 function Adapter:RestoreMovement()
+    self:EndIdle()
     if self.SavedHumanoid then
         pcall(self.SavedHumanoid.SetStateEnabled, self.SavedHumanoid, Enum.HumanoidStateType.Swimming, self.SwimmingEnabled)
         self.SavedHumanoid = nil
@@ -787,6 +1105,37 @@ function Adapter:RestoreMovement()
         if part.Parent then pcall(function() part.CanCollide = original end) end
     end
     table.clear(self.SavedParts)
+end
+
+function Adapter:EndIdle()
+    if self.IdleTween then self.IdleTween:Cancel();self.IdleTween=nil end
+    if self.AirHold then self.AirHold:Destroy();self.AirHold=nil end
+    self.IdleRoot,self.IdleMode,self.IdleGoal=nil,nil,nil
+end
+
+function Adapter:IdleRise(mode)
+    local _,root,hum=self:Character()
+    if not root or not hum or hum.Health<=0 then self:EndIdle();return end
+    if self.IdleRoot~=root or self.IdleMode~=mode then
+        self:EndIdle();self.IdleRoot,self.IdleMode=root,mode
+        self.IdleGoal=CFrame.new(root.Position.X,math.max(self.Settings.IdleMinHeight,root.Position.Y+self.Settings.IdleRiseDistance),root.Position.Z)
+        self.AirHold=Instance.new('BodyVelocity');self.AirHold.Name='DarlingGravityAirHold'
+        self.AirHold.MaxForce=Vector3.new(100000000,100000000,100000000);self.AirHold.Velocity=Vector3.zero;self.AirHold.Parent=root
+    end
+    self:PrepareMovement(true)
+    root.AssemblyLinearVelocity,root.AssemblyAngularVelocity=Vector3.zero,Vector3.zero
+    if mode=='Hop'then
+        if not self.IdleTween or os.clock()>=(self.IdleEnds or 0)then
+            if self.IdleTween then self.IdleTween:Cancel()end
+            local goal=root.CFrame+Vector3.new(0,self.Settings.HopAscentSpeed*.5,0)
+            self.IdleTween=self.S.TweenService:Create(root,TweenInfo.new(.5,Enum.EasingStyle.Linear),{CFrame=goal})
+            self.IdleEnds=os.clock()+.5;self.IdleTween:Play()
+        end
+    elseif not self.IdleTween then
+        local time=math.max(.1,(self.IdleGoal.Position-root.Position).Magnitude/self.Settings.TweenSpeed)
+        self.IdleTween=self.S.TweenService:Create(root,TweenInfo.new(time,Enum.EasingStyle.Linear),{CFrame=self.IdleGoal})
+        self.IdleTween:Play()
+    end
 end
 
 function Adapter:EndFlight() self.Transport:Finish() end
@@ -859,6 +1208,7 @@ end
 function Adapter:Click(tool) tool:Activate() end
 
 function Adapter:Aim(target, kind)
+    if self.Settings.Aimbot==false then self:ClearAim();return end
     if not target or not target.Root.Parent then self:ClearAim(); return end
     local root, velocity = target.Root, target.Root.AssemblyLinearVelocity
     local position = target.Position + (kind ~= 'Sword' and velocity * self.Settings.Prediction or Vector3.zero)
@@ -894,37 +1244,12 @@ function Adapter:InCombat()
     return notice and notice:IsA('GuiObject') and notice.Visible or false
 end
 
-function Adapter:Hop()
-    if self:InCombat() then return false, 'Server hop paused: still in combat' end
-    local browser = self.S.ReplicatedStorage:FindFirstChild('__ServerBrowser')
-    if not browser or not browser:IsA('RemoteFunction') then return false, 'Server browser unavailable' end
-    self.HopGeneration += 1
-    local generation = self.HopGeneration
-    self.HopStatus = 'Finding a server'
-    task.spawn(function()
-        local ok, reason = pcall(function()
-            local list = browser:InvokeServer(1)
-            if not self.Alive or generation ~= self.HopGeneration then return end
-            if type(list) ~= 'table' then error('No server list received') end
-            local choices = {}
-            for id, info in pairs(list) do
-                if type(id) == 'string' and id ~= game.JobId and type(info) == 'table'
-                    and type(info.Count) == 'number' and info.Count >= 2 and info.Count < 12 then
-                    table.insert(choices, {Id = id, Count = info.Count})
-                end
-            end
-            table.sort(choices, function(a,b) return a.Count == b.Count and a.Id < b.Id or a.Count > b.Count end)
-            if #choices == 0 then error('No eligible server found') end
-            if not self.Alive or generation ~= self.HopGeneration or self:InCombat() then return end
-            self.HopStatus = 'Joining server'
-            browser:InvokeServer('teleport', choices[1].Id)
-        end)
-        if self.Alive and generation == self.HopGeneration then self.HopStatus = ok and 'Join requested' or tostring(reason) end
-    end)
-    return true
+function Adapter:Hop()return self.Hopper:Begin()end
+function Adapter:HopActive()return self.Hopper.Active end
+function Adapter:CancelHop()
+    self.HopGeneration+=1;self.Hopper:Cancel()
+    if self.ClearResumeIntent then self.ClearResumeIntent()end
 end
-
-function Adapter:CancelHop() self.HopGeneration += 1; self.HopStatus = nil end
 function Adapter:Bounty()
     return value(self.Player:FindFirstChild('leaderstats'), {'Bounty/Honor', 'Bounty', 'Honor'})
 end
@@ -953,7 +1278,8 @@ function Adapter:Support(now, running)
 end
 
 function Adapter:Destroy()
-    self.Alive = false; self:CancelHop(); self.Transport:Destroy()
+    self.Alive = false; self:CancelHop(); self.Transport:Destroy();self.Hopper:Destroy()
+    if self.DeathConnection then self.DeathConnection:Disconnect();self.DeathConnection=nil end
     for _, connection in self.Connections do connection:Disconnect() end
     for key in pairs(self.Keys) do pcall(self.Release, self, key) end
     self:RestoreMovement(); self:ClearAim()
@@ -1069,9 +1395,11 @@ return function(services, engine, adapter, settings, changed)
     field('Minimum bounty',function()return settings.MinBounty end,function(v)settings.MinBounty=math.clamp(v,0,30000000)end,true)
     field('Minimum level',function()return settings.MinLevel end,function(v)settings.MinLevel=math.clamp(math.floor(v),0,10000)end,true)
     field('Camera aim',function()return settings.CameraAim end,function(v)settings.CameraAim=v end)
+    field('Aimbot',function()return settings.Aimbot end,function(v)settings.Aimbot=v end)
     field('Auto Buso',function()return settings.AutoBuso end,function(v)settings.AutoBuso=v end)
     field('Auto enable PvP',function()return settings.AutoPvP end,function(v)settings.AutoPvP=v end)
     field('Auto hop when empty',function()return settings.AutoHop end,function(v)settings.AutoHop=v end)
+    field('Resume after hop',function()return settings.ResumeAfterHop end,function(v)settings.ResumeAfterHop=v end)
     for _,kind in {'Sword','Gun','Melee','Fruit'}do
         field(kind..' attacks',function()return settings.Categories[kind]end,function(v)settings.Categories[kind]=v end)
     end
@@ -1080,8 +1408,8 @@ return function(services, engine, adapter, settings, changed)
         local list=adapter.S.Players:GetPlayers();local ids={false}
         for _,p in list do if p~=adapter.Player then ids[#ids+1]=p.UserId end end
         local index=table.find(ids,engine.PreferredTarget or false)or 1
+        engine:Skip('First target selection changed',true)
         engine.PreferredTarget=ids[index%#ids+1]or nil
-        engine:Skip()
         -- Explicitly choosing the same player should override its temporary skip.
         if engine.PreferredTarget then engine.Skipped[engine.PreferredTarget]=nil end
         local chosen=engine.PreferredTarget and adapter.S.Players:GetPlayerByUserId(engine.PreferredTarget)
@@ -1191,18 +1519,12 @@ end
 
 end)()
 
-if not game:IsLoaded() then game.Loaded:Wait() end
-local global = (getgenv and getgenv()) or _G
-if global.DarlingGravityBounty and global.DarlingGravityBounty.Destroy then
-    global.DarlingGravityBounty:Destroy()
-end
-local services = {}
-for _, name in {'Players','RunService','ReplicatedStorage','VirtualInputManager','UserInputService','TweenService','CoreGui','HttpService'} do
-    services[name] = game:GetService(name)
-end
+local createApp=(function()
+return function(services,options)
+options=options or {}
 local settings = makeSettings()
-local configPath = 'Darling-Gravity-Bounty.json'
-local ranges = {TweenSpeed={50,1000},MinBounty={0,30000000},MinLevel={0,10000},
+local configPath = options.ConfigPath or 'Darling-Gravity-Bounty.json'
+local ranges = {NoTargetSeconds={1,120},IdleMinHeight={100,5000},HopAscentSpeed={50,500},NoDamageSeconds={5,60},TweenSpeed={50,1000},MinBounty={0,30000000},MinLevel={0,10000},
     MaxHorizontal={600,30000},AttackRange={10,120},RetreatAt={.05,.5},ReturnAt={.51,1}}
 local function apply(config)
     if type(config)~='table' then return end
@@ -1210,16 +1532,16 @@ local function apply(config)
         local v=config[key]
         if type(v)=='number'and v==v then settings[key]=math.clamp(v,range[1],range[2])end
     end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
     if type(config.Categories)=='table'then
         for key in pairs(settings.Categories)do if type(config.Categories[key])=='boolean'then settings.Categories[key]=config.Categories[key]end end
     end
 end
-if type(isfile)=='function'and type(readfile)=='function'then
+if options.Persistent~=false and type(isfile)=='function'and type(readfile)=='function'then
     pcall(function()if isfile(configPath)then apply(services.HttpService:JSONDecode(readfile(configPath)))end end)
 end
-apply(global.GravityBountyConfig)
-local adapter = Adapter.new(services, settings, NativeGravity)
+apply(options.Config)
+local adapter = Adapter.new(services, settings, NativeGravity, ServerHop)
 local engine = Controller.new(adapter, settings)
 adapter.IsRunning=function()return engine.Running end
 local stats = {Earned=0,Lost=0,Seconds=0,Total=nil,SaveStatus=''}
@@ -1227,17 +1549,85 @@ local dirtyAt, alive, elapsed, uiElapsed = nil,true,0,0
 local previousBounty, previousTeam
 local started = os.clock()
 local function changed()dirtyAt=os.clock()+.5 end
-local ui = createUI(services,engine,adapter,settings,changed)
+local ui = options.UI and options.UI(services,engine,adapter,settings,changed)or{Refresh=function()end,Destroy=function()end}
 local app={Engine=engine,Adapter=adapter,UI=ui,Settings=settings,Stats=stats}
+local resumeFile='Darling-Gravity-Bounty-Resume-'..adapter.Player.UserId..'.json'
+local function savedSettings()
+    local saved={Categories=table.clone(settings.Categories),Schema=2}
+    for key in pairs(ranges)do saved[key]=settings[key]end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','ResumeAfterHop'}do saved[key]=settings[key]end
+    return saved
+end
+adapter.ShouldHop=function()
+    return engine.Hopping and(engine.HopManual or not adapter:Choose(engine.Skipped,engine.PreferredTarget))
+end
+adapter.ClearResumeIntent=function()
+    adapter.ResumeQueued=false
+    if type(writefile)=='function'then pcall(writefile,resumeFile,'{"Enabled":false}')end
+end
+adapter.QueueResume=function()
+    if not settings.ResumeAfterHop or adapter.ResumeQueued then return end
+    local queue=queue_on_teleport or(syn and syn.queue_on_teleport)
+    if type(queue)~='function'or type(readfile)~='function'or type(writefile)~='function'then
+        engine:Log('Automatic reload unavailable; hop continues without resuming.');return
+    end
+    local payload={Enabled=true,Winter=options.Winter==true,Config=savedSettings(),Stats={Earned=stats.Earned,Lost=stats.Lost,Seconds=stats.Seconds}}
+    writefile(resumeFile,services.HttpService:JSONEncode(payload))
+    local script=string.format([[local ok,raw=pcall(readfile,%q)
+if not ok then return end
+local parsed,data=pcall(function()return game:GetService('HttpService'):JSONDecode(raw)end)
+if not parsed or type(data)~='table'or data.Enabled~=true then return end
+pcall(writefile,%q,'{"Enabled":false}')
+local g=(getgenv and getgenv())or _G
+if data.Winter then
+ g.WinterSoulResumeGravityBounty=true
+ loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()
+else
+ g.GravityBountyConfig=data.Config;g.GravityBountyResumeStats=data.Stats;g.GravityBountyResume=true
+ loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/standalone/Gravity-Bounty.lua'))()
+end]],resumeFile,resumeFile)
+    queue(script);adapter.ResumeQueued=true;engine:Log('Automatic reload and resume queued for the next server.')
+end
+if type(options.ResumeStats)=='table'then
+    stats.Earned=math.max(0,tonumber(options.ResumeStats.Earned)or 0)
+    stats.Lost=math.max(0,tonumber(options.ResumeStats.Lost)or 0)
+    started-=math.max(0,tonumber(options.ResumeStats.Seconds)or 0)
+end
+engine.OnLog=options.Log
+function app.Start()adapter:CancelHop();engine:Start()end
+function app.Stop()engine:Stop()end
+function app.Skip()engine:Skip()end
+function app.Hop()engine:RequestHop()end
+function app.SetOption(key,value)
+    assert(type(settings[key])==type(value),'Invalid Gravity Bounty option: '..tostring(key))
+    apply({[key]=value});changed()
+    if key=='ResumeAfterHop'and value==false then adapter.ClearResumeIntent()end
+end
+function app.SetCategory(kind,value)assert(settings.Categories[kind]~=nil);settings.Categories[kind]=value==true;changed()end
+function app.SelectPlayer(name)
+    engine:Skip('First target selection changed',true)
+    local player=services.Players:FindFirstChild(name)
+    engine.PreferredTarget=player and player~=adapter.Player and player.UserId or nil
+    if engine.PreferredTarget then engine.Skipped[engine.PreferredTarget]=nil end
+end
+function app.GetStatus()return {Running=engine.Running,Phase=engine.Phase,Status=engine.Status,Target=engine.Snapshot and engine.Snapshot.Target,
+    Earned=stats.Earned,Lost=stats.Lost,Net=stats.Earned-stats.Lost,Seconds=stats.Seconds,Hop=adapter.HopStatus,Transfers=engine.Transfers,Requests=engine.Requests}end
+function app.GetLogs()
+    local entries={}
+    for i=#engine.Logs,1,-1 do entries[#entries+1]={Kind='INFO',Message=engine.Logs[i].Text,Count=1,At=engine.Logs[i].At}end
+    return entries
+end
+function app.OnLog(callback)engine.OnLog=callback end
+local lastHopStatus,lastRunning
 local heartbeat
 function app:Destroy()
     if not alive then return end;alive=false
     if heartbeat then heartbeat:Disconnect()end
     engine:Stop();adapter:Destroy();ui:Destroy()
-    if global.DarlingGravityBounty==self then global.DarlingGravityBounty=nil end
+    if options.OnDestroy then options.OnDestroy()end
 end
 ui.OnUnload=function()app:Destroy()end
-global.DarlingGravityBounty=app
+
 task.spawn(function()
     local ok,why=pcall(adapter.Initialize,adapter,createMouseBridge)
     if not ok and alive then adapter.Capability='Native aim initialization failed: '..tostring(why):sub(1,80)end
@@ -1254,6 +1644,12 @@ heartbeat=services.RunService.Heartbeat:Connect(function(dt)
     uiElapsed=0
     local now=os.clock()
     stats.Seconds=now-started
+    if adapter.HopStatus and adapter.HopStatus~=lastHopStatus then engine:Log('Hop: '..adapter.HopStatus)end
+    lastHopStatus=adapter.HopStatus
+    if engine.Running~=lastRunning then
+        lastRunning=engine.Running
+        if app.OnStateChanged then app.OnStateChanged(lastRunning)end
+    end
     local bounty=adapter:Bounty()
     local team=adapter.Player.Team
     if bounty then
@@ -1263,14 +1659,11 @@ heartbeat=services.RunService.Heartbeat:Connect(function(dt)
         end
         previousBounty,previousTeam=bounty,team;stats.Total=bounty
     end
-    if dirtyAt and now>=dirtyAt then
+    if dirtyAt and now>=dirtyAt and options.Persistent~=false then
         dirtyAt=nil
         if type(writefile)=='function'then
             local ok,why=pcall(function()
-                local saved={Categories=table.clone(settings.Categories)}
-                for key in pairs(ranges)do saved[key]=settings[key]end
-                for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP'}do saved[key]=settings[key]end
-                writefile(configPath,services.HttpService:JSONEncode(saved))
+                writefile(configPath,services.HttpService:JSONEncode(savedSettings()))
             end)
             stats.SaveStatus=ok and 'Preferences saved'or('Save failed: '..tostring(why):sub(1,80))
         else stats.SaveStatus='Preferences: filesystem unavailable'end
@@ -1278,4 +1671,19 @@ heartbeat=services.RunService.Heartbeat:Connect(function(dt)
     ui:Refresh(stats)
 end)
 ui:Refresh(stats)
+if options.Resume then app.Start()end
+return app
+end
+
+end)()
+
+if not game:IsLoaded()then game.Loaded:Wait()end
+local global=(getgenv and getgenv())or _G
+if global.DarlingGravityBounty and global.DarlingGravityBounty.Destroy then global.DarlingGravityBounty:Destroy()end
+local services={}
+for _,name in {'Players','RunService','ReplicatedStorage','VirtualInputManager','UserInputService','TweenService','CoreGui','HttpService','TeleportService'}do services[name]=game:GetService(name)end
+local app
+app=createApp(services,{UI=createUI,Config=global.GravityBountyConfig,Resume=global.GravityBountyResume,
+ ResumeStats=global.GravityBountyResumeStats,OnDestroy=function()if global.DarlingGravityBounty==app then global.DarlingGravityBounty=nil end end})
+global.DarlingGravityBounty=app;global.GravityBountyResume=nil;global.GravityBountyResumeStats=nil
 return app

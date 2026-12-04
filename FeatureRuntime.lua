@@ -8,7 +8,8 @@ return function(runtime,window,config)
    for _,control in ipairs(window.Controls)do
     if control.Options and control.Options.FeatureOwner==name and control.Set then
      local key=control.Options.FeatureKey;local value=control:Get()
-     if settings[key]~=nil and type(settings[key])==type(value)then settings[key]=value end
+     if name=='gravity_bounty'and settings.Categories[key]~=nil then modules[name].SetCategory(key,value)
+     elseif settings[key]~=nil and type(settings[key])==type(value)then settings[key]=value end
     end
    end
   end
@@ -105,6 +106,20 @@ return function(runtime,window,config)
    return
   end
   if f=='widget_style'then window:SetWidgetStyle(key,value);return end
+  if f=='gravity_bounty'then
+   local m=get(f)
+   m.AttachControl(window:ResolveControl('Gravity bounty'),function(v)window:SyncFeatureState('Gravity bounty',v)end)
+   if key=='enabled'then
+    if value then local ok,why=m.CanStart();assert(ok,why);stopOthers(f)end
+    m.SetEnabled(value)
+   elseif key=='skip'then m.Skip()elseif key=='hop'then
+    stopOthers(f);m.Hop()
+   elseif key=='target'then m.SelectPlayer(value)
+   elseif key=='status'then local s=m.GetStatus();window:Notify('Auto Bounty Gravity',s.Phase..' · '..s.Status)
+   elseif key=='Sword'or key=='Gun'or key=='Melee'or key=='Fruit'then m.SetCategory(key,value)
+   else m.SetOption(key,value)end
+   return
+  end
   if f=='controls_hud'then
    if key=='lock'then window.WidgetsLocked=value==true;runtime.Globals.DarlingX.LockWidgets=value==true;return end
    local m=runtime:Load('modules/ui/controls_hud.lua')
@@ -127,7 +142,9 @@ return function(runtime,window,config)
   end
   if f=='streaming'then
    local m=runtime:Load('modules/utility/streaming_mode.lua')
-   if key=='enabled'then m.SetEnabled(value)elseif key=='status'then window:Notify('Streaming Mode',m.GetStatus())else m.SetOption(key,value)end;return
+   if key=='enabled'then m.SetEnabled(value)
+   elseif key=='restore'then m.SetEnabled(false);window:ResolveControl('Streaming mode'):Set(false,true);window:SyncFeatureState('Streaming mode',false)
+   elseif key=='status'then window:Notify('Streaming Mode',m.GetStatus())else m.SetOption(key,value)end;return
   end
   if f=='boats'then
    local m=runtime:Load('modules/visuals/boats.lua')
@@ -143,6 +160,8 @@ return function(runtime,window,config)
   if f=='pulse_tracker'then local m=runtime:Load('modules/pvp/pulse_tracker.lua');m.AttachControl(window:ResolveControl('Pulse tracker'));if key=='interval'then m.SetInterval(value)else m.SetEnabled(value)end;return end
   if f=='npc_magnet'then runtime:Load('modules/combat/npc_magnet.lua').SetEnabled(value);return end
   if f=='esp_options'then
+   if key=='status'then window:Notify('ESP coverage',runtime:Load('modules/esp/esp_pvp.lua').GetStatus());return end
+   if key=='Style'and(value=='Overhead Billboard'or value=='Overhead labels'or value=='Minimal tags')then value='Labels'end
    local m=runtime:Load('modules/esp/esp_pvp.lua')
    local function apply(k,v)
     if k=='enabled'then m.toggle(v)
@@ -191,10 +210,10 @@ return function(runtime,window,config)
    return
   end
   if f=='soru'then
-   if key=='step'then return runtime:Load('modules/soru/soru_controller.lua').Step()end
+   if key=='step'then local m=runtime:Load('modules/soru/soru_controller.lua');local ok=m.Step();if not ok then window:Notify('Flashstep',m.GetDiagnostics().Error or'Native Soru unavailable')end;return ok end
    if key=='status'then local d=runtime:Load('modules/soru/soru_controller.lua').GetDiagnostics();window:Notify('Flashstep',d.Path..' · '..(d.MovementObserved and 'movement observed'or 'movement not observed')..(d.Error and(' · '..d.Error)or ''));return end
    if key=='widget'then
-    if not self.SoruWidget or self.SoruWidget.Destroyed then self.SoruWidget=window:CreateWidget({Id='Flashstep',Label='Flashstep',Type='Action',Callback=function()runtime:Load('modules/soru/soru_controller.lua').Step()end})end
+    if not self.SoruWidget or self.SoruWidget.Destroyed then self.SoruWidget=window:CreateWidget({Id='Flashstep',Label='Flashstep',Type='Action',Callback=function()local m=runtime:Load('modules/soru/soru_controller.lua');if not m.Step()then window:Notify('Flashstep',m.GetDiagnostics().Error or'Native Soru unavailable')end end})end
     self.SoruWidget:SetVisible(value);return
    end
   end

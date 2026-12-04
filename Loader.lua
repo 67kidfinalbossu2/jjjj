@@ -65,7 +65,7 @@ window.Release=release:sub(1,12)
 local global=(getgenv and getgenv())or _G
 window:EnableAutoConfig(function()
 if window.MonodyRuntime then window.MonodyRuntime:RestoreKeybinds()end
-for flag,name in pairs({WinterSoulResumeTiki='Tiki Kaitun',WinterSoulResumeBounty='Auto bounty'})do
+for flag,name in pairs({WinterSoulResumeTiki='Tiki Kaitun',WinterSoulResumeBounty='Auto bounty',WinterSoulResumeGravityBounty='Gravity bounty'})do
  if global[flag] then global[flag]=nil;local control=window:ResolveControl(name);if control then control:Set(true)end end
 end
 end)

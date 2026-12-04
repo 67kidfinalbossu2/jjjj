@@ -120,7 +120,7 @@ return function(window,config)
         if self.Modules[path] then return self.Modules[path].Value end
         local scope=Scope.new();local env=self:Environment(scope)
         if path=='modules/supplied/fruit_storage.lua'or path=='modules/supplied/fruit_gacha.lua'then scope.HideFirstScreen=true end
-        local channel=({['modules/supplied/tiki.lua']='tiki',['modules/supplied/dungeon.lua']='dungeon',['modules/supplied/bounty.lua']='bounty'})[path]
+        local channel=({['modules/supplied/tiki.lua']='tiki',['modules/supplied/dungeon.lua']='dungeon',['modules/supplied/bounty.lua']='bounty',['modules/supplied/gravity_bounty.lua']='gravity_bounty'})[path]
         if channel then
             env.AutomationLog=function(level,message)window:LogAutomation(channel,level,message)end
             scope.OnError=function(message)window:LogAutomation(channel,'ERROR',message)end
@@ -129,11 +129,20 @@ return function(window,config)
         if path=='modules/utility/streaming_mode.lua'then
             local actual=base.getgenv and base.getgenv()or base._G
             if actual and actual.WinterSoulStreamingCleanup then pcall(actual.WinterSoulStreamingCleanup);actual.WinterSoulStreamingCleanup=nil end
+            local intent='WinterSoul-Streaming-Resume-'..game:GetService('Players').LocalPlayer.UserId..'.txt'
+            env.StreamingIntent=function(enabled)
+                if type(base.writefile)=='function'then pcall(base.writefile,intent,enabled and'1'or'0')end
+            end
+            env.StreamingStop=function()
+                env.StreamingIntent(false)
+                local cleanup=actual and actual.WinterSoulStreamingCleanup
+                if cleanup then actual.WinterSoulStreamingCleanup=nil;pcall(cleanup)end
+            end
             env.StreamingQueue=function(settings)
                 local queue=base.queue_on_teleport or(base.syn and base.syn.queue_on_teleport)
-                if type(queue)~='function'then return end
+                if type(queue)~='function'or type(base.readfile)~='function'or type(base.writefile)~='function'then return false end
                 local build=compile(read(folder..'/StreamingBootstrap.lua'),'WinterSoulStreamingBootstrap',base)()
-                return queue(build(read(folder..'/Scope.lua'),read(folder..'/modules/utility/streaming_mode.lua'),settings))
+                queue(build(read(folder..'/Scope.lua'),read(folder..'/modules/utility/streaming_mode.lua'),settings,intent));return true
             end
         end
         if path=='modules/supplied/tiki.lua'then
@@ -156,13 +165,13 @@ return function(window,config)
         end
         self.Modules[path]={Value=result,Scope=scope}
         if path=='modules/supplied/bounty.lua' and result.OnNotify then result.OnNotify(function(text)notify('Auto Bounty',text)end)end
-        if channel=='bounty'and result.OnLog and result.GetLogs then
+        if(channel=='bounty'or channel=='gravity_bounty')and result.OnLog and result.GetLogs then
             local lastEntry,lastCount
             local function flush()
                 local entries=result.GetLogs();local entry=entries[#entries]
                 if not entry then lastEntry=nil;lastCount=0;return end
                 if entry~=lastEntry or entry.Count~=lastCount then
-                    window:LogAutomation('bounty',entry.Kind,entry.Message);lastEntry=entry;lastCount=entry.Count
+                    window:LogAutomation(channel,entry.Kind,entry.Message);lastEntry=entry;lastCount=entry.Count
                 end
             end
             result.OnLog(flush);flush()
@@ -390,7 +399,7 @@ return function(window,config)
         local keys=self.Modules['modules/ui/keybinds_system.lua'];if keys then keys.Value.ClearAll()end
         self.Values={};self.Pending={}
         local actual=base.getgenv and base.getgenv()or base._G
-        if actual then actual.WinterSoulResumeBounty=nil;actual.WinterSoulResumeTiki=nil end
+        if actual then actual.WinterSoulResumeBounty=nil;actual.WinterSoulResumeTiki=nil;actual.WinterSoulResumeGravityBounty=nil end
         if self.Features then self.Features:Reset()end
     end
     function runtime:Destroy()

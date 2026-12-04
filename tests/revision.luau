@@ -10,8 +10,8 @@ assert(w.FittedLandscape and w.LayoutScale<1)
 assert(w.Width*w.LayoutScale<=853-24 and w.Height*w.LayoutScale<=393-60)
 assert(w.MainScale.Scale==w.LayoutScale,'Entrance must finish at the fitted scale')
 local pvp,bounty
-for i,page in ipairs(w.Pages)do if page.Name=='PvP'then pvp=i elseif page.Name=='Auto Bounty'then bounty=i end end
-assert(bounty==pvp+1)
+for i,page in ipairs(w.Pages)do if page.Name=='PvP'then pvp=i elseif page.Name=='Auto Bounty kit'then bounty=i end end
+assert(bounty==pvp+1 and w.Pages[bounty+1].Name=='Auto Bounty Gravity')
 for _,tab in ipairs(catalog)do if tab.Id=='OpStuff'then for _,item in ipairs(tab.Controls)do assert(item.Name~='Gravity cooldown'and item.Name~='Z hold'and item.Name~='M1 Delay'and item.Name~='Pose speed')end end end
 for _,page in ipairs(w.Pages)do w:SelectPage(page.Name)end
 for _,object in ipairs(w.Gui:GetDescendants())do

@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "ae5dea0d2057bad85fb0ee1bd5b05a65cf1c526acbfcd2244db9c26eef6cc8d0"
+    "moduleSha256": "01f21464bc64608c3f9336f0572e1cdf229dd6a07d122ca5e009d72e8d3ac355"
   },
   "fruit_storage": {
     "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
@@ -151,5 +151,10 @@
       "Owned task/tween/render/GUI cleanup"
     ],
     "proofs": "tests/intro-proofs.json"
+  },
+  "gravity_bounty": {
+    "moduleSha256": "d02aab4bc37fc63f3f891df6342b6893ac334eed5ffe13fca3fd2b790c6ae3b5",
+    "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
+    "adaptation": "Isolated engine embedded into Winter without a second UI. Working native Gravity transport unchanged; paginated hopping, combat wait, target death tracking, idle ascent and resumable entry added."
   }
 }

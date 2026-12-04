@@ -17,7 +17,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
             saved.Flags['OpStuff/Dragon target']=previous~='None'and previous~=''
             saved.Pages=saved.Pages or {};saved.Pages['OpStuff/Dragon selected player']='Op Stuff'
         end
-        local pageNames={Players='Player List',Dungeon='Dungeons'}
+        local pageNames={Players='Player List',Dungeon='Dungeons',['Auto Bounty']='Auto Bounty kit'}
         for flag,name in pairs(saved.Pages or {})do saved.Pages[flag]=pageNames[name]or name end
         for _,tab in ipairs(catalog)do for _,entry in ipairs(tab.Controls)do
             if entry.LegacyFlag and saved.Flags[entry.LegacyFlag]~=nil then
@@ -54,7 +54,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
         local ok,err=pcall(function() runtime:Dispatch(tab,item,value) end)
         if w.Destroyed then return false end
         if not ok then
-            if item.Feature=='tiki'or item.Feature=='dungeon'or item.Feature=='bounty'then w:LogAutomation(item.Feature,'ERROR',err)end
+            if item.Feature=='tiki'or item.Feature=='dungeon'or item.Feature=='bounty'or item.Feature=='gravity_bounty'then w:LogAutomation(item.Feature,'ERROR',err)end
             if control and control.Set then local previous=featureValues[item.Name];if previous==nil then previous=item.Default end;control:Set(previous,true) end
             w:Notify('Feature unavailable',tostring(err):sub(1,170));return false
         end
@@ -219,7 +219,25 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     page:CreateButton({Name='Remove floating controls',Icon='x',Callback=function()w:ClearWidgets()end})
                     return
                 end
-                local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty'}
+                if tab.Id=='AutoBountyGravity'then
+                    local stats=page:CreateParagraph({Name='Gravity session',Content='Stopped · no target'})
+                    local lastText
+                    local function refresh()
+                        if w.Destroyed then return end
+                        if page.Body.Visible then
+                            local record=runtime and runtime.Modules['modules/supplied/gravity_bounty.lua']
+                            if record then
+                                local s=record.Value.GetStatus()
+                                local target=s.Target and s.Target.Name or'None'
+                                local message=string.format('%s · %s\nTarget: %s · Earned: %s · Lost: %s\nTransfers: %d · Attack requests: %d',s.Phase,s.Hop or s.Status,target,tostring(s.Earned),tostring(s.Lost),s.Transfers,s.Requests)
+                                if message~=lastText then lastText=message;stats:Set(message)end
+                            end
+                        end
+                        w:_later(.5,refresh)
+                    end
+                    w:_later(.5,refresh)
+                end
+                local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty',AutoBountyGravity='gravity_bounty'}
                 if logChannels[tab.Id]then page:CreateAutomationLog({Channel=logChannels[tab.Id]})end
                 if tab.Id=='Music'then page:CreateMusicVisualizer(runtime and runtime:Music().Sound or nil)end
                 local section

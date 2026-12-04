@@ -14,6 +14,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local LocalPlayer = Players.LocalPlayer
 local Mouse = LocalPlayer:GetMouse()
+local stepAimTarget
+local aimBridge,aimConnection
+local savedCamera,aimVersion=nil,0
 
 local SoruController = {
     MasterEnabled = false,
@@ -53,7 +56,8 @@ local function getAimbotTarget()
     local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
     if not myHRP then return nil end
 
-    if SoruController.TargetMode ~= "Nearest Player" and SoruController.SelectedPlayer then
+    if SoruController.TargetMode ~= "Nearest Player" then
+        if not SoruController.SelectedPlayer then return nil end
         local targetPlayer = Players:FindFirstChild(SoruController.SelectedPlayer)
         if targetPlayer and targetPlayer.Character then
             local eHRP = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
@@ -65,6 +69,7 @@ local function getAimbotTarget()
                 end
             end
         end
+        return nil
     end
 
     local closestDist = SoruController.MaxDistance
@@ -87,6 +92,87 @@ local function getAimbotTarget()
     return bestHRP
 end
 
+local createNativeAim=(function()
+-- Adapt only the game's native Mouse table, keeping original writes/restoration.
+return function(mouse)
+    if type(mouse) ~= 'table' then return nil, 'Native Mouse module unavailable' end
+    local prior = getmetatable(mouse)
+    if prior ~= nil and type(prior) ~= 'table' then return nil, 'Native Mouse metatable is protected' end
+    local stored = {Hit = rawget(mouse, 'Hit'), Target = rawget(mouse, 'Target')}
+    local meta = table.clone(prior or {})
+    local part, hit
+    local function original(t, k)
+        if stored[k] ~= nil then return stored[k] end
+        local index = prior and prior.__index
+        if type(index) == 'function' then return index(t, k) end
+        return type(index) == 'table' and index[k] or nil
+    end
+    meta.__index = function(t, k)
+        if k == 'Hit' then return hit or original(t, k) end
+        if k == 'Target' then return part or original(t, k) end
+        local index = prior and prior.__index
+        if type(index) == 'function' then return index(t, k) end
+        return type(index) == 'table' and index[k] or nil
+    end
+    meta.__newindex = function(t, k, v)
+        if k == 'Hit' or k == 'Target' then stored[k] = v; return end
+        local index = prior and prior.__newindex
+        if type(index) == 'function' then index(t, k, v)
+        elseif type(index) == 'table' then index[k] = v else rawset(t, k, v) end
+    end
+    local ok, why = pcall(function()
+        setmetatable(mouse, meta)
+        rawset(mouse, 'Hit', nil); rawset(mouse, 'Target', nil)
+    end)
+    if not ok then return nil, tostring(why) end
+    return {
+        Set = function(_, nextPart, nextHit) part, hit = nextPart, nextHit end,
+        Destroy = function()
+            part, hit = nil, nil
+            if getmetatable(mouse) ~= meta then return end
+            setmetatable(mouse, prior)
+            rawset(mouse, 'Hit', stored.Hit); rawset(mouse, 'Target', stored.Target)
+        end,
+    }
+end
+
+end)()
+local function restoreAimCamera()
+    local saved=savedCamera;savedCamera=nil
+    if saved and Workspace.CurrentCamera==saved.Camera then pcall(function()saved.Camera.CFrame=saved.Frame end)end
+end
+local function nativeAimBridge()
+    if aimBridge then return end
+    local module=game:GetService('ReplicatedStorage'):FindFirstChild('Mouse')
+    if module then local ok,mouse=pcall(require,module);if ok then aimBridge=createNativeAim(mouse)end end
+end
+local function refreshNativeAim()
+    local target=SoruController.AimbotEnabled and(stepAimTarget or getAimbotTarget())or nil
+    if aimBridge then aimBridge:Set(target,target and CFrame.new(target.Position)or nil)end
+end
+local function prepareStepAim()
+    aimVersion+=1;local version=aimVersion
+    stepAimTarget=nil
+    if not SoruController.AimbotEnabled then return true end
+    local target=getAimbotTarget()
+    if not target then SoruController.LastAimError='No living Soru target in range';return false end
+    SoruController.LastAimError=nil
+    nativeAimBridge();stepAimTarget=target;refreshNativeAim()
+    SoruController.LastAimTarget=target.Parent and target.Parent.Name or'Unknown'
+    local camera=Workspace.CurrentCamera
+    if camera and(camera.CFrame.Position-target.Position).Magnitude>.001 then
+        savedCamera=savedCamera or{Camera=camera,Frame=camera.CFrame}
+        local direction=(target.Position-camera.CFrame.Position).Unit
+        local up=math.abs(direction:Dot(Vector3.yAxis))>.99 and Vector3.zAxis or Vector3.yAxis
+        camera.CFrame=CFrame.lookAt(camera.CFrame.Position,target.Position,up)
+    end
+    Scope.Task.delay(.3,function()
+        if aimVersion~=version then return end
+        stepAimTarget=nil;restoreAimCamera();refreshNativeAim()
+    end)
+    return true
+end
+
 local function setupMetamethodHook()
     if SoruController.Hooked then return end
     if not hookmetamethod then return end
@@ -94,9 +180,9 @@ local function setupMetamethodHook()
     pcall(function()
         local oldIndex = nil
         oldIndex = hookmetamethod(game, "__index", newcclosure(function(self, key)
-            if not checkcaller() and self == Mouse and (key == "Hit" or key == "Target") then
+            if self == Mouse and (key == "Hit" or key == "Target") and(stepAimTarget or not checkcaller or not checkcaller())then
                 if SoruController.AimbotEnabled then
-                    local targetHRP = getAimbotTarget()
+                    local targetHRP = stepAimTarget or getAimbotTarget()
                     if targetHRP then
                         if key == "Hit" then
                             return CFrame.new(targetHRP.Position)
@@ -249,7 +335,15 @@ end
 
 function SoruController.setAimbot(state)
     SoruController.AimbotEnabled = (state == true)
-    if state then setupMetamethodHook() end
+    if state then
+        setupMetamethodHook();nativeAimBridge()
+        if not aimConnection then aimConnection=Scope:Connect(RunService.RenderStepped,refreshNativeAim)end
+        refreshNativeAim()
+    else
+        aimVersion+=1;stepAimTarget=nil;restoreAimCamera()
+        if aimConnection then aimConnection:Disconnect();aimConnection=nil end
+        if aimBridge then aimBridge:Set(nil,nil)end
+    end
 end
 
 function SoruController.setSkillCombo(state)
@@ -312,6 +406,7 @@ local function actionName()
 end
 local function inputObject()
  local changed=Scope:New('BindableEvent');local mouse=UserInputService:GetMouseLocation()
+ if stepAimTarget and Workspace.CurrentCamera then local point=Workspace.CurrentCamera:WorldToViewportPoint(stepAimTarget.Position);mouse=Vector2.new(point.X,point.Y)end
  local input={KeyCode=Enum.KeyCode.R,UserInputType=Enum.UserInputType.Keyboard,UserInputState=Enum.UserInputState.Begin,Position=Vector3.new(mouse.X,mouse.Y,0),Delta=Vector3.zero,Changed=changed.Event}
  input.GetPropertyChangedSignal=function()return changed.Event end;input.IsModifierKeyDown=function()return false end
  local released=false
@@ -358,6 +453,7 @@ function SoruController.Step()
  if os.clock()<nextStep then return false end
  local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
  if not hum or hum.Health<=0 then last.Error='Wait for your character to spawn.';return false end
+ if not prepareStepAim()then last.Error=SoruController.LastAimError;return false end
  nextStep=os.clock()+.15;last.Error=nil
  local root=char:FindFirstChild('HumanoidRootPart');local origin=root and root.Position
  local handlers=nativeInputHandlers(char)
@@ -385,10 +481,12 @@ function SoruController.Step()
  assert(ok,'Native Flashstep input is unavailable: '..tostring(err));SoruController.LastStepPath='Keyboard fallback';observe(root,SoruController.LastStepPath,origin);return true
 end
 function SoruController.GetDiagnostics()
- return {Path=last.Path,MovementObserved=last.MovementObserved,Error=last.Error,NativeInputHandlers=nativeHandlers and #nativeHandlers or 0,NativeActions=nativeActions and #nativeActions or 0,ConnectionAccess=type(getconnections)=='function',ClosureAccess=type(getgc)=='function'}
+ return {Path=last.Path,MovementObserved=last.MovementObserved,Error=last.Error,NativeInputHandlers=nativeHandlers and #nativeHandlers or 0,NativeActions=nativeActions and #nativeActions or 0,AimTarget=SoruController.LastAimTarget,NativeAim=aimBridge~=nil,ConnectionAccess=type(getconnections)=='function',ClosureAccess=type(getgc)=='function'}
 end
 function SoruController.Destroy()
- SoruController.InfiniteEnabled=false;SoruController.AimbotEnabled=false;SoruController.SkillComboEnabled=false
+ SoruController.InfiniteEnabled=false;SoruController.setAimbot(false);SoruController.SkillComboEnabled=false
+ if aimBridge then aimBridge:Destroy();aimBridge=nil end
  if activeStepRelease then pcall(activeStepRelease);activeStepRelease=nil end
 end
+Scope.Hooks[#Scope.Hooks+1]=SoruController.Destroy
 return SoruController

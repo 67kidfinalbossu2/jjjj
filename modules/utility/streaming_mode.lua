@@ -94,6 +94,8 @@ local function core(kind,hide)
  else denied+=1 end
 end
 function api.SetEnabled(value)
+ if StreamingIntent then pcall(StreamingIntent,value==true and api.Config.Resume==true)end
+ if value~=true and StreamingStop then pcall(StreamingStop)end
  generation+=1;local token=generation
  for _,c in ipairs(connections)do c:Disconnect()end;table.clear(connections)
  for _,cover in pairs(covers)do cover:Destroy()end;table.clear(covers);table.clear(watched);table.clear(nodeLinks)
@@ -148,6 +150,7 @@ function api.SetOption(key,value)
  if api.Enabled then api.SetEnabled(true)end
 end
 function api.GetStatus()
+ if not api.Enabled then return 'OFF · original UI restored'end
  local count=0;for _,cover in pairs(covers)do if cover.Parent and cover.Visible then count+=1 end end
  return string.format('%d identity covers · %d unavailable UI surfaces',count,denied)
 end

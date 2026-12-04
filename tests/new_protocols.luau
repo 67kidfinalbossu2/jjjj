@@ -44,3 +44,10 @@ rt:Run(queued[1]);assert(label:FindFirstChild('WinterSoulPrivacyCover').Visible 
 assert(type(e._G.WinterSoulStreamingCleanup)=='function');e._G.WinterSoulStreamingCleanup();assert(not label:FindFirstChild('WinterSoulPrivacyCover'))
 for _,scope in ipairs(scopes)do scope:Destroy()end;e.advance(10);assert(rt:CountInputListeners()==0)
 print('PASS standalone privacy continuation, repeat teleport queue, settings and cleanup without full UI reload')
+
+local intent='test-streaming-intent.txt';e.writefile(intent,'1')
+local guarded=build(fs.readFile('Scope.lua'),fs.readFile('modules/utility/streaming_mode.lua'),{AllPlayers=false,Names=true,Avatars=true,Overheads=true,Resume=true,PlayerList=false,Chat=false},intent)
+rt:Run(guarded);assert(label:FindFirstChild('WinterSoulPrivacyCover'))
+e._G.WinterSoulStreamingCleanup();assert(e.readfile(intent)=='0'and not label:FindFirstChild('WinterSoulPrivacyCover'))
+local n=#queued;rt:Run(guarded);assert(#queued==n and not label:FindFirstChild('WinterSoulPrivacyCover'),'Disabled intent must block old queued privacy code')
+print('PASS Streamer Off invalidates queued continuation and restores original identity')

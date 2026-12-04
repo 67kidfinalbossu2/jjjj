@@ -16,7 +16,7 @@ rt.Env.game.HttpGet = function(_, url)
 end
 local w = rt:Run(source)
 print("Startup UI instances:", w:GetDiagnostics().Instances)
-assert(#w.Pages == 25 and w:GetDiagnostics().BuiltPages == 1)
+assert(#w.Pages == 26 and w:GetDiagnostics().BuiltPages == 1)
 assert(w.PageMap.Home.Body:FindFirstChild('HomePortrait',true).Image==w.Images.HomePortrait)
 assert(w.Images.HomePortrait~=w.Images.Rain,'The new portrait must only replace the lower-right card')
 assert(not w.Cinematic and w.Intro.Visible,'The actual loader must restore the original snowflake entrance')
@@ -34,6 +34,6 @@ rt.Env.getcustomasset = nil
 rt.Env.writefile = nil
 rt.Env._G.WinterSoulConfig = {Images = {Rain = 'rbxassetid://1', Room = 'rbxassetid://2', Night = 'rbxassetid://3'}}
 w = rt:Run(source)
-assert(#w.Pages == 25)
+assert(#w.Pages == 26)
 w:Destroy()
 print('PASS remote loader startup, lazy sources, cached images, asset-ID fallback and cleanup')

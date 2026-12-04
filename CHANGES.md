@@ -190,3 +190,12 @@ Production entry and teleport continuations now target 67kidfinalbossu2/jjjj. Cu
 Replaced the previous Gravity key-hold/local-position-jump path using the subsequently supplied RJR source. The controller uses the tool InFlight BoolValue and the native activation/stop payloads; repeated early stops are coalesced while a call is pending. Off destroys its floating control immediately and continues only cleanup of an already-owned flight. Player and island choices remain supported. The original snowflake entrance is again the default, with the anime cinematic retained as an optional startup configuration. Desktop width is 800px, landscape reference width is 920px, and auxiliary player/pose/fruit windows are narrower. Fruit quantity controls reflow inside the reduced width.
 
 Added separate Gravity Bounty and Dragon Anchor experiment scripts. Local protocol/controller/integration checks pass; live server acceptance and in-game visuals remain unverified.
+
+
+## Gravity Bounty integration, targeting, overlays and cleanup — 2026-12-04
+
+Added adjacent Auto Bounty kit / Auto Bounty Gravity tabs, separate logs and movement ownership. The confirmed-working Gravity transport is unchanged. The surrounding bounty engine now tracks target deaths across respawns, promptly selects another eligible player, ascends while scanning, abandons stalled attacks and supports native/public/matchmaking server-hop fallbacks with combat waiting, acknowledgments and retries. Resume queues use cancellable intent files.
+
+Removed duplicate ESP label styles and map-wide X-Ray. Player coverage now supports a 30,000-stud default, zero/unlimited range, edge markers, partial-rig roots, character replacement and independent highlights. World marker budgets prioritize the nearest event-indexed candidates and refill freed slots. Soru's button now establishes native Mouse aim and a temporary aimed camera/input position. Kitsune Anti Seat no longer disables sitting while farming is off. Streamer Off restores owned UI state and invalidates the new teleport continuation; added Restore original UI.
+
+33 Winter mock suites, four source-preservation checks and all 95 production Lua compilations pass. The separate Gravity engine also passes 27 controller scenarios, seven hop scenarios, native-protocol/mouse tests and its bundled integration test. These are local checks; live hop acceptance, actual Soru displacement/damage and executor-specific behavior still require in-game validation.

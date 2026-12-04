@@ -1383,6 +1383,7 @@ if myB > 0 and STATE.StartBounty > 0 then
 STATE.Earned = myB - STATE.StartBounty
 end
 end
+local antiSeat
 local function stopAutoBounty()
 if stopKitOneShot then stopKitOneShot()end
 STATE.AfterKillRiseUntil=nil
@@ -1391,6 +1392,7 @@ cancelHealthRetreat()
 cancelServerHop()
 releaseAirHold()
 STATE.Running = false
+if antiSeat then antiSeat.Refresh()end
 refreshSkillKeepers()
 releaseKenKey()
 STATE.Killed = {}
@@ -1409,6 +1411,7 @@ local function startAutoBounty()
 writeRunIntent(true)
 if STATE.Running then return end
 STATE.Running = true
+if antiSeat then antiSeat.Refresh()end
 refreshSkillKeepers()
 queueTeleportResume()
 STATE.Killed = {}
@@ -1646,7 +1649,7 @@ return {Effects=effects,Flags=flags,Status=function()return flagsStatus end,Dest
 end)()
 performance.Effects(Settings.LowEffects)
 performance.Flags(Settings.GraphicsFlags)
-local antiSeat=(function()
+antiSeat=(function()
 local humanoid,previousState,childConnection,seatedConnection
 local function detach()
 if childConnection then childConnection:Disconnect();childConnection=nil end
@@ -1657,7 +1660,7 @@ end
 humanoid,previousState=nil,nil
 end
 local function standUp()
-if not Settings.AntiSeat or not humanoid or humanoid.Health<=0 then return end
+if not STATE.Running or not Settings.AntiSeat or not humanoid or humanoid.Health<=0 then return end
 if humanoid.Sit or humanoid:GetState()==Enum.HumanoidStateType.Seated then
 humanoid.Sit=false
 humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
@@ -1665,7 +1668,7 @@ end
 end
 local function bind(character)
 detach()
-if not Settings.AntiSeat or not character then return end
+if not STATE.Running or not Settings.AntiSeat or not character then return end
 local function attach(item)
 if humanoid or not item:IsA('Humanoid')then return end
 humanoid=item
