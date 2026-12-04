@@ -272,7 +272,7 @@ local function installStretchOverride()
 end
 
 local function installAnchorRig()
-    if g.__DAnchorRigHooked then return true end
+    if g.__DAnchorRigVersion == 2 then return true end
     local ok, mover = pcall(function()
         return require(game.ReplicatedStorage.EffectContainer.Dragon2.TransformedEastern.DragonMoverClass)
     end)
@@ -282,12 +282,24 @@ local function installAnchorRig()
         local original = mover[name]
         if type(original) == 'function' then
             mover[name] = function(self, ...)
+                local replication = name == 'getBonePositions' and debug.info(2, 'n') == 'updateReplication'
                 local points = original(self, ...)
                 local point = rawget(g, '__DAnchorPoint')
                 if point and self.player == Players.LocalPlayer and type(points) == 'table' and typeof(points[1]) == 'Vector3' then
                     local shift = point - points[1]
                     local out = {}
-                    for i,p in ipairs(points) do out[i] = typeof(p)=='Vector3' and p+shift or p end
+                    local stretch = rawget(g, '__DStretchVec')
+                    if replication and stretch and #points > 1 then
+                        -- Preserve the supplied FLOAT16-limited body stretch even
+                        -- though this wrapper adds a stack frame around the core.
+                        local step = stretch / (#points - 1)
+                        local maximum = math.max(math.abs(step.X), math.abs(step.Y), math.abs(step.Z))
+                        if maximum > 65000 then step *= 65000 / maximum end
+                        out[1] = point
+                        for i=2,#points do out[i] = out[i-1] + step end
+                    else
+                        for i,p in ipairs(points) do out[i] = typeof(p)=='Vector3' and p+shift or p end
+                    end
                     return out
                 end
                 return points
@@ -296,6 +308,7 @@ local function installAnchorRig()
         end
     end
     g.__DAnchorRigHooked = installed
+    if installed then g.__DAnchorRigVersion = 2 end
     return installed
 end
 local aimInfo = ""
