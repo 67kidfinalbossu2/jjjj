@@ -8,7 +8,7 @@ A native Roblox interface and modular Blox Fruits project. The repository is [67
 loadstring(game:HttpGet("https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua"))()
 ```
 
-Loader.lua pins the production modules and assets to one release. Config → Build shows that runtime revision. Its downloads are cached within the run and retried on transient failure. Feature modules load only when used; the startup cinematic is a UI dependency.
+Loader.lua pins the production modules and assets to one release. Config → Build shows that runtime revision. Its downloads are cached within the run and retried on transient failure. Feature modules load only when used. The original snowflake entrance is the default; set `WinterSoulConfig.CinematicIntro = true` before loading to use the supplied anime cinematic instead.
 
 For a local installation, extract the ZIP so the files are under `WinterSoul/` in the executor workspace, then run:
 
@@ -21,11 +21,11 @@ The executor needs `loadstring`, HTTP support for remote loading, and compatible
 ## Current behavior
 
 - 25 lazy tabs, English text, account avatar/stats, horizontal tab scrolling, saved settings, themes and touch dragging.
-- The supplied anime intro keeps its scene, eyes, lightning and reveal. Loading text and progress are removed. Its Skip button is white with no background. The timeline runs about nine seconds plus its outro; skip, minimize, reduced motion, rerun and unload cancel owned work.
+- The original snowflake entrance is restored by default. The optional supplied anime intro keeps its scene, eyes, lightning and reveal. Loading text and progress are removed. Its Skip button is white with no background. The timeline runs about nine seconds plus its outro; skip, minimize, reduced motion, rerun and unload cancel owned work.
 - Shared inside switches use a compact 52×28 track with a 64×44 hit area. Floating actions and persistent On/Off controls have separate behavior. A failed synchronous callback restores the previous value.
 - Mobile pose/player lists use a smaller floating panel. Fruit storage and gacha have compact header/content layouts and independent touch dragging; their original quantity, replication and gacha logic is preserved.
 - Silent aim can use the game's Mouse module without requiring executor metatable APIs. It preserves native Mouse values when disabled, installs that adapter once, and restores shared module state on unload. Camlock's master switch and its target-acquisition widget are separate.
-- Gravity uses the supplied F sequence and timing constants, a finite vertical destination frame, native cooldown gating when available, selected-player/island travel, persistent On/Off and status reporting. Starting a tracker and starting movement automation hand off ownership instead of moving the character simultaneously.
+- Gravity now follows the subsequently supplied RJR native activation/exit protocol: it reads `tool.InFlight`, sends the target CFrame through the native skill remote, retries ignored early exit requests, and uses a four-second recovery interval. Player/island travel, persistent On/Off and status reporting remain available. Starting a tracker and starting movement automation hand off ownership instead of moving the character simultaneously.
 - Auto Bounty retains the supplied Kitsune attack/one-shot core. Invalid fruit selection cannot stop another active movement feature. Its one-shot option remains optional.
 - Tiki Kaitun starts its Auto V4 helper while farming, waits for full charge, avoids repeated requests while transformed and stops its worker with farming. Tiki Auto V4 can be disabled separately.
 - Dragon pose, selected-player targeting, straight/stealth behavior, M1/Z and Z hold duration are available. The supplied skill casting spans are preserved.
@@ -66,6 +66,13 @@ The optional browser preview renders a mocked native instance tree for layout re
 python preview/serve.py --port 8768
 ```
 
-Open http://127.0.0.1:8768/. The actual supplied cinematic is integrated in the Roblox loader and local entry.
+Open http://127.0.0.1:8768/. The loader and local entry use the original snowflake entrance by default. The optional anime cinematic is still available.
 
 See [AUDIT.md](AUDIT.md) and [VALIDATION.md](VALIDATION.md) for findings, checks and limits. Local tests verify callbacks, scheduling, numerical state, payloads and cleanup. They do not verify server acceptance, live game cooldown behavior, every third-party script, native asset/audio permissions, or device FPS.
+
+## Separate scripts
+
+- [Gravity Bounty](standalone/Gravity-Bounty.lua): an independent dashboard and Gravity-to-combat controller. It does not replace the existing Kitsune bounty module.
+- [Dragon Anchor experiment](experiments/Dragon-Anchor-Rayfield.lua): Rayfield target picker, persistent Eastern head/bone and camera anchoring, M1/Z controls and camera restoration. The Rayfield dependency uses the [official loader](https://docs.sirius.menu/rayfield).
+
+Both have local mock validation and require an in-game acceptance test. Server responses, live animations and current game validation are not established by those mocks.

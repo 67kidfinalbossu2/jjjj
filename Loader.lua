@@ -59,7 +59,7 @@ local create = load("Monody.lua")
 local createRuntime = load("MonodyRuntime.lua")
 local window = create(Soul, images, catalog, function(window)
     return createRuntime(window, {Folder = "WinterSoul", Read = read, Asset = function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end; return image(file) end})
-end, {Preview = false,IntroFactory=load("modules/ui/entrance.lua")})
+end, {Preview = false,IntroFactory=config.CinematicIntro==true and load("modules/ui/entrance.lua")or nil})
 
 window.Release=release:sub(1,12)
 local global=(getgenv and getgenv())or _G

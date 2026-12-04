@@ -120,7 +120,7 @@ function api.Attach(ref)
   local inset=game:GetService('GuiService'):GetGuiInset()
   local top=math.max(12,inset.Y+8,(game:GetService('UserInputService').TouchEnabled and viewport.Y<520)and 48 or 0)
   local touch=game:GetService('UserInputService').TouchEnabled
-  local width=math.max(240,math.min(touch and math.min(340,viewport.X*.8)or(ref.Kind=='storage'and 560 or 620),viewport.X-24))
+  local width=math.max(240,math.min(touch and math.min(300,viewport.X*.76)or(ref.Kind=='storage'and 490 or 520),viewport.X-24))
   local height=math.max(220,math.min(touch and(viewport.Y<520 and 280 or math.min(420,viewport.Y*.62))or 620,viewport.Y-top-20))
   local headerHeight=touch and 56 or 72
   local minimized=not body.Visible;local h=minimized and headerHeight or height
@@ -142,8 +142,9 @@ function api.Attach(ref)
   if ref.Kind=='storage'then
    rect(ref.Filter,width-138,10,118,40)
    rect(ref.Amount,20,66,54,38);rect(ref.Missing,84,66,120,38)
-   rect(ref.All,narrow and 20 or 214,narrow and 114 or 66,narrow and 112 or 94,38)
-   rect(ref.Reset,narrow and 144 or 318,narrow and 114 or 66,narrow and 112 or 94,38)
+   local actionWidth=(width-52)/2
+   rect(ref.All,narrow and 20 or 214,narrow and 114 or 66,narrow and actionWidth or 94,38)
+   rect(ref.Reset,narrow and 32+actionWidth or 318,narrow and 114 or 66,narrow and actionWidth or 94,38)
    start=narrow and 166 or 118
    if narrow and height<370 then
     local bw=(width-98)/3
@@ -158,7 +159,14 @@ function api.Attach(ref)
     rect(row.Name,72,9,narrow and cardWidth-90 or cardWidth-294,24)
     rect(row.Info,72,34,narrow and cardWidth-90 or cardWidth-294,18)
     local x=narrow and 14 or cardWidth-212;local y=narrow and(touch and 54 or 64)or 18
-    rect(row.Minus,x,y,34,34);rect(row.Quantity,x+42,y,52,34);rect(row.Plus,x+102,y,34,34);rect(row.Reset,x+144,y,54,34)
+    if narrow and cardWidth<220 then
+     local available=cardWidth-28;local gap=6;local buttonWidth=32;local quantityWidth=42
+     rect(row.Minus,x,y,buttonWidth,34);rect(row.Quantity,x+buttonWidth+gap,y,quantityWidth,34)
+     rect(row.Plus,x+buttonWidth+quantityWidth+gap*2,y,buttonWidth,34)
+     rect(row.Reset,x+buttonWidth*2+quantityWidth+gap*3,y,available-buttonWidth*2-quantityWidth-gap*3,34)
+    else
+     rect(row.Minus,x,y,34,34);rect(row.Quantity,x+42,y,52,34);rect(row.Plus,x+102,y,34,34);rect(row.Reset,x+144,y,54,34)
+    end
    end
   else
    rect(ref.Random,width-122,10,102,40)

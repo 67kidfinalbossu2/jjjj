@@ -471,7 +471,7 @@ function Window:CreateFloatingList(options)
         local viewport=Workspace.CurrentCamera.ViewportSize
         local topInset=game:GetService('GuiService'):GetGuiInset();local top=math.max(12,topInset.Y+8)
         local touch=UIS.TouchEnabled
-        local width=math.min(touch and 228 or 250,viewport.X-24)
+        local width=math.min(touch and 204 or 224,viewport.X-24)
         local height=math.max(120,math.min(touch and(viewport.Y<520 and 220 or 320)or 440,viewport.Y-top-20))
         root.Size=U(width,height)
         header:FindFirstChild('Close list').Position=U(width-46,9)
@@ -1235,14 +1235,14 @@ function Window:_layout()
     local viewport=Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize or V(1280,800)
     local fitted=viewport.X>=680 and viewport.Y<520
     local mobile=viewport.X<680
-    local width=mobile and math.max(240,viewport.X-32) or math.min(880,viewport.X-64)
+    local width=mobile and math.max(240,viewport.X-48) or math.min(800,viewport.X-80)
     local height=mobile and math.max(200,viewport.Y-32) or math.min(720,viewport.Y-72,math.max(660,width*.667))
     local scale=1
     local safeTop=12
     if fitted then
         local topInset=game:GetService('GuiService'):GetGuiInset()
         safeTop=math.max(UIS.TouchEnabled and 48 or 12,topInset.Y+8)
-        width,height=1040,640
+        width,height=920,640
         scale=math.min((viewport.X-(UIS.TouchEnabled and 40 or 24))/width,(viewport.Y-safeTop-12)/height,1)
     end
     self.LayoutScale=scale;self.FittedLandscape=fitted
@@ -1285,7 +1285,7 @@ function Window:_layout()
         if page~=self.ActivePage then continue end
         if page.HomeLayout then page.HomeLayout(contentWidth,contentHeight,mobile)
         else
-            local columns=contentWidth>=780 and page.TwoColumns and 2 or 1
+            local columns=contentWidth>=700 and page.TwoColumns and 2 or 1
             local gutter,rowGap=10,8
             local cellWidth=columns==2 and (contentWidth-gutter)/2 or contentWidth
             local left,right=0,0
@@ -1293,7 +1293,7 @@ function Window:_layout()
                 if row.Hidden then continue end
                 local full=row.FullWidth or columns==1
                 local slotWidth=full and contentWidth or cellWidth
-                local rowWidth=row.Compact and math.min(340,slotWidth)or slotWidth
+                local rowWidth=row.Compact and math.min(310,slotWidth)or slotWidth
                 local offset=(slotWidth-rowWidth)/2
                 if row.Layout then row.Layout(rowWidth) end
                 if full then

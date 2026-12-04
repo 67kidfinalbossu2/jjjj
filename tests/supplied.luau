@@ -34,15 +34,19 @@ pain.Stop();assert(count(rt.Services.RunService.Heartbeat)==0)
 print('PASS supplied Pain packet order, combo, cooldown, default-off and stop')
 local inputEvents={};rt.Services.VirtualInputManager=e.Instance.new('VirtualInputManager');rt.Services.VirtualInputManager.SendKeyEvent=function(_,down,key)inputEvents[#inputEvents+1]={Down=down,Key=key,At=e.os.clock()}end
 local gravityFruit=e.Instance.new('Tool',char);gravityFruit.Name='Gravity-Gravity'
-local gravity=bridge:Load('modules/supplied/gravity.lua');assert(not gravity.Config.TpEnabled and gravity.Config.PostTpLockDuration==gravity.Config.PostTpHoldTime)
-tr.Position=e.Vector3.new(1000,20,0);gravity.SetEnabled(true)
-rt.Services.RunService.Heartbeat:Fire(.016);e.advance(.021)
-assert(inputEvents[1] and inputEvents[1].Down and inputEvents[1].Key==e.Enum.KeyCode.F)
-e.advance(.049);assert(#inputEvents==1,'Gravity F cannot release before its TP hold finishes')
-e.advance(.09);assert(inputEvents[2]and inputEvents[2].Down==false,'Gravity must release F after its complete supplied hold sequence')
-local presses=#inputEvents;rt.Services.RunService.Heartbeat:Fire(.016);e.advance(.05);assert(#inputEvents==presses,'Gravity cannot retry during F cooldown')
+local flight,nativePackets=require('./gravity_fixture')(e,gravityFruit,hum,root)
+local gravity=bridge:Load('modules/supplied/gravity.lua');assert(not gravity.Config.TpEnabled and gravity.Config.FCooldown==4)
+other.Parent=rt.Services.Players
+tr.Position=e.Vector3.new(1000,20,0);gravity.SetMode('Player');gravity.SelectPlayer('Target');gravity.SetEnabled(true)
+for _=1,15 do e.advance(.05);rt.Services.RunService.Heartbeat:Fire(.05)end
+assert(#nativePackets>=2 and nativePackets[1][2]==true and nativePackets[2].n==2)
+assert(#inputEvents==0,'Native Gravity must not use synthetic F hold timings')
+assert(not flight.Value and not gravity.GetStatus().Busy)
+local starts=#nativePackets;tr.Position=e.Vector3.new(2000,20,0)
+for _=1,15 do e.advance(.05);rt.Services.RunService.Heartbeat:Fire(.05)end
+assert(#nativePackets==starts,'Gravity cannot reactivate during native recovery')
 gravity.Destroy();e.advance(.1);assert(not gravity.IsEnabled())
-print('PASS Gravity hold/release ordering, missing config repair, cooldown and stop')
+print('PASS native Gravity payloads, flight exit, recovery delay and stop')
 local oldRequire=e.require;local mover={getTrailingBonePositions=function()return {}end}
 e.game.ReplicatedStorage=rt.Services.ReplicatedStorage
 local fx=e.Instance.new('Folder',rt.Services.ReplicatedStorage);fx.Name='EffectContainer'

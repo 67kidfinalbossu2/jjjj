@@ -11,15 +11,12 @@
     "moduleSha256": "d409e1c9d37cccdab55de03d7a19356af2f476d025c24fbd7895b040b7bc989b"
   },
   "gravity": {
-    "sha256": "2a4d354a16fb07d68f56d9ca2db26d6886cbc55fe0c113792cdf1a362e0b992f",
-    "bytes": 17158,
-    "preserved": [
-      {
-        "sha256": "bad4ca301bd4327fc4e6d0ce2dbaaeb5ebbac7a2719028a275a487e69d8682ad",
-        "bytes": 2986
-      }
-    ],
-    "moduleSha256": "f63ce3d2c7f15c629c9f0ff00ec0b100a0c2a15a8248fd4c47db4fa4df4cd1c4"
+    "sha256": "2b8547647423ca2b9b89103c4e43da3a8475b3085e3e006f407a657cd8f6c10f",
+    "bytes": 151355,
+    "preserved": [],
+    "moduleSha256": "c9677d5a1200319bf95b9888133c3915c32185fbd2f00d6c9788902b59b5935d",
+    "reference": "User-supplied RJR open-source auto bounty, GravityTeleport block",
+    "adaptation": "Native F activation/exit payloads and InFlight; coalesced asynchronous requests, selected-player/island UI and cancellation cleanup."
   },
   "pain": {
     "sha256": "edc0d820bd98d0f1485205d41b21c9fac3f6befddd7c50c48d4c14559b3a49a8",

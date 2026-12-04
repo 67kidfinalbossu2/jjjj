@@ -97,6 +97,7 @@ function Runtime.new(options)
     function methods:FindFirstAncestorWhichIsA(class) local p=self.Parent;while p do if p:IsA(class) then return p end;p=p.Parent end end
     methods.FindFirstAncestorOfClass=methods.FindFirstAncestorWhichIsA
     function methods:IsA(class)
+        if class=='ValueBase' then return ({BoolValue=true,IntValue=true,NumberValue=true,StringValue=true,ObjectValue=true,Vector3Value=true,CFrameValue=true,Color3Value=true})[self.ClassName]or false end
         if class=='BasePart' then return ({Part=true,MeshPart=true,UnionOperation=true,TrussPart=true,WedgePart=true,CornerWedgePart=true})[self.ClassName] or false end
         if class=='LuaSourceContainer'then return self.ClassName=='LocalScript'or self.ClassName=='Script'or self.ClassName=='ModuleScript'end
         if class=='JointInstance'then return self.ClassName=='Weld'or self.ClassName=='Motor6D'end

@@ -2,23 +2,24 @@ local Runtime = require('./runtime')
 local fs, luau = require('@lune/fs'), require('@lune/luau')
 local rt = Runtime.new()
 local downloads = {}
+local source = fs.readFile('Loader.lua')
+local release = assert(source:match('local release%s*=%s*"(%x+)"'))
 rt.Env.getfenv = function() return rt.Env end
 rt.Env.loadstring = function(source, name)
     return luau.load(source, {debugName = name, environment = rt.Env})
 end
 rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
 rt.Env.game.HttpGet = function(_, url)
-    local path = assert(url:match('/6e8d72c91d52362a796a1f9408438491f81feef6/(.+)$'))
+    local path = assert(url:match('/'..release..'/(.+)$'))
     downloads[path] = (downloads[path] or 0) + 1
     return fs.readFile(path)
 end
-local source = fs.readFile('Loader.lua')
 local w = rt:Run(source)
 print("Startup UI instances:", w:GetDiagnostics().Instances)
 assert(#w.Pages == 25 and w:GetDiagnostics().BuiltPages == 1)
 assert(w.PageMap.Home.Body:FindFirstChild('HomePortrait',true).Image==w.Images.HomePortrait)
 assert(w.Images.HomePortrait~=w.Images.Rain,'The new portrait must only replace the lower-right card')
-assert(w.Cinematic and w.Cinematic.Gui.Parent,'The actual loader must start the supplied cinematic')
+assert(not w.Cinematic and w.Intro.Visible,'The actual loader must restore the original snowflake entrance')
 for path in pairs(downloads) do
     assert((not path:match('^modules/')and not path:match('^factories/'))or path=='modules/ui/entrance.lua','Feature downloaded eagerly')
 end

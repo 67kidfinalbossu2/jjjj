@@ -48,7 +48,7 @@ print('PASS native aim initialization, one-time Mouse adaptation, native data an
 
 local gravity=w:ResolveControl('Gravity TP')
 w:ResolveControl('Pulse tracker'):Set(true)
-local gravityFruit=bag:FindFirstChild('Gravity-Gravity');gravityFruit.Name='OtherFruit'
+local gravityFruit=bag:FindFirstChild('Gravity-Gravity');require('./gravity_fixture')(e,gravityFruit,hum,root);gravityFruit.Name='OtherFruit'
 gravity:Set(true);assert(not gravity:Get()and w:ResolveControl('Pulse tracker'):Get(),'Rejected Gravity start must preserve existing movement')
 gravityFruit.Name='Gravity-Gravity';w:ResolveControl('Pulse tracker'):Set(false)
 gravity:Set(true)

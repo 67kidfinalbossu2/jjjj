@@ -6,12 +6,6 @@
     "SHA256": "d9fa5594faf83eaf69030cdeae432a3b0f194e133579cc11812b47f51876f99e"
   },
   {
-    "File": "modules/supplied/gravity.lua",
-    "Start": "local function executeTpWithF",
-    "End": "local function doServerHop",
-    "SHA256": "b28f3f16925aaa3475acc7c0ee8476638ed4f43278f3506866707e148e7676b3"
-  },
-  {
     "File": "modules/supplied/dragon_pose.lua",
     "Start": "local function v3",
     "End": "local alive = true",

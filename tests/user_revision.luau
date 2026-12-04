@@ -30,10 +30,10 @@ assert(w.Profile:FindFirstChild('DisplayName').Text=='WINTER PLAYER')
 assert(w.PageMap.Home.Scroll:FindFirstChild('Account'):FindFirstChild('Username').Text=='Winter Player')
 for _,tab in ipairs(catalog)do for _,item in ipairs(tab.Controls)do assert((item.Feature=='tiki'and item.Key=='AutoV4')or(not item.Name:lower():find('v4',1,true)and item.Feature~='v4_visual'))end end
 assert(not fs.isFile('modules/visuals/race_v4.lua'))
-local gravity=w:ResolveControl('Gravity TP');gravity:Set(true)
+local gravity=w:ResolveControl('Gravity TP');require('./gravity_fixture')(e,backpack:FindFirstChild('Gravity-Gravity'),char:FindFirstChildOfClass('Humanoid'),root);gravity:Set(true)
 assert(gravity:Get()and w.Widgets.GravityTP.Type=='Toggle')
-rt.Services.RunService.Heartbeat:Fire(.016);e.advance(.16)
-assert(gravity:Get(),'Original Gravity must remain On after arriving')
+for _=1,12 do e.advance(.05);rt.Services.RunService.Heartbeat:Fire(.05)end
+assert(gravity:Get(),'Native Gravity must remain On after arriving')
 w.Widgets.GravityTP.Pill.Activated:Fire();assert(not gravity:Get())
 assert(w.Widgets.GravityTP==nil)
 local boost=w:ResolveControl('Sanguine Boost');boost:Set(true)

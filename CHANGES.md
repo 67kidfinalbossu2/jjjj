@@ -184,3 +184,9 @@ Reviewed aim setup/lock state, shared toggles/actions, movement ownership, Bount
 Restored farming-owned Tiki Auto V4 with charge/transformation checks and bounded retries. Exposed Dragon Z hold. Reduced mobile pose/player/fruit overlays and corrected the missing expand icon. Integrated the provided nine-second anime scene without loading caption/progress and with a transparent white Skip button; completion, skip, minimize, reduced motion and unload own all temporary work.
 
 Production entry and teleport continuations now target 67kidfinalbossu2/jjjj. Current documentation is rewritten around the actual implementation and validation limits. 30 local suites pass and 92 production sources compile. See AUDIT.md and VALIDATION.md.
+
+## Native Gravity, restored snowflake entrance and narrower windows
+
+Replaced the previous Gravity key-hold/local-position-jump path using the subsequently supplied RJR source. The controller uses the tool InFlight BoolValue and the native activation/stop payloads; repeated early stops are coalesced while a call is pending. Off destroys its floating control immediately and continues only cleanup of an already-owned flight. Player and island choices remain supported. The original snowflake entrance is again the default, with the anime cinematic retained as an optional startup configuration. Desktop width is 800px, landscape reference width is 920px, and auxiliary player/pose/fruit windows are narrower. Fruit quantity controls reflow inside the reduced width.
+
+Added separate Gravity Bounty and Dragon Anchor experiment scripts. Local protocol/controller/integration checks pass; live server acceptance and in-game visuals remain unverified.

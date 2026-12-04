@@ -9,7 +9,7 @@ The review covered the catalog/dispatch bridge, shared controls, supplied moveme
 | Target lock | Lock-only mode kept its loop alive but omitted player resolution from the scan branch and some hook conditions. | Include lock state in resolution and input paths; native target-lock regression. |
 | Camlock | The widget could be absent on first enable; if present it toggled the master instead of acquiring a target. | Lazy widget initialization and separate master/active callbacks; repeated acquire/release keeps the widget available. |
 | Tool category | The category returned inside pcall was discarded. | Honor ToolTip classification before name heuristics; unknown-name melee regression. |
-| Gravity orientation | Looking directly down from the default target offset produced non-finite rotation values in the local datatype test. | Explicit non-parallel up vector; check every destination CFrame component. The original F sequence is unchanged. |
+| Gravity orientation | Looking directly down from the default target offset produced non-finite rotation values in the local datatype test. | Explicit non-parallel up vector; check every destination CFrame component. This historical keyboard path is superseded by the native InFlight protocol described below. |
 | Gravity readiness | The fixed minimum interval could expire before the native cooldown bar. | Read the same skill-panel cooldown shape used by the supplied movement engine; no new sequence while active. |
 | Movement ownership | Tracker/pulse movement could continue while Gravity or another automation also moved the root. Invalid activation could stop a valid owner. | Explicit handoff; preflight Gravity/Tiki/Bounty before replacing ownership. |
 | Auto Bounty | A rejected start with a non-Kitsune fruit could stop the prior movement controller. | Validate first; preserve the supplied attack/one-shot spans and optional one-shot state. |
@@ -24,3 +24,9 @@ The review covered the catalog/dispatch bridge, shared controls, supplied moveme
 The vertical-frame fix uses the documented optional up argument of [CFrame.lookAt](https://create.roblox.com/docs/reference/engine/datatypes/CFrame). The local NaN reproduction is recorded by the regression check; live Roblox physics acceptance is not established by it.
 
 Still requiring live testing: actual teleport acceptance and F state, executor-specific hook/input capabilities, current server attack validation, real V4 activation eligibility, native cinematic rendering/phone performance, and third-party Script Hub behavior. The browser preview is a layout approximation and cannot establish those results.
+
+## Native Gravity update — December 4
+
+The subsequently supplied RJR source exposes `Gravity.InFlight` and the native unnamed Humanoid skill RemoteFunctions. Gravity now sends the supplied activation/exit payloads, coalesces outstanding requests per remote, drains late replies while switched off and waits for flight exit before completing. The former keyboard hold/position-jump implementation is no longer used. The original snowflake entrance is restored by default, and window/auxiliary-panel widths are reduced.
+
+The separate Gravity Bounty serializes equipment, movement and input, rotates sword/gun/melee/fruit skills, supports health retreat, target filtering, skip and server-hop requests, and saves preferences. The Dragon Anchor experiment retains the supplied cast core while preserving head/camera targeting after the cast. These changes still require live Roblox testing.

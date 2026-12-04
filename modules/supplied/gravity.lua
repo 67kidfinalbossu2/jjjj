@@ -1,579 +1,320 @@
--- Original supplied Gravity logic. Only standalone UI/startup graphics are replaced.
-if not game:IsLoaded() then
-    game.Loaded:Wait()
+-- Gravity transport updated from the subsequently supplied RJR source.
+local NativeGravity = (function()
+-- Protocol reference: user-supplied open-source RJR GravityTeleport.
+-- Activation: F,true,target CFrame,aim,true. Exit: F,current root CFrame.
+-- Multiple unnamed Humanoid RemoteFunctions are tried as in the supplied source.
+-- One outstanding call per remote prevents slow servers from accumulating requests.
+local Transport = {}
+Transport.__index = Transport
+function Transport.new(spawn)
+    return setmetatable({Spawn = spawn or task.spawn, Sessions = {}, Destroyed = false}, Transport)
 end
 
-local Players = game:GetService("Players")
+function Transport:Validate(tool, humanoid)
+    if not tool or not tool.Parent then return false, 'Gravity tool unavailable' end
+    local flight = tool:FindFirstChild('InFlight')
+    if not flight or not flight:IsA('BoolValue') then return false, 'Gravity InFlight BoolValue unavailable' end
+    local level = tool:FindFirstChild('Level')
+    if level and tonumber(level.Value) and level.Value < 50 then return false, 'Gravity mastery 50 is required' end
+    if not humanoid or humanoid.Health <= 0 or humanoid.Sit then return false, 'Living, unseated character required' end
+    local remotes = {}
+    for _, remote in humanoid:GetChildren() do
+        if remote:IsA('RemoteFunction') and remote.Name == '' then table.insert(remotes, remote) end
+    end
+    if #remotes == 0 then return false, 'Native Gravity skill remotes unavailable' end
+    return true, {Tool = tool, Flight = flight, Humanoid = humanoid, Remotes = remotes,
+        Pending = {}, Calls = 0, Failures = 0, Errors = {}}
+end
+
+function Transport:Dispatch(session, args, kind, spawn)
+    if self.Destroyed then return 0 end
+    local sent = 0
+    for _, remote in session.Remotes do
+        if remote.Parent == session.Humanoid and not session.Pending[remote] then
+            local call = {Kind = kind}
+            session.Pending[remote] = call
+            session.Calls += 1; sent += 1
+            (spawn or self.Spawn)(function()
+                -- Cancelled queued activations must never run after Stop/Destroy.
+                if self.Destroyed or (kind == 'Begin' and session.Cancelled) then
+                    session.Pending[remote] = nil; return
+                end
+                call.Entered = true
+                local ok, why = pcall(remote.InvokeServer, remote, table.unpack(args, 1, args.n))
+                if not ok then
+                    session.Failures += 1
+                    session.Errors[remote] = tostring(why)
+                end
+                if session.Pending[remote] == call then session.Pending[remote] = nil end
+            end)
+        end
+    end
+    return sent
+end
+
+function Transport:Begin(tool, humanoid, root, goal, aim)
+    assert(not self.Destroyed, 'Gravity transport destroyed')
+    assert(not self.Session, 'Previous Gravity session has not been finalized')
+    local ok, session = self:Validate(tool, humanoid)
+    assert(ok, session)
+    assert(not session.Flight.Value, 'Already in Gravity flight')
+    session.Root, session.Character, session.Goal = root, humanoid.Parent, goal
+    self.Session = session
+    table.insert(self.Sessions, session)
+    self:Dispatch(session, table.pack('F', true, goal, aim or goal.Position, true), 'Begin')
+    return session
+end
+
+function Transport:Adopt(tool, humanoid, root)
+    if self.Session then return self.Session end
+    local ok, session = self:Validate(tool, humanoid)
+    assert(ok, session)
+    session.Root, session.Character = root, humanoid.Parent
+    self.Session = session; table.insert(self.Sessions, session)
+    return session
+end
+
+function Transport:Cancel()
+    if self.Session then self.Session.Cancelled = true end
+end
+
+function Transport:Stop(spawn)
+    local session = self.Session
+    if not session then return 0 end
+    session.Cancelled = true
+    if not session.Root.Parent or session.Humanoid.Parent ~= session.Character then return 0 end
+    return self:Dispatch(session, table.pack('F', session.Root.CFrame), 'End', spawn)
+end
+
+function Transport:Pending()
+    local n = 0
+    for _ in pairs(self.Session and self.Session.Pending or {}) do n += 1 end
+    return n
+end
+
+function Transport:Finish()
+    local s = self.Session
+    if not s then return end
+    assert(self:Pending() == 0, 'Native Gravity requests still pending')
+    assert(not (s.Flight.Parent and s.Flight.Value), 'Gravity flight is still active')
+    self.Session = nil
+    for i = #self.Sessions, 1, -1 do if self.Sessions[i] == s then table.remove(self.Sessions, i) end end
+end
+
+function Transport:DiscardCharacter(character)
+    local s = self.Session
+    if s and s.Character ~= character then s.Cancelled = true; self.Session = nil end
+    for i = #self.Sessions, 1, -1 do
+        if self.Sessions[i].Character ~= character then table.remove(self.Sessions, i) end
+    end
+end
+
+function Transport:Destroy()
+    if self.Destroyed then return end
+    self:Cancel()
+    -- A dispatched InvokeServer cannot be unsent. Attempt an owned release;
+    -- the caller must not interpret destruction as a server acknowledgment.
+    if self.Session and self.Session.Flight.Parent and self.Session.Flight.Value then
+        self:Stop(function(fn) coroutine.wrap(fn)() end)
+    end
+    self.Destroyed = true
+    self.Session = nil; table.clear(self.Sessions)
+end
+return Transport
+
+end)()
+local Players = game:GetService('Players')
+local RunService = game:GetService('RunService')
 local LocalPlayer = Players.LocalPlayer
-local RunService = game:GetService("RunService")
-local TeleportService = game:GetService("TeleportService")
-local HttpService = game:GetService("HttpService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local VirtualInputManager = game:GetService("VirtualInputManager")
-local UserInputService = game:GetService("UserInputService")
-local CoreGui = game:GetService("CoreGui")
-
-local CONFIG = {
-    TpEnabled = false,
-    ToggleKey = Enum.KeyCode.P,
-    TpMode = "HOLD_TP",
-    TpTriggerDistance = 35,
-    PreTpHoldTime = 0.05,
-    PostTpHoldTime = 0.08,
-    PostTpLockDuration = 0.08, -- Supplied code reads this key but omits it from CONFIG.
-    RiseBurstDuration = 0.14,
-    FCooldown = 1.4,
-    CloseStickOffset = Vector3.new(0, 3.2, 0),
-    WaterMinY = 8.0,
-    RetreatHealthPercent = 22,
-    RetreatHeight = 3500,
-    MaxTargetTime = 6.5,
-    DeadCacheDuration = 10,
-    ServerHopInterval = 45
-}
-
-local currentTarget = nil
-local targetCursor = 0
-local deadPlayersCache = {}
-local targetAcquiredClock = 0
-local lastFSequenceClock = 0
-local fSequenceToken = 0
-local isExecutingFSequence = false
-local lockUntilClock = 0
-local serverHopTimer = 0
-local isHopping = false
-local toggleButtonRef = nil
-local mainLoopConn = nil
-
--- UI-only adapter; the supplied movement and target loop below is unchanged.
-local control,widget,onStateChanged,ensureWidget
-local lastError
-local function releaseFKey()
-    pcall(function()
-        VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.F, false, game)
-    end)
-end
-
-local function preventSwimming(hum)
-    if not hum then return end
-    pcall(function()
-        hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
-        if hum:GetState() == Enum.HumanoidStateType.Swimming then
-            hum:ChangeState(Enum.HumanoidStateType.Freefall)
-        end
-    end)
-end
-
-local function restoreNormalCharacterState()
+local transport = NativeGravity.new(task.spawn)
+local CONFIG = {TpEnabled = false, FCooldown = 4, TpTriggerDistance = 35, WaterMinY = 8,
+    MaxTargetTime = 6.5, DeadCacheDuration = 10}
+local destination = {Mode = 'Automatic', Player = 'None'}
+local control, widget, onChanged, session, lastError
+local phase, nextCast, elapsed, cursor = 'Off', 0, 0, 0
+local skipped = {}
+local destroyed = false
+local api = {Config = CONFIG}
+local function character()
     local char = LocalPlayer.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-
-    if hrp then
-        hrp.AssemblyLinearVelocity = Vector3.zero
-        hrp.AssemblyAngularVelocity = Vector3.zero
-    end
-
-    if hum then
-        pcall(function()
-            hum.PlatformStand = false
-            hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, true)
-            if hum:GetState() == Enum.HumanoidStateType.PlatformStand or hum:GetState() == Enum.HumanoidStateType.Ragdoll then
-                hum:ChangeState(Enum.HumanoidStateType.GettingUp)
-            end
-        end)
-    end
-
-    if char then
-        for _, part in ipairs(char:GetDescendants()) do
-            if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
-                part.CanCollide = true
-            end
-        end
+    return char, char and char:FindFirstChild('HumanoidRootPart'), char and char:FindFirstChildOfClass('Humanoid')
+end
+local function tool()
+    local char, bag = LocalPlayer.Character, LocalPlayer:FindFirstChildOfClass('Backpack')
+    for _, container in {char or false, bag or false} do
+        if container then for _, item in container:GetChildren() do
+            if item:IsA('Tool') and item.Name:lower():find('gravity', 1, true) then return item end
+        end end
     end
 end
-
-local function hardStopF()
-    fSequenceToken += 1
-    isExecutingFSequence = false
-    releaseFKey()
-    local stopToken = fSequenceToken
-    task.delay(0.02, function() if fSequenceToken == stopToken then releaseFKey() end end)
-    task.delay(0.06, function() if fSequenceToken == stopToken then releaseFKey() end end)
-    restoreNormalCharacterState()
+local function trueFlag(owner, name)
+    if not owner then return false end
+    if owner:GetAttribute(name) == true then return true end
+    local flag = owner:FindFirstChild(name)
+    return flag and flag:IsA('BoolValue') and flag.Value == true or false
 end
-
-local function clampAboveWater(pos)
-    if pos.Y < CONFIG.WaterMinY then
-        return Vector3.new(pos.X, CONFIG.WaterMinY, pos.Z)
-    end
-    return pos
-end
-
-local function updateToggleVisual()
-    if control and control:Get()~=CONFIG.TpEnabled then control:Set(CONFIG.TpEnabled,true)end
-    if CONFIG.TpEnabled then
-        if ensureWidget then ensureWidget()end
-        if widget and not widget.Destroyed then widget:Refresh()end
-    elseif widget then widget:Destroy();widget=nil end
-    if onStateChanged then onStateChanged(CONFIG.TpEnabled)end
-end
-
-local function setTpEnabled(state)
-    CONFIG.TpEnabled = state and true or false
-    currentTarget = nil
-    lockUntilClock = 0
-
-    if not CONFIG.TpEnabled then
-        hardStopF()
-    else
-        restoreNormalCharacterState()
-    end
-
-    updateToggleVisual()
-end
-
-getgenv().ToggleGravityTP = function(forceState)
-    if forceState ~= nil then
-        setTpEnabled(forceState)
-    else
-        setTpEnabled(not CONFIG.TpEnabled)
-    end
-end
-
-Scope:Connect(UserInputService.InputBegan,function(input, gameProcessed)
-    if gameProcessed then return end
-    if input.KeyCode == CONFIG.ToggleKey then
-        setTpEnabled(not CONFIG.TpEnabled)
-    end
-end)
-
-local function isTargetProtected(player)
-    if not player or not player.Character then return true end
+local function rootOf(player, automatic)
+    if not player or player == LocalPlayer or not player.Parent then return nil end
     local char = player.Character
-    local hrp = char:FindFirstChild("HumanoidRootPart")
-    local hum = char:FindFirstChildOfClass("Humanoid")
-    if not hrp or not hum or hum.Health <= 0 then return true end
-
-    if char:FindFirstChildOfClass("ForceField") then
-        return true
-    end
-
-    local safeFlags = {
-        "CombatPD", "InSafeZone", "SafeZone", "PvpDisabled", "InSafe", "SpawnIn"
-    }
-    for _, name in ipairs(safeFlags) do
-        if player:FindFirstChild(name) or char:FindFirstChild(name) then
-            return true
+    local root = char and char:FindFirstChild('HumanoidRootPart')
+    local hum = char and char:FindFirstChildOfClass('Humanoid')
+    if not root or not hum or hum.Health <= 0 then return nil end
+    if automatic then
+        if char:FindFirstChildOfClass('ForceField') then return nil end
+        for _, name in {'SafeZone', 'InSafeZone', 'PvpDisabled', 'SpawnIn'} do
+            if trueFlag(char, name) or trueFlag(player, name) then return nil end
         end
     end
-
-    return false
+    return root
 end
-
-local function pickNextGlobalTarget()
+local function target()
+    if destination.Mode == 'Island' then return destination.IslandFrame and destination.IslandFrame.Position end
+    if destination.Mode == 'Player' then
+        local root = rootOf(Players:FindFirstChild(destination.Player), false)
+        return root and root.Position
+    end
     local list = Players:GetPlayers()
-    local count = #list
-    if count <= 1 then return nil end
-
-    for i = 1, count do
-        targetCursor = (targetCursor % count) + 1
-        local candidate = list[targetCursor]
-        if candidate and candidate ~= LocalPlayer then
-            local recentlySkipped = deadPlayersCache[candidate.Name]
-                and ((os.clock() - deadPlayersCache[candidate.Name]) < CONFIG.DeadCacheDuration)
-            if not recentlySkipped and not isTargetProtected(candidate) then
-                return candidate
-            end
-        end
-    end
-
-    return nil
-end
-
-local function findToolByKeywords(keywords)
-    local char = LocalPlayer.Character
-    local backpack = LocalPlayer:FindFirstChild("Backpack")
-
-    local function scan(container)
-        if not container then return nil end
-        for _, item in ipairs(container:GetChildren()) do
-            if item:IsA("Tool") then
-                local low = string.lower(item.Name)
-                for _, kw in ipairs(keywords) do
-                    if string.find(low, kw, 1, true) then
-                        return item
-                    end
-                end
-            end
-        end
-        return nil
-    end
-
-    return scan(char) or scan(backpack)
-end
-
-local function equipTool(tool)
-    local char = LocalPlayer.Character
-    local hum = char and char:FindFirstChildOfClass("Humanoid")
-    if not char or not hum or not tool then return nil end
-
-    if tool.Parent ~= char then
-        hum:EquipTool(tool)
-    end
-    return tool
-end
-
-local function stickToTarget(myHRP, myHum, targetPos)
-    if not CONFIG.TpEnabled then return end
-    preventSwimming(myHum)
-    local dest = clampAboveWater(targetPos + CONFIG.CloseStickOffset)
-
-    myHRP.AssemblyLinearVelocity = Vector3.zero
-    myHRP.AssemblyAngularVelocity = Vector3.zero
-    myHRP.CFrame = CFrame.lookAt(dest, targetPos, Vector3.new(0, 0, -1))
-
-    local cam = workspace.CurrentCamera
-    if cam then
-        cam.CFrame = CFrame.lookAt(dest + Vector3.new(0, 5, 7), targetPos)
+    for _ = 1, #list do
+        cursor = cursor % #list + 1
+        local player = list[cursor]
+        local root = rootOf(player, true)
+        if root and (not skipped[player] or os.clock() >= skipped[player]) then return root.Position, player end
     end
 end
-
-local function executeTpWithF(targetPlayer)
-    if isExecutingFSequence or not CONFIG.TpEnabled then return end
-    if (os.clock() - lastFSequenceClock) < CONFIG.FCooldown then return end
-
-    local gravity = findToolByKeywords({ "gravity" })
-    if not gravity then return end
-
-    fSequenceToken += 1
-    local myToken = fSequenceToken
-    isExecutingFSequence = true
-    lastFSequenceClock = os.clock()
-
-    task.spawn(function()
-        local function stillValid()
-            return CONFIG.TpEnabled and (fSequenceToken == myToken)
-        end
-
-        local myChar = LocalPlayer.Character
-        local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-        local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
-        if not myHRP or not myHum or not stillValid() then
-            isExecutingFSequence = false
-            return
-        end
-
-        preventSwimming(myHum)
-        equipTool(gravity)
-        task.wait(0.02)
-        if not stillValid() then
-            hardStopF()
-            return
-        end
-
-        if CONFIG.TpMode == "TP_THEN_RISE" then
-            if targetPlayer and targetPlayer.Character then
-                local eHRP = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-                if myHRP and myHRP.Parent and eHRP then
-                    stickToTarget(myHRP, myHum, eHRP.Position)
-                    lockUntilClock = os.clock() + CONFIG.PostTpLockDuration
-                end
-            end
-
-            pcall(function()
-                if stillValid() then
-                    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.F, false, game)
-                end
-            end)
-
-            task.wait(CONFIG.RiseBurstDuration)
-            releaseFKey()
-
-            if stillValid() and targetPlayer and targetPlayer.Character then
-                local eHRP = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-                if myHRP and myHRP.Parent and eHRP then
-                    stickToTarget(myHRP, myHum, eHRP.Position)
-                end
-            end
-        else
-            pcall(function()
-                if stillValid() then
-                    VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.F, false, game)
-                end
-            end)
-
-            task.wait(CONFIG.PreTpHoldTime)
-            if not stillValid() then
-                hardStopF()
-                return
-            end
-
-            if targetPlayer and targetPlayer.Character then
-                local eHRP = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-                if myHRP and myHRP.Parent and eHRP then
-                    stickToTarget(myHRP, myHum, eHRP.Position)
-                    lockUntilClock = os.clock() + CONFIG.PostTpLockDuration
-                end
-            end
-
-            task.wait(CONFIG.PostTpHoldTime)
-            releaseFKey()
-        end
-
-        if fSequenceToken == myToken then
-            isExecutingFSequence = false
-        end
-    end)
+local function cooling(gravity)
+    local pg = LocalPlayer:FindFirstChildOfClass('PlayerGui')
+    local main = pg and pg:FindFirstChild('Main')
+    local skills = main and main:FindFirstChild('Skills')
+    local panel = skills and gravity and skills:FindFirstChild(gravity.Name)
+    local row = panel and panel:FindFirstChild('F')
+    local bar = row and row:FindFirstChild('Cooldown')
+    return bar and bar:IsA('GuiObject') and bar.Visible and (math.abs(bar.Size.X.Scale) > .002 or math.abs(bar.Size.X.Offset) > 1) or false
 end
-
-local function doServerHop()
-    if isHopping or not CONFIG.TpEnabled then return end
-    isHopping = true
-
-    local browser = ReplicatedStorage:FindFirstChild("__ServerBrowser")
-    if browser and browser:IsA("RemoteFunction") then
-        local ok = pcall(function()
-            local servers = browser:InvokeServer(1)
-            if type(servers) == "table" then
-                for jobId, info in pairs(servers) do
-                    if jobId ~= game.JobId and type(info) == "table" then
-                        local count = info.Count or 0
-                        if count >= 5 and count <= 10 then
-                            browser:InvokeServer("teleport", jobId)
-                            return
-                        end
-                    end
-                end
-            end
-        end)
-        if ok then
-            task.delay(5, function() isHopping = false end)
-            return
-        end
+local function sync()
+    if control and control:Get() ~= CONFIG.TpEnabled then control:Set(CONFIG.TpEnabled, true) end
+    if not CONFIG.TpEnabled then
+        if widget then widget:Destroy(); widget = nil end
+    elseif control and not WinterSoulWindow.Destroyed and (not widget or widget.Destroyed) then
+        widget = WinterSoulWindow:CreateWidget({Id = 'GravityTP', Label = 'Gravity TP', Type = 'Toggle',
+            Control = control, Default = true, Callback = api.SetEnabled})
     end
-
-    pcall(function()
-        local url = string.format(
-            "https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=100",
-            game.PlaceId
-        )
-        local raw = game:HttpGet(url)
-        local decoded = HttpService:JSONDecode(raw)
-        if decoded and type(decoded.data) == "table" then
-            for _, server in ipairs(decoded.data) do
-                if server.id ~= game.JobId and server.playing < server.maxPlayers then
-                    TeleportService:TeleportToPlaceInstance(game.PlaceId, server.id, LocalPlayer)
-                    break
-                end
-            end
-        end
-    end)
-
-    task.delay(5, function() isHopping = false end)
+    if onChanged then onChanged(CONFIG.TpEnabled) end
 end
-
-if getgenv().GravityTpLoopConn then
-    getgenv().GravityTpLoopConn:Disconnect()
-end
-
-mainLoopConn = Scope:Connect(RunService.Heartbeat,function(dt)
-    if not CONFIG.TpEnabled then return end
-
-    serverHopTimer += dt
-    if serverHopTimer >= CONFIG.ServerHopInterval then
-        serverHopTimer = 0
-        task.spawn(doServerHop)
-    end
-
-    local myChar = LocalPlayer.Character
-    local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
-    local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
-    if not myHRP or not myHum or myHum.Health <= 0 then return end
-
-    if ((myHum.Health / math.max(myHum.MaxHealth, 1)) * 100) < CONFIG.RetreatHealthPercent then
-        preventSwimming(myHum)
-        myHRP.AssemblyLinearVelocity = Vector3.zero
-        local safeRetreat = clampAboveWater(Vector3.new(myHRP.Position.X, CONFIG.RetreatHeight, myHRP.Position.Z))
-        myHRP.CFrame = CFrame.new(safeRetreat)
-        currentTarget = nil
-        return
-    end
-
-    if currentTarget then
-        local eChar = currentTarget.Character
-        local eHRP = eChar and eChar:FindFirstChild("HumanoidRootPart")
-        local eHum = eChar and eChar:FindFirstChildOfClass("Humanoid")
-
-        local expired = (os.clock() - targetAcquiredClock) > CONFIG.MaxTargetTime
-        if not eHRP or not eHum or eHum.Health <= 0 or expired or isTargetProtected(currentTarget) then
-            deadPlayersCache[currentTarget.Name] = os.clock()
-            currentTarget = nil
-            lockUntilClock = 0
-            return
-        end
-
-        if os.clock() < lockUntilClock then
-            stickToTarget(myHRP, myHum, eHRP.Position)
-        end
-
-        local dist = (eHRP.Position - myHRP.Position).Magnitude
-        if dist > CONFIG.TpTriggerDistance then
-            executeTpWithF(currentTarget)
-        else
-            stickToTarget(myHRP, myHum, eHRP.Position)
-        end
-    else
-        local nextTarget = pickNextGlobalTarget()
-        if nextTarget then
-            currentTarget = nextTarget
-            targetAcquiredClock = os.clock()
-            local eHRP = nextTarget.Character and nextTarget.Character:FindFirstChild("HumanoidRootPart")
-            if eHRP and (eHRP.Position - myHRP.Position).Magnitude > CONFIG.TpTriggerDistance then
-                executeTpWithF(nextTarget)
-            end
-        end
-    end
-end)
-
-getgenv().GravityTpLoopConn = mainLoopConn
--- Destination adapter only. The supplied helpers, F sequence and Heartbeat above stay intact.
-local destination={Mode='Automatic',Player='None'}
-local phase='Off'
--- Manual destinations are travel targets, not candidates for automatic hunting.
-local originalProtected=isTargetProtected
-isTargetProtected=function(candidate)
-    if destination.Mode=='Player'and candidate and candidate.Name==destination.Player then
-        local char=candidate.Character
-        local root=char and char:FindFirstChild('HumanoidRootPart')
-        local hum=char and char:FindFirstChildOfClass('Humanoid')
-        return not(root and hum and hum.Health>0)
-    end
-    return originalProtected(candidate)
-end
--- Keep the original key events and timings, but surface rejected input and release UI focus.
-local nativeInput=VirtualInputManager
-VirtualInputManager={SendKeyEvent=function(_,down,key,...)
-    if down then
-        local focused=UserInputService:GetFocusedTextBox()
-        if focused then focused:ReleaseFocus(false)end
-    end
-    local ok,result=pcall(nativeInput.SendKeyEvent,nativeInput,down,key,...)
-    if not ok then
-        lastError='F input rejected: '..tostring(result)
-        if down then
-            setTpEnabled(false)
-            if not WinterSoulWindow.Destroyed then WinterSoulWindow:Notify('Gravity TP',lastError:sub(1,170))end
-        end
-        error(lastError,0)
-    end
-    if key==Enum.KeyCode.F then phase=down and 'F held'or'F released'end
-    return result
-end}
-
-local pendingSelection
-local function clearSelection()
-    currentTarget=nil;lockUntilClock=0
-end
-local function selectionChanged()
-    if not isExecutingFSequence then clearSelection();return end
-    if pendingSelection then return end
-    pendingSelection=Scope:Connect(RunService.Heartbeat,function()
-        if not isExecutingFSequence then
-            pendingSelection:Disconnect();pendingSelection=nil;clearSelection()
-        end
-    end)
-end
-local originalPick=pickNextGlobalTarget
-pickNextGlobalTarget=function()
-    if destination.Mode=='Automatic'then
-        local target=originalPick();if not target then phase='No eligible automatic target'end;return target
-    end
-    if destination.Mode=='Player' then
-        local selected=Players:FindFirstChild(destination.Player)
-        if not selected or isTargetProtected(selected)then phase='Waiting for selected player character'end
-        return selected~=LocalPlayer and not isTargetProtected(selected)and selected or nil
-    end
-    return destination.Island
-end
--- Read the same native skill cooldown bar used by the supplied movement engine.
-local originalSequence=executeTpWithF
-executeTpWithF=function(target)
-    local tool=findToolByKeywords({'gravity'})
-    local pg=LocalPlayer:FindFirstChildOfClass('PlayerGui')
-    local main=pg and pg:FindFirstChild('Main');local skills=main and main:FindFirstChild('Skills')
-    local panel=tool and skills and skills:FindFirstChild(tool.Name)
-    if tool and skills and not panel then
-        local wanted=tool.Name:lower():gsub('[^%w]','')
-        for _,child in ipairs(skills:GetChildren())do
-            local actual=child.Name:lower():gsub('[^%w]','')
-            if actual==wanted or actual==wanted..wanted or wanted==actual..actual then panel=child;break end
-        end
-    end
-    local entry=panel and panel:FindFirstChild('F');local bar=entry and entry:FindFirstChild('Cooldown')
-    if bar and bar:IsA('GuiObject')and bar.Visible~=false and(math.abs(bar.Size.X.Scale)>.002 or math.abs(bar.Size.X.Offset)>1)then
-        phase='Waiting for Gravity F cooldown';return
-    end
-    return originalSequence(target)
-end
-local originalHop=doServerHop
-doServerHop=function()
-    if destination.Mode=='Automatic'then return originalHop()end
-end
-local api={Config=CONFIG}
-function api.SetMode(mode)
-    assert(mode=='Automatic'or mode=='Player'or mode=='Island','Choose a Gravity destination mode.')
-    destination.Mode=mode;selectionChanged()
-end
-function api.SelectPlayer(name)destination.Player=name;selectionChanged()end
-function api.SetIsland(frame,name)
-    assert(typeof(frame)=='CFrame','Choose an island in the selected sea.')
-    local root={Position=frame.Position};local humanoid={Health=100}
-    -- Read-only target facade lets the original sequence consume an island position.
-    local character={FindFirstChild=function(_,key)return key=='HumanoidRootPart'and root or nil end,
-        FindFirstChildOfClass=function(_,class)return class=='Humanoid'and humanoid or nil end}
-    destination.Island={Name='Island: '..name,Character=character,FindFirstChild=function()return nil end}
-    selectionChanged()
+local function fail(reason)
+    lastError = tostring(reason)
+    CONFIG.TpEnabled = false
+    transport:Cancel()
+    phase = session and 'Recovering owned flight' or 'Off'
+    sync()
+    if not WinterSoulWindow.Destroyed then WinterSoulWindow:Notify('Gravity TP', lastError:sub(1, 170)) end
 end
 function api.CanStart()
-    if not findToolByKeywords({'gravity'})then return false,'Gravity fruit is not in your character or backpack.'end
-    if destination.Mode=='Player'then
-        local selected=Players:FindFirstChild(destination.Player)
-        if not selected or selected==LocalPlayer then return false,'Choose a player currently in this server.'end
-    elseif destination.Mode=='Island'and not destination.Island then return false,'Choose a Gravity island.'end
+    local _, _, hum = character()
+    local ok, why = transport:Validate(tool(), hum)
+    if not ok then return false, why end
+    if destination.Mode == 'Player' and not rootOf(Players:FindFirstChild(destination.Player), false) then
+        return false, 'Choose a living player currently in this server.'
+    end
+    if destination.Mode == 'Island' and not destination.IslandFrame then return false, 'Choose a Gravity island.' end
     return true
 end
 function api.SetEnabled(enabled)
-    if enabled then local ok,reason=api.CanStart();assert(ok,reason)end
-    if enabled then lastError=nil;phase='Waiting for target'end
-    setTpEnabled(enabled)
+    if enabled then local ok, why = api.CanStart(); assert(ok, why); lastError = nil end
+    CONFIG.TpEnabled = enabled == true
+    if not CONFIG.TpEnabled then transport:Cancel() end
+    phase = CONFIG.TpEnabled and 'Waiting for destination' or (session and 'Recovering owned flight' or 'Off')
+    sync()
 end
-ensureWidget=function()
-    if not CONFIG.TpEnabled or not control or WinterSoulWindow.Destroyed then return end
-    if not widget or widget.Destroyed then
-        widget=WinterSoulWindow:CreateWidget({Id='GravityTP',Label='Gravity TP',Type='Toggle',Control=control,Default=CONFIG.TpEnabled,Callback=api.SetEnabled})
+local function changeSelection()
+    if session then session.Cancelled = true; transport:Cancel() end
+    table.clear(skipped)
+end
+function api.SetMode(mode)
+    assert(mode == 'Automatic' or mode == 'Player' or mode == 'Island', 'Choose a Gravity destination mode.')
+    destination.Mode = mode; changeSelection()
+end
+function api.SelectPlayer(name) destination.Player = name; changeSelection() end
+function api.SetIsland(frame, name)
+    assert(typeof(frame) == 'CFrame', 'Choose an island in the selected sea.')
+    destination.IslandFrame, destination.IslandName = frame, 'Island: ' .. name
+    changeSelection()
+end
+function api.AttachControl(value, changed) control, onChanged = value, changed; sync() end
+function api.IsEnabled() return CONFIG.TpEnabled end
+function api.GetStatus()
+    return {Enabled = CONFIG.TpEnabled, Busy = session ~= nil, Error = lastError, Phase = phase,
+        Mode = destination.Mode, Player = destination.Player, Island = destination.IslandName,
+        Cooldown = math.max(0, nextCast - os.clock()), Pending = transport:Pending()}
+end
+local function step()
+    local now = os.clock()
+    local char, root, hum = character()
+    transport:DiscardCharacter(char)
+    if session then
+        local s = session
+        if s.Character ~= char or not root or not hum or hum.Health <= 0 then
+            session = nil; phase = CONFIG.TpEnabled and 'Waiting for character' or 'Off'; return
+        end
+        if s.Flight.Parent and s.Flight.Value then
+            s.SawFlight = true; s.QuietSince = nil
+            phase = 'Flight active; waiting for native cast completion and exit'
+            if not s.LastStop or now - s.LastStop >= .2 then transport:Stop(); s.LastStop = now end
+        elseif transport:Pending() == 0 then
+            if not s.SawFlight and now - s.At < .3 then return end
+            if cooling(s.Tool) then phase = 'Flight ended; waiting for F cooldown'; return end
+            s.QuietSince = s.QuietSince or now
+            if now - s.QuietSince < .25 then return end
+            local near = (root.Position - s.Goal.Position).Magnitude <= 120
+            transport:Finish(); session = nil
+            nextCast = now + ((s.SawFlight and near) and CONFIG.FCooldown or 1.5)
+            if s.Player then skipped[s.Player] = now + CONFIG.DeadCacheDuration end
+            if not s.Cancelled and (not s.SawFlight or not near) then
+                lastError = 'Gravity did not confirm arrival; retrying after recovery.'
+                phase = lastError
+            else phase = CONFIG.TpEnabled and 'Arrived; Gravity flight ended' or 'Off' end
+            return
+        end
+        if now - s.At > 6 and not s.Warned then
+            s.Warned = true
+            fail('Gravity response timed out; activation paused while owned flight cleanup continues.')
+        end
+        return
     end
+    if not CONFIG.TpEnabled then return end
+    if not char or not root or not hum or hum.Health <= 0 then phase = 'Waiting for character'; return end
+    if now < nextCast then phase = 'Waiting for Gravity recovery'; return end
+    local gravity = tool()
+    local ok, why = transport:Validate(gravity, hum)
+    if not ok then fail(why); return end
+    if gravity.Parent ~= char then hum:EquipTool(gravity); phase = 'Equipping Gravity'; return end
+    if gravity.InFlight.Value then
+        local adopted = transport:Adopt(gravity, hum, root)
+        session = adopted; session.At = now; session.Goal = root.CFrame; session.SawFlight = true
+        phase = 'Recovering existing Gravity flight'; return
+    end
+    if cooling(gravity) then phase = 'Waiting for Gravity F cooldown'; return end
+    local pos, player = target()
+    if not pos then phase = 'Waiting for selected destination'; return end
+    if (pos - root.Position).Magnitude <= CONFIG.TpTriggerDistance then
+        if player then skipped[player] = now + CONFIG.DeadCacheDuration end
+        phase = 'At destination'; return
+    end
+    local goal = root.CFrame.Rotation + Vector3.new(pos.X, math.max(CONFIG.WaterMinY, pos.Y + 3), pos.Z)
+    session = transport:Begin(gravity, hum, root, goal, pos)
+    session.At, session.Player = now, player
+    phase = 'Native Gravity cast sent; waiting for InFlight'
 end
-function api.AttachControl(value,changed)
-    control=value;onStateChanged=changed;ensureWidget()
-end
-local previousError=Scope.OnError
-local function recoverSequence(message)
-    if isExecutingFSequence then hardStopF();clearSelection()end
-    local text=tostring(message)
-    if text~=lastError and not WinterSoulWindow.Destroyed then WinterSoulWindow:Notify('Gravity TP',text:sub(1,170))end
-    lastError=text
-    if previousError then previousError(message)end
-end
-Scope.OnError=recoverSequence
-function api.IsEnabled()return CONFIG.TpEnabled end
-function api.GetStatus()return {Enabled=CONFIG.TpEnabled,Busy=isExecutingFSequence,Error=lastError,Phase=CONFIG.TpEnabled and phase or 'Off',Mode=destination.Mode,Player=destination.Player,Island=destination.Island and destination.Island.Name,Cooldown=math.max(0,CONFIG.FCooldown-(os.clock()-lastFSequenceClock))}end
+local heartbeat = Scope:Connect(RunService.Heartbeat, function(dt)
+    elapsed += dt
+    if elapsed < .05 then return end
+    elapsed = 0
+    local ok, why = pcall(step)
+    if not ok then fail(why) end
+end)
 function api.Destroy()
-    if Scope.OnError==recoverSequence then Scope.OnError=previousError end
-    setTpEnabled(false)
-    if pendingSelection then pendingSelection:Disconnect();pendingSelection=nil end
-    if mainLoopConn then mainLoopConn:Disconnect()end
-    if widget then widget:Destroy();widget=nil end
+    if destroyed then return end
+    destroyed = true; CONFIG.TpEnabled = false
+    sync(); heartbeat:Disconnect(); transport:Destroy(); session = nil
 end
-Scope.Hooks[#Scope.Hooks+1]=api.Destroy
+Scope.Hooks[#Scope.Hooks + 1] = api.Destroy
 return api
