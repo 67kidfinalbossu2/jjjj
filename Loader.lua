@@ -1,6 +1,6 @@
 -- Winter Soul — by Darling. Runtime sources are pinned to one reviewed release.
-local release = "57f2b242a499b278661af7cf5f157ef5398c3960"
-local base = "https://raw.githubusercontent.com/wintersoul002x/justme/" .. release .. "/"
+local release = "6e8d72c91d52362a796a1f9408438491f81feef6"
+local base = "https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/" .. release .. "/"
 local config = (getgenv and getgenv().WinterSoulConfig) or {}
 assert(type(loadstring) == "function", "Winter Soul requires loadstring support.")
 local sources = {}
@@ -59,7 +59,7 @@ local create = load("Monody.lua")
 local createRuntime = load("MonodyRuntime.lua")
 local window = create(Soul, images, catalog, function(window)
     return createRuntime(window, {Folder = "WinterSoul", Read = read, Asset = function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end; return image(file) end})
-end, {Preview = false})
+end, {Preview = false,IntroFactory=load("modules/ui/entrance.lua")})
 
 window.Release=release:sub(1,12)
 local global=(getgenv and getgenv())or _G

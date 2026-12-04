@@ -8,7 +8,7 @@ rt.Env.loadstring = function(source, name)
 end
 rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
 rt.Env.game.HttpGet = function(_, url)
-    local path = assert(url:match('/57f2b242a499b278661af7cf5f157ef5398c3960/(.+)$'))
+    local path = assert(url:match('/6e8d72c91d52362a796a1f9408438491f81feef6/(.+)$'))
     downloads[path] = (downloads[path] or 0) + 1
     return fs.readFile(path)
 end
@@ -18,8 +18,9 @@ print("Startup UI instances:", w:GetDiagnostics().Instances)
 assert(#w.Pages == 25 and w:GetDiagnostics().BuiltPages == 1)
 assert(w.PageMap.Home.Body:FindFirstChild('HomePortrait',true).Image==w.Images.HomePortrait)
 assert(w.Images.HomePortrait~=w.Images.Rain,'The new portrait must only replace the lower-right card')
+assert(w.Cinematic and w.Cinematic.Gui.Parent,'The actual loader must start the supplied cinematic')
 for path in pairs(downloads) do
-    assert(not path:match('^modules/') and not path:match('^factories/'), 'Feature downloaded eagerly')
+    assert((not path:match('^modules/')and not path:match('^factories/'))or path=='modules/ui/entrance.lua','Feature downloaded eagerly')
 end
 for _, file in ipairs({'rain.png', 'room.png', 'night.png', 'home-portrait.png', 'snowflake-icon.png'}) do assert(downloads['assets/' .. file] == 1) end
 w:Destroy()
