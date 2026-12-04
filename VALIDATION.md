@@ -7,7 +7,7 @@
 - `cinematic_intro.luau`: supplied timeline through completion, no loading caption, transparent white Skip, skip/minimize/reduced-motion/rerun/unload cancellation and zero remaining render/input listeners.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
 - `gravity_restart.luau` (supersedes the former keyboard-sequence fixture): exact supplied native activation/exit payloads, replicated InFlight exit, ignored-stop retries, outstanding-call coalescing, four-second recovery, manual player/island destinations, late responses after Off, mastery/native-remote preflight, error rollback and cleanup.
-- `gravity_bounty.luau`: adjacent tabs, lazy/no-second-GUI embedding, native transfer-to-combat, separate logs, death exclusion, nearby reacquisition, invalid preflight, movement ownership and reset/unload.
+- `gravity_bounty.luau`: adjacent tabs, lazy/no-second-GUI embedding, native transfer-to-combat, equip-created native values/remotes, exact Kit tween usage, disappearance/detachment/reappearance and grace expiration, separate logs, death exclusion, nearby reacquisition, invalid preflight, movement ownership, V4 charge/transformation/off and reset/unload.
 - `esp_coverage.luau`: 12,000-stud torso fallback, offscreen markers, independent highlights, range/zero-unlimited, character replacement, unavailable counts, nearest world-marker cap and refilling freed slots.
 - `soru_action.luau`, `ken_state.luau`, `new_features.luau` and `new_protocols.luau` now cover selected-target native Mouse aim, camera restoration, missing-target rejection, exactly-once Soru input release, active-only Anti Seat with original-state restoration, privacy state restoration and guarded continuation cancellation.
 - The other suites cover integration, all lazy tabs/callback factories, feature controls, FOV/tracers/ESP, loader/retries/cache, widgets/keybinds, supplied algorithms, automation/logs, responsive navigation, preferences/reset/reload, Soru dispatch, player inspection, companion, shop/visual payloads, pulse tracking, HUD loading, Ken state and timed UI effects.
@@ -15,6 +15,9 @@
 The separate Gravity source package also passes 27 controller scenarios, seven server-hop scenarios, its native protocol/mouse tests and full standalone bundle integration. Hop fixtures exercise browser pagination, native false/slow joins, public API and matchmaking fallbacks, combat waiting, rejection/retry and cancellation. No new live hop or damage claim is made.
 
 ## Source preservation
+
+- `bounty_shared_core.py` verifies the exact current Kit core is embedded in both Gravity bundles, duplicate attack workers are gated off, and the original native Gravity transport appears unchanged in all three consumers. The included `standalone/gravity-source/build.py` reproduces those modules.
+
 
 - `source_parity.py` checks ten sensitive supplied spans, including Kitsune/Pain packets, Dragon casts and Tiki attacks.
 - `gravity_source_parity.py` checks the subsequently supplied RJR native payload shapes, InFlight gating, coalescing, recovery interval, widget lifecycle, and removal of synthetic F/position-jump behavior. The old keyboard-loop proof is historical and no longer describes the current module.

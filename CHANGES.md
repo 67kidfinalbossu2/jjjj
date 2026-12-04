@@ -199,3 +199,14 @@ Added adjacent Auto Bounty kit / Auto Bounty Gravity tabs, separate logs and mov
 Removed duplicate ESP label styles and map-wide X-Ray. Player coverage now supports a 30,000-stud default, zero/unlimited range, edge markers, partial-rig roots, character replacement and independent highlights. World marker budgets prioritize the nearest event-indexed candidates and refill freed slots. Soru's button now establishes native Mouse aim and a temporary aimed camera/input position. Kitsune Anti Seat no longer disables sitting while farming is off. Streamer Off restores owned UI state and invalidates the new teleport continuation; added Restore original UI.
 
 33 Winter mock suites, four source-preservation checks and all 95 production Lua compilations pass. The separate Gravity engine also passes 27 controller scenarios, seven hop scenarios, native-protocol/mouse tests and its bundled integration test. These are local checks; live hop acceptance, actual Soru displacement/damage and executor-specific behavior still require in-game validation.
+
+
+## Shared Kitsune lifecycle for Gravity — 2026-12-04
+
+Gravity Bounty now uses the actual Kitsune core for target scanning, hunting, hopping and nearby TweenTo movement, with Kitsune's attack workers disabled. Gravity transport and fair skill rotation remain separate. The hybrid uses private globals/config paths, so loading or stopping one mode cannot invalidate the other's session token. Its alternate hop worker is not started. Included the modular Gravity sources and a reproducible build script.
+
+Both bounty modes hold temporarily missing/protected targets for ten seconds, then resume normal scanning without marking absence as a death or applying a manual skip penalty. Returning players remain eligible. Confirmed deaths select another eligible player promptly; new targets cancel pending automatic hops before a join request is sent. Gravity equips from the backpack before waiting for equip-created native values/remotes.
+
+Restored bounty-specific Auto V4 toggles and readiness diagnostics. V4 attempts are full-charge, transformation, running-state and retry gated; the hybrid also waits for Gravity flight exit. Existing attack packet spans and the native Gravity transport remain preserved.
+
+Regression coverage includes delayed equip-created remotes, missing/detached/returning targets inside and beyond the grace window, same-core nearby tween calls, kill-to-next-target continuity, namespace isolation and V4 low-charge/active/off behavior. Live Portal X replication, hop acceptance and actual damage still need in-game validation.

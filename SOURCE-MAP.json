@@ -14,7 +14,7 @@
     "sha256": "2b8547647423ca2b9b89103c4e43da3a8475b3085e3e006f407a657cd8f6c10f",
     "bytes": 151355,
     "preserved": [],
-    "moduleSha256": "c9677d5a1200319bf95b9888133c3915c32185fbd2f00d6c9788902b59b5935d",
+    "moduleSha256": "4a6d04d69bd1b9be29077fed1b35fbb25c3facc946b8f5b461514265c923b22c",
     "reference": "User-supplied RJR open-source auto bounty, GravityTeleport block",
     "adaptation": "Native F activation/exit payloads and InFlight; coalesced asynchronous requests, selected-player/island UI and cancellation cleanup."
   },
@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "01f21464bc64608c3f9336f0572e1cdf229dd6a07d122ca5e009d72e8d3ac355"
+    "moduleSha256": "44833981650c2f9a84705aa9a9ead93abcf78b5f08d5a4542b66c5d3b4fabae8"
   },
   "fruit_storage": {
     "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
@@ -153,8 +153,9 @@
     "proofs": "tests/intro-proofs.json"
   },
   "gravity_bounty": {
-    "moduleSha256": "d02aab4bc37fc63f3f891df6342b6893ac334eed5ffe13fca3fd2b790c6ae3b5",
+    "moduleSha256": "80097d9cb5f881a19afb45e8587fa75857a12e3f4aef1b62995d3ed47f5a4b9e",
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
-    "adaptation": "Isolated engine embedded into Winter without a second UI. Working native Gravity transport unchanged; paginated hopping, combat wait, target death tracking, idle ascent and resumable entry added."
+    "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4.",
+    "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb"
   }
 }

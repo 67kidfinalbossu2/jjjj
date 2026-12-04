@@ -22,7 +22,7 @@ local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
 local bounty={Id='AutoBounty',Name='Auto Bounty kit',Controls={
- toggle('Auto bounty','bounty','enabled'),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
+ toggle('Auto bounty','bounty','enabled'),toggle('Bounty Auto V4','bounty','AutoV4',true),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
  toggle('Bounty Kitsune sequence','bounty','KitOneShot'),choice('Join team','bounty','Team',{'Pirates','Marines'}),
  slider('Travel speed','bounty','TweenSpeed',185,50,700,10),slider('Minimum level','bounty','MinLevel',2000,1,2800),slider('Minimum bounty','bounty','MinBounty',2500000,0,30000000,100000),
  slider('Retreat health','bounty','RetreatAtHP',4000,100,15000,100),slider('Return health','bounty','ReturnAtHP',9000,200,15000,100),
@@ -67,7 +67,7 @@ catalog[#catalog+1]={Id='Fruits',Name='Fruits',Icon='star',Controls={
 -- Reorganize without changing the original callback owners or parameter values.
 local tabs={};for _,tab in ipairs(catalog)do tabs[tab.Id]=tab end
 local gravityBounty={Id='AutoBountyGravity',Name='Auto Bounty Gravity',Icon='orbit',Controls={
- toggle('Gravity bounty','gravity_bounty','enabled'),button('Skip gravity target','gravity_bounty','skip'),button('Hop gravity server','gravity_bounty','hop'),
+ toggle('Gravity bounty','gravity_bounty','enabled'),toggle('Gravity bounty Auto V4','gravity_bounty','AutoV4',true),button('Skip gravity target','gravity_bounty','skip'),button('Hop gravity server','gravity_bounty','hop'),
  button('Gravity bounty status','gravity_bounty','status'),
  item('Dropdown','First gravity target','gravity_bounty','target','None',{Options={'None'},LivePlayers=true}),
  toggle('Gravity aimbot','gravity_bounty','Aimbot',true),toggle('Gravity camera aim','gravity_bounty','CameraAim',true),
@@ -134,7 +134,7 @@ for _,entry in ipairs(extras)do entry.Section=entry.Feature=='world_esp'and'Worl
 -- V4 controls and previews are removed, including their old saved flags.
 for _,tab in pairs(tabs)do
  local keep={};for _,entry in ipairs(tab.Controls)do
-  if(entry.Feature=='tiki'and entry.Key=='AutoV4')or(entry.Feature~='v4_visual'and not entry.Name:lower():find('v4',1,true)and entry.Key~='v4')then keep[#keep+1]=entry end
+  if((entry.Feature=='tiki'or entry.Feature=='bounty'or entry.Feature=='gravity_bounty')and entry.Key=='AutoV4')or(entry.Feature~='v4_visual'and not entry.Name:lower():find('v4',1,true)and entry.Key~='v4')then keep[#keep+1]=entry end
  end;tab.Controls=keep
 end
 local plainFOV={};for _,entry in ipairs(tabs.Aimbot.Controls)do if entry.Name~='FOV Color'then if entry.Name=='FOV Thickness'then entry.Default=1 end;plainFOV[#plainFOV+1]=entry end end;tabs.Aimbot.Controls=plainFOV

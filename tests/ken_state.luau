@@ -20,5 +20,14 @@ listeners[#listeners][2](.6);assert(manager.active and calls[#calls]==true)
 bounty.Stop();assert(seated,'Stopping bounty must restore sitting');bounty.SetOption('AntiSeat',true);assert(seated,'Idle config changes must not disable sitting');manager.active=false;local count=#calls
 rt.Services.RunService.Heartbeat:Fire(.6);assert(#calls==count and not manager.active,'Stopping bounty must stop the Ken keeper')
 manager.active=true;bounty.DisableKen();assert(not manager.active and calls[#calls]==false and not bounty.Settings.AutoInstinct)
+local energy=obj('NumberValue','RaceEnergy',char);energy.Value=.5
+local transformed=obj('BoolValue','RaceTransformed',char);transformed.Value=false
+local events=obj('Folder','Events',rs);local activation=obj('BindableEvent','ActivateRaceV4',events)
+local requests=0;activation.Event:Connect(function()requests+=1 end)
+bounty.SetOption('AutoV4',true);rt.Services.RunService.Heartbeat:Fire(.6);assert(requests==0)
+bounty.Start();rt.Services.RunService.Heartbeat:Fire(.6);assert(requests==0)
+energy.Value=1;rt.Services.RunService.Heartbeat:Fire(.6);assert(requests==1)
+transformed.Value=true;e.advance(2.1);rt.Services.RunService.Heartbeat:Fire(.6);assert(requests==1)
+transformed.Value=false;bounty.Stop();rt.Services.RunService.Heartbeat:Fire(.6);assert(requests==1)
 bridge:Destroy();w:Destroy();e.advance(5);assert(rt:CountInputListeners()==0)
-print('PASS Anti Seat idle/start/stop restoration and Ken defaults off, no idle activation, running-only maintenance, stop and explicit disable')
+print('PASS Kit V4 charge/transformation/stop, Anti Seat idle/start/stop restoration and Ken defaults off, no idle activation, running-only maintenance, stop and explicit disable')

@@ -115,7 +115,7 @@ return function(runtime,window,config)
    elseif key=='skip'then m.Skip()elseif key=='hop'then
     stopOthers(f);m.Hop()
    elseif key=='target'then m.SelectPlayer(value)
-   elseif key=='status'then local s=m.GetStatus();window:Notify('Auto Bounty Gravity',s.Phase..' · '..s.Status)
+   elseif key=='status'then local s=m.GetStatus();window:Notify('Auto Bounty Gravity',s.Phase..' · '..s.Status..' · V4: '..tostring(s.V4 or'Off'))
    elseif key=='Sword'or key=='Gun'or key=='Melee'or key=='Fruit'then m.SetCategory(key,value)
    else m.SetOption(key,value)end
    return
@@ -260,7 +260,7 @@ return function(runtime,window,config)
   elseif f=='pain'then m[key]=value
   elseif f=='bounty'then
    if key=='ken_off'then m.DisableKen();window:ResolveControl('Auto Ken'):Set(false,true)elseif key=='skip'then m.Skip()elseif key=='hop'then m.Hop()elseif key=='report'then local ok,msg=m.SendReport();window:Notify('Bounty',tostring(msg or ok))
-   elseif key=='status'then local s=m.GetSession();window:Notify('Bounty',string.format('%s · net %s',m.State.Running and 'Running'or'Stopped',tostring(s.Net or s.NetChange or 0)))
+   elseif key=='status'then local s=m.GetSession();window:Notify('Bounty',string.format('%s · net %s',m.State.Running and 'Running'or'Stopped',tostring(s.Net or s.NetChange or 0))..' · V4: '..tostring(m.State.V4Status or'Off'))
    elseif key=='Team'then m.SetTeam(value)else m.SetOption(key,value)end
   elseif f=='tiki'then
    if key=='AutoV4'then m.SetAutoV4(value)

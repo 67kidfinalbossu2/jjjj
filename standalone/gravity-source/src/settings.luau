@@ -1,0 +1,22 @@
+-- All distances are studs. Gravity uses the subsequently supplied RJR protocol.
+return {
+    Version = '0.3.0',
+    TweenDistance = 600, TweenSpeed = 185, MaxHorizontal = 30000,
+    AttackRange = 60, ApproachDistance = 14,
+    EquipDelay = 0.08, SettleTime = 0.25,
+    GravityRecovery = 4, FailedGravityRetry = 1.5, FlightStopInterval = 0.2,
+    GravityTimeout = 15, CooldownTimeout = 30,
+    ArrivalTolerance = 120, ArrivalTimeout = 2,
+    WaterMinY = 8, TargetOffset = 3.2,
+    SkillHold = 0.1, SkillInterval = 0.25, M1Interval = 0.2,
+    MinLevel = 0, MinBounty = 2500000, TeamCheck = true,
+    ScanInterval = 0.15, SkipDuration = 60, MaxTargetTime = 90, NoDamageSeconds = 12,
+    RetreatAt = 0.25, ReturnAt = 0.65, RetreatHeight = 650,
+    AutoHop = true, NoTargetSeconds = 20, EmptyServerDelay = 0, ResumeAfterHop = true,
+    HopMinPlayers = 1, HopMaxPlayers = 12, HopMaxAttempts = 10,
+    IdleMinHeight = 650, IdleRiseDistance = 100, HopAscentSpeed = 200,
+    Aimbot = true, CameraAim = true, Prediction = 0.08,
+    AutoBuso = true, AutoPvP = true, AutoV4 = true,
+    Categories = {Sword = true, Gun = true, Melee = true, Fruit = true},
+    Skills = {Sword = {'Z', 'X'}, Gun = {'Z', 'X'}, Melee = {'Z', 'X', 'C'}, Fruit = {'Z', 'X', 'C'}},
+}

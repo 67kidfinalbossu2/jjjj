@@ -28,7 +28,7 @@ end
 local w,bridge=create()
 assert(w.Profile:FindFirstChild('DisplayName').Text=='WINTER PLAYER')
 assert(w.PageMap.Home.Scroll:FindFirstChild('Account'):FindFirstChild('Username').Text=='Winter Player')
-for _,tab in ipairs(catalog)do for _,item in ipairs(tab.Controls)do assert((item.Feature=='tiki'and item.Key=='AutoV4')or(not item.Name:lower():find('v4',1,true)and item.Feature~='v4_visual'))end end
+for _,tab in ipairs(catalog)do for _,item in ipairs(tab.Controls)do assert(((item.Feature=='tiki'or item.Feature=='bounty'or item.Feature=='gravity_bounty')and item.Key=='AutoV4')or(not item.Name:lower():find('v4',1,true)and item.Feature~='v4_visual'))end end
 assert(not fs.isFile('modules/visuals/race_v4.lua'))
 local gravity=w:ResolveControl('Gravity TP');require('./gravity_fixture')(e,backpack:FindFirstChild('Gravity-Gravity'),char:FindFirstChildOfClass('Humanoid'),root);gravity:Set(true)
 assert(gravity:Get()and w.Widgets.GravityTP.Type=='Toggle')
