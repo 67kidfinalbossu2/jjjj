@@ -243,3 +243,13 @@ Startup can begin at the team menu without a character or fruit Tool. It selects
 ## Saved startup-animation setting — 2026-12-04
 
 Config now has a Startup animation toggle. Off cancels the active intro and prevents both the cinematic and snowflake entrance on subsequent runs. Its saved account/game preference is read before playback or media-pack download, without disabling normal interface motion. Re-enabling restores entrance playback. Loader tests cover immediate cancellation, persisted Off before spawn, no media download, and re-enabling. All 36 Luau suites pass.
+
+## Restore original Kit algorithms — 2026-12-04
+
+Rebuilt Kit directly from the supplied Sweet-Bounty-fixed.lua engine. Restored original target validation, scan cadence, no-target/post-kill behavior, hunt/tween, retreat and hop sections, as well as both original attack modes. Removed the added target suspension and Gravity driver branches from Kit. Kept optional combat-only V3, charge-gated V4, active-only Ken/Anti Seat, owned cleanup and Winter's guarded reload destination.
+
+Winter no longer replaces loaded original Kit settings with its UI defaults when initializing the backend. Added original-profile/UI reconciliation coverage. Gravity builds now read their own frozen reviewed hunt core; both generated Gravity bundles remain byte-identical to the previous release.
+
+37 Luau suites pass, including side-by-side supplied/production gameplay and packet traces. Seven complete original algorithm spans and the deterministic original-source build are checked separately. Live server behavior still needs verification in Roblox.
+
+The subsequent requested exceptions are explicit adapters: Kit's melee interval is 0.25s even when an older original profile contains 0.1s. A confirmed target death starts a ten-second search; neither the original immediate-exhaustion branch nor its old no-target timeout can bypass that wait. A new eligible target cancels the deadline. The original hop routine still handles the actual teleport and combat-risk wait. Added saved Approach speed, Close-range speed and Target range sliders beside Travel speed.

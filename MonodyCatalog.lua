@@ -24,7 +24,7 @@ local op={Id='OpStuff',Name='Op Stuff',Controls={
 local bounty={Id='AutoBounty',Name='Auto Bounty kit',Controls={
  toggle('Auto bounty','bounty','enabled'),toggle('Bounty Auto V3','bounty','AutoV3',true),toggle('Bounty Auto V4','bounty','AutoV4',true),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
  toggle('Bounty Kitsune sequence','bounty','KitOneShot'),choice('Join team','bounty','Team',{'Pirates','Marines'}),
- slider('Travel speed','bounty','TweenSpeed',185,50,700,10),slider('Minimum level','bounty','MinLevel',2000,1,2800),slider('Minimum bounty','bounty','MinBounty',2500000,0,30000000,100000),
+ slider('Travel speed','bounty','TweenSpeed',185,50,700,10),slider('Approach speed','bounty','FarSpeed',185,50,700,5),slider('Close-range speed','bounty','NearSpeed',250,50,700,5),slider('Target range','bounty','MaxDist',30000,100,30000,100),slider('Minimum level','bounty','MinLevel',2000,1,2800),slider('Minimum bounty','bounty','MinBounty',2500000,0,30000000,100000),
  slider('Retreat health','bounty','RetreatAtHP',4000,100,15000,100),slider('Return health','bounty','ReturnAtHP',9000,200,15000,100),
  toggle('Bounty ESP','bounty','ESPEnabled',true),toggle('Server hop','bounty','AutoServerHop',true),slider('No target timeout','bounty','NoTargetTimeout',20,5,120),
  toggle('Resume bounty after hop','bounty','ResumeAfterHop',true),toggle('Bounty webhook','bounty','WebhookEnabled'),input('Bounty webhook URL','bounty','WebhookURL'),slider('Bounty report interval','bounty','WebhookInterval',300,60,3600,60),button('Send bounty report','bounty','report'),

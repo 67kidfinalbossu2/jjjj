@@ -2,7 +2,7 @@
 
 ## Current local checks
 
-- 36 Luau suites pass. All 96 production Lua sources compile.
+- 37 Luau suites pass. All 96 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
 - `cinematic_intro.luau`: supplied 638-slot/60fps clip timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
@@ -39,3 +39,9 @@ No live Blox Fruits/Delta session was controlled for this revision. The checks d
 Source checks still pass for all nine protected attack blocks, native Gravity transport, both original fruit bodies, embedded Kit core and every packed intro JPEG/audio byte. Kit's TweenTo and mainLoop tracking spans are unchanged relative to the previous published revision.
 
 `loader.luau` also covers the Config startup-animation toggle, active-intro cancellation, independent UI motion, saved Off before auto-config/spawn, no packed-media fetch while Off, and re-enabling. All 36 suites pass after this change.
+
+## Original Kit restoration
+
+`kit_original.luau` runs the supplied original and production Kit through an identical timeline, comparing movement/state snapshots and every fruit/melee packet: normal M1/melee, next target, temporary disappearance/reappearance, retreat/recovery, stop/restart and optional one-shot. `gravity_bounty.luau` verifies original Kit configuration survives initialization and appears in the UI. `kit_original_parity.py` checks the original digest, full deterministic build and seven byte-identical targeting/movement/attack/hop/retreat spans. `bounty_shared_core.py` now checks the separate frozen Gravity hunt core. Both generated Gravity bundles are unchanged by this release. All 37 Luau suites pass; 96 production Lua files compile.
+
+The Kit comparison fixture uses the requested 0.25s melee interval in both runs. Its additional policy tests fire the target death event, verify no hop before ten seconds, verify a hop is queued after the deadline, and verify a newly eligible player cancels the deadline. The original-span check excludes only the explicitly marked post-kill wrapper block. Movement-control tests verify all four sliders update the engine and persist to the original profile.

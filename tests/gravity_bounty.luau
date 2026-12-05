@@ -159,8 +159,17 @@ m.Settings.Team='Pirates';m.Settings.Categories.Gun=true
 
 -- Test mutual ownership using the actual Kit backend, not a stub.
 local data=obj('Folder','Data',me);local fruit=obj('StringValue','DevilFruit',data);fruit.Value='Kitsune'
+rt.Files['SweetBounty/config-'..me.UserId..'.json']=rt.Services.HttpService:JSONEncode({Version=7,UserId=me.UserId,Settings={MinLevel=777,MinBounty=1700000,TweenSpeed=560},View={}})
 local kit=w:ResolveControl('Auto bounty');kit:Set(true)
 local km=bridge.Modules['modules/supplied/bounty.lua'].Value;assert(km.State.Running)
+assert(km.Settings.MinLevel==777 and km.Settings.MinBounty==1700000 and km.Settings.TweenSpeed==560,'Winter defaults must not overwrite the original saved Kit configuration')
+assert(w:ResolveControl('Minimum level'):Get()==777 and w:ResolveControl('Travel speed'):Get()==560,'The UI must display original loaded settings')
+w:ResolveControl('Travel speed'):Set(420);w:ResolveControl('Approach speed'):Set(320);w:ResolveControl('Close-range speed'):Set(280);w:ResolveControl('Target range'):Set(25000)
+assert(km.Settings.TweenSpeed==420 and km.Settings.FarSpeed==320 and km.Settings.NearSpeed==280 and km.Settings.MaxDist==25000,'All original movement parameters must update immediately')
+km.SaveConfig()
+local savedKit=rt.Services.HttpService:JSONDecode(rt.Files['SweetBounty/config-'..me.UserId..'.json'])
+assert(savedKit.Settings.TweenSpeed==420 and savedKit.Settings.FarSpeed==320 and savedKit.Settings.NearSpeed==280 and savedKit.Settings.MaxDist==25000,'Movement parameters must persist in the original Kit profile')
+
 gravity.Parent=nil;toggle:Set(true);assert(km.State.Running and not toggle:Get(),'Invalid Gravity preflight must not stop a working Kit owner');gravity.Parent=bag
 toggle:Set(true);assert(not km.State.Running and not kit:Get()and m.Engine.Running)
 kit:Set(true);assert(km.State.Running and not m.Engine.Running and not toggle:Get())

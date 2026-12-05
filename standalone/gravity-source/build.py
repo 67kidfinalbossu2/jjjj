@@ -13,7 +13,7 @@ for file, name in [('settings','makeSettings'),('native_gravity','NativeGravity'
         parts.append(f'local function {name}()\n{source}\nend\n')
     else:parts.append(f'local {name}=(function()\n{source}\nend)()\n')
 scope=(REPO/'Scope.lua').read_text()
-kit=(REPO/'modules/supplied/bounty.lua').read_text()
+kit=(ROOT/'gravity_hunt_core.luau').read_text()
 kit=kit.removesuffix('\n').removesuffix('return createBountyEngine()')+'return createBountyEngine(driver)\n'
 wrapper="""local createKitBounty=function(driver)
 local Scope=driver.Scope

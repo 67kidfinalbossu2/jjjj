@@ -90,7 +90,15 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "6a74c68c819f77d9caf00239601151acac62541c7e2c552c85592307343bb65f"
+    "moduleSha256": "23c35a82057e71f89004086a7755a895bda42d43cb46b4e54375a9593a0a37f9",
+    "originalCoreSha256": "0328642431330fa493cb7049761df4122f9f62df7052ec8df0e43d35a8da79d8",
+    "build": "standalone/kit-source/build.py",
+    "restoration": "Exact supplied hunt, target checks, movement, attacks, retreat, scan and hop. Winter adapts ownership, queue destination and optional passive lifecycle only; seven original algorithm spans are byte checked and a side-by-side gameplay trace is compared.",
+    "requestedDifferences": [
+      "Melee interval 0.25 seconds, applied after loading older profiles",
+      "Ten-second no-target search after confirmed target death, cancelled by a new eligible target",
+      "Separate editable travel/approach/close-range speed and horizontal target-range controls"
+    ]
   },
   "fruit_storage": {
     "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
@@ -158,7 +166,9 @@
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4. Saved Auto Ken and team preference; team-first, cancellable character/tool readiness startup with coalesced requests and a 20-second bound.",
     "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb",
     "tracking": "Gravity-only RJR sampled predictive orbit; shared Kit hunting/scan/hop retained. Kit tracking unchanged.",
-    "trackerSha256": "8a6535a31664b1d09cbab79a6fe4dca1a2f7545720e6ecfc51fb1785280488be"
+    "trackerSha256": "8a6535a31664b1d09cbab79a6fe4dca1a2f7545720e6ecfc51fb1785280488be",
+    "huntCore": "standalone/gravity-source/gravity_hunt_core.luau",
+    "huntCoreSha256": "6a74c68c819f77d9caf00239601151acac62541c7e2c552c85592307343bb65f"
   },
   "intro": {
     "reference": "User-supplied _runIntro sprite clip (fdd0f2ea-ccbf-434c-b526-82e266abab60)",

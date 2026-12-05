@@ -1,5 +1,5 @@
--- Supplied bounty core; original UI replaced by Winter Soul controls.
-local function createBountyEngine(driver)
+-- Original Sweet Bounty Kit core. Rebuild with standalone/kit-source/build.py.
+local function createBountyEngine()
 local engineAlive=true
 local cancelHealthRetreat
 local resumeNearbyHunt
@@ -98,9 +98,9 @@ HopMaxAttempts  = 5,
 HopCheckDelay   = 4,
 NoTargetTimeout = 15,
 AutoBuso        = true,
-AutoV3          = true,
-AutoV4          = false,
+AutoV4          = true,
 AutoInstinct    = false,
+AutoV3          = true,
 AutoPvPOnDeath  = true,
 }
 getgenv().AB_Settings = Settings
@@ -215,6 +215,7 @@ if immediate then return write()end
 configSaveThread=task.delay(.3,write)
 end
 loadConfig()
+Settings.MeleeInterval=.25 -- Darling: fixed Kit melee interval.
 local STATE = {
 Running          = false,
 Target           = nil,
@@ -249,7 +250,6 @@ if tv and tostring(tv.Value) ~= "" then return tostring(tv.Value) end
 return nil
 end
 local function ensureTeam()
-if driver and driver.EnsureTeam then driver.EnsureTeam();return end
 local cur = getCurrentTeam()
 if cur == Settings.Team then return end
 pcall(function()
@@ -332,7 +332,7 @@ end)
 return ok and on == true
 end
 local function isTargetValid(p, maxDist)
-if not p or p == LocalPlayer or not p.Character or not p.Character.Parent then return false end
+if not p or p == LocalPlayer or not p.Character then return false end
 local lvl = getPlayerLevel(p)
 local bounty = getPlayerBounty(p)
 if not (lvl >= Settings.MinLevel or bounty >= Settings.MinBounty) then return false end
@@ -359,7 +359,6 @@ if skipUntil then
 if tick()<skipUntil then return false end
 userSkipped[who]=nil
 end
-if driver and driver.Validate then return driver.Validate(who,distance)end
 local valid,_,char,root=validateTargetInRange(who,math.huge)
 if not valid then return false end
 local own=LocalPlayer.Character and LocalPlayer.Character:FindFirstChild('HumanoidRootPart')
@@ -368,22 +367,6 @@ local dx,dz=root.Position.X-own.Position.X,root.Position.Z-own.Position.Z
 local horizontal=math.sqrt(dx*dx+dz*dz)
 if horizontal>math.min(30000,Settings.MaxDist,distance or Settings.MaxDist)then return false end
 return true,horizontal,char,root
-end
--- A missing/protected target is not a death. Hold its identity briefly for Portal X/streaming.
-local function waitForTarget(who)
-if not who or not who.Parent or STATE.Killed[who]then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
-local char=who.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
-if hum and hum.Health<=0 then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
-local ok,valid=pcall(isTargetValid,who,Settings.MaxDist+500)
-if ok and valid then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
-local unavailable=not char or not char.Parent or not char:FindFirstChild('HumanoidRootPart')or not hum or inSafeZone(who)or not hasPvPEnabled(who)
-if not unavailable then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
-STATE.TargetMissingAt=STATE.TargetMissingAt or tick()
-if tick()-STATE.TargetMissingAt>=10 then STATE.TargetSuspended=nil;return false end
-STATE.TargetSuspended=true;STATE.NoTargetSince=nil
-STATE.ScanStatus='Waiting for target to reappear'
-if STATE.TweenObj then STATE.TweenObj:Cancel();STATE.TweenObj=nil end
-return true
 end
 local function allPlayersKilled()
 local totalEnemies = 0
@@ -631,7 +614,6 @@ end
 return nil
 end
 local function canAttackCurrentTarget()
-if(STATE.V4PriorityUntil or 0)>tick()then return false end
 if not Settings.CloseRangeAttacks then return true end
 if not STATE.Running or STATE.HealthRetreat or STATE.FlyingUp or STATE.WaitingToHop then return false end
 local target=STATE.Target
@@ -796,7 +778,6 @@ pcall(function()VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game
 end
 end
 tryInstinct=function()
-if driver and driver.BlockSkills and driver.BlockSkills()then return false end
 if not STATE.Running or not Settings.AutoInstinct then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 then return false end
@@ -839,7 +820,6 @@ end
 local previousV4Activation=tryActivateV4
 tryActivateV4=function()
 if not STATE.Running or not Settings.AutoV4 then STATE.V4Status='Off';return false end
-if driver and driver.BlockSkills and driver.BlockSkills()then STATE.V4Status='Waiting for Gravity flight exit';return false end
 local char=LocalPlayer.Character
 local hum=char and char:FindFirstChildOfClass('Humanoid')
 local energy=char and char:FindFirstChild('RaceEnergy')
@@ -850,7 +830,6 @@ if transformed and transformed.Value==true then v4AwaitingUntil=0;STATE.V4Status
 if char~=v4Character then v4Character=char;v4AwaitingUntil=0;v4Last=-math.huge end
 if tick()<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
 if tick()-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
-if driver and driver.BeforeV4 and not driver.BeforeV4()then STATE.V4Status='Waiting for current action to release';return false end
 local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
 if char:GetAttribute('Busy')==true or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then STATE.V4Status='Waiting for current action to release';return false end
 STATE.V4PriorityUntil=tick()+.25
@@ -870,7 +849,7 @@ end
 local v3Gate=WinterSoulV3Gate or{NextAt=0}
 local function tryActivateV3()
 if not STATE.Running or not Settings.AutoV3 or not inCombat()then return false end
-if(driver and driver.BlockSkills and driver.BlockSkills())or(STATE.V4PriorityUntil or 0)>tick()or tick()<v4AwaitingUntil then return false end
+if(STATE.V4PriorityUntil or 0)>tick()or tick()<v4AwaitingUntil then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 or hum.Sit then return false end
 local transformed=char:FindFirstChild('RaceTransformed');local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
@@ -951,7 +930,6 @@ local old = STATE.Target
 STATE.Target = nil
 STATE.ReachedTarget = false
 STATE.ManualTarget = nil
-STATE.TargetSuspended,STATE.TargetMissingAt=nil,nil
 if old and killed then
 STATE.Killed[old] = true
 Notify("Killed: " .. old.DisplayName, true)
@@ -959,7 +937,6 @@ end
 end
 local teleportBootstrapQueued=false
 local function queueTeleportResume()
-if driver and driver.QueueResume then return driver.QueueResume()end
 writeRunIntent(STATE.Running)
 if teleportBootstrapQueued then return true end
 local queue=queue_on_teleport or queueonteleport or(syn and syn.queue_on_teleport)or(fluxus and fluxus.queue_on_teleport)
@@ -1149,7 +1126,6 @@ if not ok then Notify(outcome,false);return false end
 return outcome
 end
 local function smartHop(manual,scanDuringAscent)
-if driver and driver.DeferHop and driver.DeferHop()then return true end
 if STATE.HopQueued or STATE.HealthRetreat then return end
 if not STATE.Running and not manual then return end
 if not manual and tick()-STATE.HopCooldown<Settings.HopCooldownSeconds then return end
@@ -1217,7 +1193,6 @@ STATE.ScanStatus='Empty server · hop in '..math.ceil(left)..'s'
 if left<=0 then cancelHealthRetreat();smartHop(true)end
 return
 end
-if STATE.Target and waitForTarget(STATE.Target)then return end
 if hopIfTargetsExhausted()then return end
 resumeNearbyHunt(true)
 if STATE.Target then
@@ -1398,20 +1373,14 @@ end
 local pursuitScanAt=-math.huge
 resumeNearbyHunt=function(force)
 if not STATE.Running then return false end
-if not force and tick()-pursuitScanAt<.15 then return false end
+if not force and tick()-pursuitScanAt<.5 then return false end
 pursuitScanAt=tick()
 STATE.PendingNearbyTarget=findTarget()
-if STATE.HopQueued and STATE.ScanWhileHopping and not STATE.JoinRequested and STATE.PendingNearbyTarget then
-cancelServerHop();cleanupMovement()
-STATE.Target=STATE.PendingNearbyTarget;STATE.ReachedTarget=false;STATE.NoTargetSince=nil
-recordLog('Target','New target found; cancelled pending hop.')
-return true
-end
 return false
 end
 local function mainLoop()
 if not STATE.Running then return end
-if STATE.FlyingUp or STATE.WaitingToHop then if not resumeNearbyHunt(false)then return end end
+if STATE.FlyingUp or STATE.WaitingToHop then return end
 local char = LocalPlayer.Character
 local myHrp = char and char:FindFirstChild("HumanoidRootPart")
 local myHum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1421,11 +1390,6 @@ if Settings.AutoV4 then pcall(tryActivateV4) end
 if Settings.AutoInstinct then pcall(tryInstinct) end
 local t = STATE.Target
 if t then
-local observed=t.Character and t.Character:FindFirstChildOfClass('Humanoid')
-if observed and observed.Health<=0 then skipTarget(true);STATE.LastTargetAt=-math.huge;t=nil end
-end
-if t and waitForTarget(t)then return end
-if t then
 local ok, valid = pcall(isTargetValid, t, Settings.MaxDist + 500)
 if not ok or not valid then
 skipTarget(false)
@@ -1433,18 +1397,17 @@ t = nil
 end
 end
 if not t then
-if tick() - STATE.LastTargetAt > 0.15 then
+if tick() - STATE.LastTargetAt > 0.4 then
 STATE.LastTargetAt = tick()
 t = findTarget()
 if t then STATE.Target = t; STATE.ReachedTarget = false end
 end
 end
-if driver then return end
 if t and t.Character then
 local tHrp = t.Character:FindFirstChild("HumanoidRootPart")
 local tHum = t.Character:FindFirstChildOfClass("Humanoid")
 if not tHrp or not tHum or tHum.Health <= 0 then
-skipTarget(tHum~=nil and tHum.Health<=0)
+skipTarget(true)
 return
 end
 local d = (tHrp.Position - myHrp.Position).Magnitude
@@ -1458,13 +1421,75 @@ else
 goal = CFrame.new(tHrp.Position.X, math.max(tHrp.Position.Y + 30, 60), tHrp.Position.Z)
 end
 TweenTo(goal)
-if tHum.Health<=0 then skipTarget(true) end
+if not t.Character or tHum.Health <= 0 then skipTarget(true) end
 end
 local myB = getPlayerBounty(LocalPlayer)
 if myB > 0 and STATE.StartBounty > 0 then
 STATE.Earned = myB - STATE.StartBounty
 end
 end
+-- Winter Soul Kit post-kill policy BEGIN
+-- Requested differences: keep the original chase/attacks, search for 10 seconds after
+-- a confirmed target death, then use the original hop routine if no target appeared.
+local kitPostKillUntil,kitDeathLink,kitDeathHumanoid
+local function resetKitPostKill()
+    kitPostKillUntil=nil
+    if kitDeathLink then kitDeathLink:Disconnect();kitDeathLink=nil end
+    kitDeathHumanoid=nil
+end
+local function noteKitDeath(who)
+    if not STATE.Running or STATE.HopQueued or STATE.Target~=who or STATE.Killed[who]then return end
+    kitPostKillUntil=tick()+10
+    skipTarget(true)
+    STATE.NoTargetSince=tick()
+    recordLog('Target','Target defeated. Searching for another player for 10 seconds.')
+end
+local function observeKitTargetDeath()
+    local who=STATE.Target
+    local hum=who and who.Character and who.Character:FindFirstChildOfClass('Humanoid')
+    if hum~=kitDeathHumanoid then
+        if kitDeathLink then kitDeathLink:Disconnect();kitDeathLink=nil end
+        kitDeathHumanoid=hum
+        if hum then kitDeathLink=ownedConnect(hum.Died,function()noteKitDeath(who)end)end
+    end
+    if hum and hum.Health<=0 then noteKitDeath(who)end
+end
+local originalKitExhaustionCheck=hopIfTargetsExhausted
+hopIfTargetsExhausted=function()
+    if kitPostKillUntil then return false end
+    return originalKitExhaustionCheck()
+end
+local originalKitScan=scanServerPlayers
+scanServerPlayers=function()
+    observeKitTargetDeath()
+    if STATE.Running and kitPostKillUntil and not STATE.HopQueued then
+        if findTarget()then
+            kitPostKillUntil=nil
+        elseif Settings.AutoServerHop then
+            STATE.NoTargetSince=kitPostKillUntil-10
+            local left=math.max(0,kitPostKillUntil-tick())
+            STATE.ScanStatus='Searching after kill · hop in '..math.ceil(left)..'s'
+            if left<=0 then cancelHealthRetreat();smartHop(true)end
+            return
+        end
+    end
+    local result=originalKitScan()
+    observeKitTargetDeath()
+    return result
+end
+local originalKitMainLoop=mainLoop
+mainLoop=function()
+    observeKitTargetDeath()
+    originalKitMainLoop()
+    observeKitTargetDeath()
+    if kitPostKillUntil and STATE.Target then
+        local ok,valid=pcall(isTargetValid,STATE.Target,Settings.MaxDist)
+        if ok and valid then kitPostKillUntil=nil;STATE.NoTargetSince=nil end
+    end
+    if kitPostKillUntil and Settings.AutoServerHop and tick()>=kitPostKillUntil and not STATE.HopQueued then scanServerPlayers()end
+end
+-- Winter Soul Kit post-kill policy END
+
 local antiSeat
 local function stopAutoBounty()
 if stopKitOneShot then stopKitOneShot()end
@@ -1474,10 +1499,9 @@ cancelHealthRetreat()
 cancelServerHop()
 releaseAirHold()
 STATE.Running = false
-STATE.TargetSuspended,STATE.TargetMissingAt=nil,nil
+resetKitPostKill()
 if antiSeat then antiSeat.Refresh()end
-refreshSkillKeepers()
-releaseKenKey()
+refreshSkillKeepers();releaseKenKey()
 STATE.Killed = {}
 STATE.Target = nil
 STATE.ManualTarget = nil
@@ -1494,7 +1518,7 @@ local function startAutoBounty()
 writeRunIntent(true)
 if STATE.Running then return end
 STATE.Running = true
-STATE.TargetSuspended,STATE.TargetMissingAt=nil,nil
+resetKitPostKill()
 if antiSeat then antiSeat.Refresh()end
 refreshSkillKeepers()
 if Settings.AutoV4 then pcall(tryActivateV4)end
@@ -1507,12 +1531,10 @@ STATE.NoTargetSince = nil
 STATE.TweenTPCount = 0
 STATE.StartBounty = getPlayerBounty(LocalPlayer)
 pcall(ensureTeam)
-if not driver then
 startMeleeLockWatcher()
 startFruitFastAttack()
 startMeleeFastAttack()
 if refreshKitOneShot then refreshKitOneShot()end
-end
 Notify("Auto Bounty STARTED", true)
 if _G.AB_UpdateUI then _G.AB_UpdateUI() end
 end
@@ -1523,14 +1545,8 @@ getgenv().AB_Start = startAutoBounty
 getgenv().AB_Stop = stopAutoBounty
 getgenv().AB_Toggle = toggleAutoBounty
 ownedConnect(RunService.Heartbeat,function()
-if not STATE.Running then if driver then driver.Tick(STATE)else updateAirHold()end;return end
+if not STATE.Running then updateAirHold();return end
 if not isCurrentSession() then stopAutoBounty(); return end
-if driver then
-local ok,reason=pcall(mainLoop)
-if not ok then recordLog('Error','Target scan: '..tostring(reason))end
-driver.Tick(STATE)
-return
-end
 local recovering=healthRetreatTick()
 updateAirHold()
 if not recovering then
@@ -1740,7 +1756,6 @@ recordLog('Performance',flagsStatus)
 end
 return {Effects=effects,Flags=flags,Status=function()return flagsStatus end,Destroy=function()restoreEffects();flags(false)end}
 end)()
-if driver then Settings.LowEffects=false;Settings.GraphicsFlags=false end
 performance.Effects(Settings.LowEffects)
 performance.Flags(Settings.GraphicsFlags)
 antiSeat=(function()
@@ -1847,8 +1862,6 @@ stopKitOneShot=kitOneShot.Stop
 local controller={Settings=Settings,State=STATE,Start=startAutoBounty,Stop=stopAutoBounty,Skip=function()skipTarget(false)end,Notify=Notify}
 controller.TryV4=tryActivateV4
 controller.TryV3=tryActivateV3
-controller.TweenTo=TweenTo
-controller.CleanupMovement=cleanupMovement
 controller.PerformanceStatus=performance.Status
 controller.CanAttack=canAttackCurrentTarget
 controller.GetSession=sessionTracker.Get
@@ -1921,5 +1934,4 @@ end
 end
 return controller
 end
-
 return createBountyEngine()

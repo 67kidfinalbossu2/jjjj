@@ -8,7 +8,12 @@ return function(runtime,window,config)
    for _,control in ipairs(window.Controls)do
     if control.Options and control.Options.FeatureOwner==name and control.Set then
      local key=control.Options.FeatureKey;local value=control:Get()
-     if name=='gravity_bounty'and settings.Categories[key]~=nil then modules[name].SetCategory(key,value)
+     if name=='bounty'then
+      -- The original interface displayed the engine's loaded settings; defaults must not overwrite them.
+      if settings[key]~=nil and type(settings[key])==type(value)then
+       control:Set(settings[key],true);window:SyncFeatureState(control.Options.Name or control.Name,control:Get())
+      end
+     elseif name=='gravity_bounty'and settings.Categories[key]~=nil then modules[name].SetCategory(key,value)
      elseif settings[key]~=nil and type(settings[key])==type(value)then settings[key]=value end
     end
    end
