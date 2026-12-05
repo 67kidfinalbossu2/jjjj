@@ -478,6 +478,7 @@ return function(window,config)
             window:Notify('Game HUD','Native HUD restored.');return
         end
         assert(not window.TeleportPending or self.RejoinApplying,'Rejoin is pending; wait for it to finish')
+        if item.Name=='Fly'and value==true and globals.WinterSoulClaimMovement then globals.WinterSoulClaimMovement()end
         if item.Feature then
             if not self.Features then local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope;self.Features=compile(read(folder..'/FeatureRuntime.lua'),'WinterSoulFeatures',self:Environment(scope))()(self,window,config)end
             assert(not self.Destroyed,'Winter Soul has been destroyed')
@@ -505,7 +506,7 @@ return function(window,config)
     end
     function runtime:ShouldStopControl(control)
         local item=control.SourceItem or {};local feature=item.Feature
-        local paths={esp_options='esp/esp_pvp',world_esp='esp/world_esp',pulse_tracker='pvp/pulse_tracker',controls_hud='ui/controls_hud',streaming='utility/streaming_mode',boats='visuals/boats',fruit_visual='visuals/fruit_skills',npc_magnet='combat/npc_magnet',graphics='misc/client_tweaks',soru='soru/soru_controller'}
+        local paths={race_v4='pvp/race_v4',dragon_fury='pvp/dragon_fury',equipment_visibility='visuals/equipment_visibility',esp_options='esp/esp_pvp',world_esp='esp/world_esp',pulse_tracker='pvp/pulse_tracker',controls_hud='ui/controls_hud',streaming='utility/streaming_mode',boats='visuals/boats',fruit_visual='visuals/fruit_skills',npc_magnet='combat/npc_magnet',graphics='misc/client_tweaks',soru='soru/soru_controller'}
         if feature then return self.Modules['modules/'..(paths[feature]or('supplied/'..feature))..'.lua']~=nil end
         return self.Values[item.Name]~=nil
     end

@@ -76,6 +76,15 @@ local zone=obj('Part','Zone',zones);zone.Position=er.Position;zone.Size=e.Vector
 local target,reason=m.Adapter:Target(enemy);assert(not target and reason=='SafeZone','Native safe-zone geometry must exclude protected targets')
 zone.Position=er.Position+e.Vector3.new(1000,0,0)
 assert(m.Adapter:Target(enemy),'Moving out of a live zone must clear protection immediately')
+-- RJR's exception belongs only to a confirmed current engagement, not merely a visible HUD.
+m.Adapter:WatchTarget(enemy.UserId);char:SetAttribute('InCombat',true);enemy.Character:SetAttribute('InCombat',true)
+root.Position=er.Position+e.Vector3.new(10,0,0);root.CFrame=e.CFrame.new(root.Position)
+m.Adapter:Read(enemy.UserId);zone.Position=er.Position
+local engaged=m.Adapter:Read(enemy.UserId);assert(engaged.Target and not engaged.LocalProtected,'Confirmed nearby combat must retain the current target across a zone boundary')
+char:SetAttribute('InCombat',false);engaged=m.Adapter:Read(enemy.UserId);assert(not engaged.Target and engaged.TargetFailure=='SafeZone')
+zone.Position=er.Position+e.Vector3.new(1000,0,0)
+local session=obj('Folder','PvpSessionComponent',enemy);local pointer=obj('ObjectValue','pvpArenaPointer',session);pointer.Value=enemy.Character
+target,reason=m.Adapter:Target(enemy);assert(not target and reason=='Arena');session:Destroy()
 enemy:SetAttribute('PvpDisabled',true);target,reason=m.Adapter:Target(enemy);assert(not target and reason=='PvPDisabled')
 enemy:SetAttribute('PvpDisabled',false)
 eb.Value=1000000;target,reason=m.Adapter:Target(enemy);assert(not target and reason=='BountyFilter');eb.Value=3000000

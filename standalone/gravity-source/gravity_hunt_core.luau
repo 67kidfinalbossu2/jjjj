@@ -376,7 +376,9 @@ local char=who.Character;local hum=char and char:FindFirstChildOfClass('Humanoid
 if hum and hum.Health<=0 then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
 local ok,valid=pcall(isTargetValid,who,Settings.MaxDist+500)
 if ok and valid then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
+local temporary=char and char:FindFirstChild('TempSafeZone')
 local unavailable=not char or not char.Parent or not char:FindFirstChild('HumanoidRootPart')or not hum
+    or(temporary and(not temporary:IsA('BoolValue')or temporary.Value==true))
 if not unavailable then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
 STATE.TargetMissingAt=STATE.TargetMissingAt or tick()
 if tick()-STATE.TargetMissingAt>=10 then STATE.TargetSuspended=nil;return false end

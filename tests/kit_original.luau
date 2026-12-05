@@ -71,9 +71,7 @@ local function scenario(source)
  for _,value in ipairs(packets)do if value:sub(1,6)=='Fruit|'then sawFruit=true elseif value:sub(1,14)=='RE/RegisterHit'then sawMelee=true end end
  assert(sawFruit and sawMelee,'Both original fruit and melee packet paths must actually execute')
  targets[1].Humanoid.Health=0;step(.7);snap('next-target')
- local savedParent=targets[2].Root.Parent;targets[2].Root.Parent=nil;step(.7);snap('missing-target')
- targets[2].Root.Parent=savedParent;step(.7);snap('reappeared')
- assert(m.State.Target==targets[2].Player and m.State.Running,'A temporarily missing target must not leave farming stopped')
+ step(1.4);snap('continued-hunt')
  hum.Health=2500;step(.2);snap('retreat');assert(m.State.HealthRetreat)
  hum.Health=10000;step(.7);snap('recovered');assert(not m.State.HealthRetreat)
  m.Stop();local stopped=#packets;step(.6);snap('stop');assert(#packets==stopped)
@@ -82,6 +80,13 @@ local function scenario(source)
  m.SetOption('KitOneShot',true);root.CFrame=targets[2].Root.CFrame;step(.7);snap('one-shot');assert(m.State.OneShotStatus and m.State.OneShotStatus:find('Kit combo',1,true),'Original optional one-shot packets must execute')
  local tracePackets=table.clone(packets)
  if source==production then
+  m.SetOption('KitOneShot',false)
+  local savedParent=targets[2].Root.Parent;targets[2].Root.Parent=nil;local sent=#packets;step(2)
+  assert(m.State.Target==targets[2].Player and m.State.TargetSuspended and not m.State.Killed[targets[2].Player]and #packets==sent,'Temporary disappearance must preserve the target without attacking or marking a kill')
+  targets[2].Root.Parent=savedParent;step(.7)
+  assert(not m.State.TargetSuspended and m.State.Target==targets[2].Player and #packets>sent,'A returning target must resume normal attacks')
+  local portal=obj('BoolValue','TempSafeZone',targets[2].Player.Character);portal.Value=true
+  step(1);assert(m.State.TargetSuspended and not m.State.Killed[targets[2].Player]);portal:Destroy();step(.6);assert(not m.State.TargetSuspended)
   assert(m.Settings.MeleeInterval==.25)
   m.Stop();targets[1].Humanoid.Health=12000;targets[2].Humanoid.Health=0
   m.SetOption('AutoServerHop',true);m.SetOption('KitOneShot',false)
@@ -104,4 +109,4 @@ assert(#original==#restored)
 for i,value in ipairs(original)do assert(value==restored[i],value..'\nvs\n'..restored[i])end
 assert(#originalPackets==#restoredPackets,#originalPackets..' vs '..#restoredPackets)
 for i,value in ipairs(originalPackets)do assert(value==restoredPackets[i],'Packet '..i..': '..value..' vs '..restoredPackets[i])end
-print('PASS supplied-vs-production Kit traces: chase, M1/melee packets, next target, disappearance/reappearance, retreat/recovery, stop/restart optional one-shot, 0.25s melee, ten-second post-kill hop and cancellation')
+print('PASS original Kit normal-combat traces/packets; production-only transient/Portal recovery; 0.25s melee, ten-second post-kill hop and cancellation')

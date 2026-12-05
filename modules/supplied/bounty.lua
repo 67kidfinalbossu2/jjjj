@@ -701,12 +701,11 @@ if not char then return end
 if char:FindFirstChild("HasBuso") or char:GetAttribute("HasBuso") == true then return end
 if CommF then pcall(function() CommF:InvokeServer("Buso") end) end
 end
-local v4Last = -math.huge
-local v4AwaitingUntil,v4Character=0,nil
+local v4Last = 0
 local function tryActivateV4()
 if not Settings.AutoV4 then return false end
 local now = tick()
-if now - v4Last < .75 then return false end
+if now - v4Last < 2 then return false end
 local char = LocalPlayer.Character
 if not char then return false end
 local energy = char:FindFirstChild("RaceEnergy")
@@ -715,7 +714,7 @@ local trans = char:FindFirstChild("RaceTransformed")
 if trans and trans.Value == true then return false end
 v4Last = now
 pcall(function() if CommE then CommE:FireServer("ActivateAwakening", true) end end)
-if not CommE and UserInputService.TouchEnabled~=true then
+if UserInputService.TouchEnabled~=true then
 pcall(function()
 VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Y, false, game)
 task.wait(0.05)
@@ -821,37 +820,35 @@ return ok
 end
 local previousV4Activation=tryActivateV4
 tryActivateV4=function()
-if not STATE.Running or not Settings.AutoV4 then STATE.V4Status='Off';return false end
+if not Settings.AutoV4 then return false end
 local char=LocalPlayer.Character
 local hum=char and char:FindFirstChildOfClass('Humanoid')
 local energy=char and char:FindFirstChild('RaceEnergy')
 local transformed=char and char:FindFirstChild('RaceTransformed')
-if not hum or hum.Health<=0 then STATE.V4Status='Waiting for character';return false end
-if not energy or(tonumber(energy.Value)or 0)<1 then STATE.V4Status='Waiting for full charge';return false end
-if transformed and transformed.Value==true then v4AwaitingUntil=0;STATE.V4Status='V4 active';return false end
-if char~=v4Character then v4Character=char;v4AwaitingUntil=0;v4Last=-math.huge end
-if tick()<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
-if tick()-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
-local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
-if char:GetAttribute('Busy')==true or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then STATE.V4Status='Waiting for current action to release';return false end
-STATE.V4PriorityUntil=tick()+.25
+if not hum or hum.Health<=0 or not energy or(tonumber(energy.Value)or 0)<1 or(transformed and transformed.Value==true)then return false end
+if tick()-v4Last<2 then return false end
 local events=ReplicatedStorage:FindFirstChild('Events')
 local activation=events and events:FindFirstChild('ActivateRaceV4')
 if activation and activation:IsA('BindableEvent')then
-v4Last=tick();v4AwaitingUntil=tick()+6
+v4Last=tick()
 local ok,reason=pcall(function()activation:Fire()end)
-STATE.V4Status=ok and'Request sent'or'Activation failed'
 recordLog('V4',ok and'Native V4 activation requested.'or('V4 activation failed: '..tostring(reason)))
 return ok
 end
-local ok=previousV4Activation()
-if ok then v4AwaitingUntil=tick()+6 end
-return ok
+return previousV4Activation()
+end
+local originalV4Request=tryActivateV4
+tryActivateV4=function()
+if not STATE.Running then STATE.V4Status='Off';return false end
+local requested=originalV4Request()
+if requested then STATE.V4PriorityUntil=tick()+.25;STATE.V4Status='Activation requested'
+else STATE.V4Status='Waiting for charge or original retry interval'end
+return requested
 end
 local v3Gate=WinterSoulV3Gate or{NextAt=0}
 local function tryActivateV3()
 if not STATE.Running or not Settings.AutoV3 or not inCombat()then return false end
-if(STATE.V4PriorityUntil or 0)>tick()or tick()<v4AwaitingUntil then return false end
+if(STATE.V4PriorityUntil or 0)>tick()then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 or hum.Sit then return false end
 local transformed=char:FindFirstChild('RaceTransformed');local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
@@ -1437,6 +1434,36 @@ if myB > 0 and STATE.StartBounty > 0 then
 STATE.Earned = myB - STATE.StartBounty
 end
 end
+-- Winter Soul target recovery BEGIN
+-- Preserve a living target briefly through Portal/streaming loss; never count it as a kill.
+local recoveryTarget,recoveryAt
+local function waitingForKitTarget()
+ local who=STATE.Target
+ if not STATE.Running or not who or not who.Parent or STATE.Killed[who]then
+  recoveryTarget,recoveryAt=nil,nil;STATE.TargetSuspended=nil;return false
+ end
+ local char=who.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
+ if hum and hum.Health<=0 then recoveryTarget,recoveryAt=nil,nil;STATE.TargetSuspended=nil;return false end
+ local temporary=char and char:FindFirstChild('TempSafeZone')
+ local unavailable=not char or not char.Parent or not char:FindFirstChild('HumanoidRootPart')or not hum
+ local transient=unavailable or(temporary and(not temporary:IsA('BoolValue')or temporary.Value==true))
+ if not transient then recoveryTarget,recoveryAt=nil,nil;STATE.TargetSuspended=nil;return false end
+ if recoveryTarget~=who then recoveryTarget,recoveryAt=who,tick();recordLog('Target','Waiting briefly for '..who.Name..' to return from a temporary state.')end
+ if tick()-recoveryAt>=10 then STATE.TargetSuspended=nil;return false end
+ STATE.TargetSuspended=true;STATE.NoTargetSince=nil
+ STATE.ScanStatus='Waiting for target to reappear';cleanupMovement()
+ return true
+end
+local kitMainBeforeRecovery,kitScanBeforeRecovery=mainLoop,scanServerPlayers
+local kitValidateBeforeRecovery=isTargetValid
+isTargetValid=function(who,...)
+ if STATE.TargetSuspended and who==STATE.Target then return false end
+ return kitValidateBeforeRecovery(who,...)
+end
+mainLoop=function()if waitingForKitTarget()then return end;return kitMainBeforeRecovery()end
+scanServerPlayers=function()if waitingForKitTarget()then return end;return kitScanBeforeRecovery()end
+-- Winter Soul target recovery END
+
 -- Winter Soul Kit post-kill policy BEGIN
 -- Requested differences: keep the original chase/attacks, search for 10 seconds after
 -- a confirmed target death, then use the original hop routine if no target appeared.

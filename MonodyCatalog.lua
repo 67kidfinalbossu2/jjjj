@@ -163,10 +163,45 @@ local esp={};for _,entry in ipairs(tabs.Esp.Controls)do
 end;tabs.Esp.Controls=esp
 local eo={Players=1,Style=2,['World markers']=3};local ei={};for i,e in ipairs(esp)do ei[e]=i end
 table.sort(esp,function(a,b)local x,y=eo[a.Section]or 4,eo[b.Section]or 4;return x==y and ei[a]<ei[b]or x<y end)
+table.insert(op.Controls,2,button('Show pose picker','dragon_pose','panel'))
+local passives=toggle('Auto V4','race_v4','enabled');passives.Section='Passives';tabs.PvP.Controls[#tabs.PvP.Controls+1]=passives
+local fury={toggle('Auto Dragon fury','dragon_fury','enabled'),slider('Fury travel speed','dragon_fury','speed',250,100,300,10),toggle('Fury fruit aura','dragon_fury','aura',true),button('Fury farming status','dragon_fury','status')}
+for _,entry in ipairs(fury)do entry.Section='NPC farming';tabs.PvP.Controls[#tabs.PvP.Controls+1]=entry end
+local boatWorkflow={choice('Boat model','boat_workflow','type',{'Dinghy','Sloop','Brigade','Grand Brigade','Miracle'}),choice('Boat route','boat_workflow','mode',{'Most populated safe zone','Selected player'}),button('Start boat run','boat_workflow','start'),button('Stop boat run','boat_workflow','stop'),button('Boat run status','boat_workflow','status')}
+for _,entry in ipairs(boatWorkflow)do entry.Section='Boat contact';tabs.PvP.Controls[#tabs.PvP.Controls+1]=entry end
+local boatClean={};for _,entry in ipairs(tabs.PvP.Controls)do if entry.Feature~='boat_push'or entry.Key=='target'then boatClean[#boatClean+1]=entry end end;tabs.PvP.Controls=boatClean
+for _,entry in ipairs(tabs.PvP.Controls)do
+ if entry.Section=='NPCs'then entry.Section='NPC farming'
+ elseif entry.Section=='Movement skills'then entry.Section='Movement'end
+end
+for _,category in ipairs({'Fruit','Melee','Sword','Gun'})do
+ local entry=toggle('Hide '..category:lower()..' model','equipment_visibility',category);entry.Section='Equipment visibility';tabs.Visuals.Controls[#tabs.Visuals.Controls+1]=entry
+end
+local visualGroups={dragon_visual='Fruit previews',fruit_visual='Fruit previews',boats='Boats',boat_size='Boats',boat_color='Boats',fruit_original='Fruit tools'}
+for _,tab in pairs(tabs)do
+ local counts,sections={},{}
+ for _,entry in ipairs(tab.Controls)do
+  entry.Section=visualGroups[entry.Feature]or entry.Section or'General'
+  if not counts[entry.Section]then sections[#sections+1]=entry.Section end
+  counts[entry.Section]=(counts[entry.Section]or 0)+1
+ end
+ local grouped,rank={},{}
+ for i,section in ipairs(sections)do
+  local group=section
+  if counts[section]==1 and #sections>1 then
+   group='General';local distance=math.huge
+   for j,other in ipairs(sections)do if counts[other]>1 and math.abs(j-i)<distance then group=other;distance=math.abs(j-i)end end
+  end
+  grouped[section]=group;if not rank[group]then rank[group]=i end
+ end
+ local position={};for i,entry in ipairs(tab.Controls)do entry.Section=grouped[entry.Section];position[entry]=i end
+ table.sort(tab.Controls,function(a,b)local x,y=rank[a.Section]or 0,rank[b.Section]or 0;return x==y and position[a]<position[b]or x<y end)
+end
 tabs.Developers={Id='Developers',Name='Developers',Icon='code',Controls={button('Copy UI Tool','developers','Copy UI Tool'),button('Dex','developers','Dex'),button('Cobalt','developers','Cobalt'),button('Infinite Yield','developers','Infinite Yield')}}
+for _,entry in ipairs(tabs.Developers.Controls)do entry.Section='Developer tools'end
 local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','AutoBountyGravity','Macro','Players','Streaming','TikiKaitun','Dungeon','Teleport','FFlags','Skins','Fruits','Shop','Visuals','WaifuAI','ScriptHub','Developers','Keybinds','HUD','Music','Config','Themes'}
 local ordered={};local seen={}
 for _,id in ipairs(order)do if tabs[id]then ordered[#ordered+1]=tabs[id];seen[id]=true end end
 for _,tab in ipairs(catalog)do if not seen[tab.Id]then ordered[#ordered+1]=tab end end
-table.insert(tabs.HUD.Controls,button('Restore game HUD','controls_hud','restore_game'))
+local restoreHUD=button('Restore game HUD','controls_hud','restore_game');restoreHUD.Section=tabs.HUD.Controls[#tabs.HUD.Controls].Section;table.insert(tabs.HUD.Controls,restoreHUD)
 return ordered

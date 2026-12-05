@@ -361,10 +361,50 @@ end
 -- ========================================================================
 -- 9. FLY SYSTEM
 -- ========================================================================
+local flyPart,flyHumanoid,flyOriginalStand,flyBoat,flyVelocity,flyAngular
+local flyNative={}
+local function releaseFlyTarget()
+    if MovementEngine.FlyBodyVelocity then MovementEngine.FlyBodyVelocity:Destroy();MovementEngine.FlyBodyVelocity=nil end
+    if MovementEngine.FlyBodyGyro then MovementEngine.FlyBodyGyro:Destroy();MovementEngine.FlyBodyGyro=nil end
+    if flyHumanoid and flyHumanoid.Parent then flyHumanoid.PlatformStand=flyOriginalStand end
+    for object,record in pairs(flyNative)do if object.Parent then pcall(function()object[record.Key]=record.Value end)end end;table.clear(flyNative)
+    if flyBoat and flyPart and flyPart.Parent then flyPart.AssemblyLinearVelocity=flyVelocity;flyPart.AssemblyAngularVelocity=flyAngular end
+    flyPart,flyHumanoid,flyOriginalStand,flyBoat=nil,nil,nil,nil
+end
+local function syncFlyTarget()
+    local char,hum,root=getCharacter()
+    if not char or not hum or not root or hum.Health<=0 then releaseFlyTarget();return false end
+    local part,boat,boatModel=root,false,nil;local seat=hum.SeatPart
+    if seat then
+        local boats=Workspace:FindFirstChild('Boats')
+        if not boats or not seat:IsA('VehicleSeat')or seat.Occupant~=hum or not seat:IsDescendantOf(boats)then releaseFlyTarget();return false end
+        local model=seat:FindFirstAncestorWhichIsA('Model');local parent=model and model.Parent
+        while parent and parent~=boats do if parent:IsA('Model')then model=parent end;parent=parent.Parent end
+        part=(model and model.PrimaryPart)or seat.AssemblyRootPart or seat;boat=true
+        boatModel=model
+    end
+    if part~=flyPart or hum~=flyHumanoid then
+        releaseFlyTarget();flyPart,flyHumanoid,flyBoat=part,hum,boat
+        flyOriginalStand=hum.PlatformStand;flyVelocity=part.AssemblyLinearVelocity;flyAngular=part.AssemblyAngularVelocity
+        if boatModel then for _,object in ipairs(boatModel:GetDescendants())do
+            local key,value
+            if object:IsA('BodyPosition')or object:IsA('BodyVelocity')then key,value='MaxForce',Vector3.zero
+            elseif object:IsA('BodyGyro')then key,value='MaxTorque',Vector3.zero
+            elseif object:IsA('AlignPosition')or object:IsA('AlignOrientation')then key,value='Enabled',false
+            elseif object:IsA('LinearVelocity')then key,value='MaxForce',0 end
+            if key then flyNative[object]={Key=key,Value=object[key]};object[key]=value end
+        end end
+        local mass=math.max(1,part.AssemblyMass or 1);local force=math.clamp(mass*200000,1e6,1e12)
+        local bv=Scope:New('BodyVelocity');bv.Name='DarlingFlyVelocity';bv.MaxForce=Vector3.new(force,force,force);bv.Velocity=Vector3.zero;bv.Parent=part;MovementEngine.FlyBodyVelocity=bv
+        local bg=Scope:New('BodyGyro');bg.Name='DarlingFlyGyro';bg.MaxTorque=Vector3.new(force,force,force);bg.P=10000*mass;bg.Parent=part;MovementEngine.FlyBodyGyro=bg
+        if boat then hum.PlatformStand=flyOriginalStand else hum.PlatformStand=true end
+    end
+    return true
+end
 local function updateFlyMovement()
     if not MovementEngine.FlyEnabled then return end
     local char, hum, hrp = getCharacter()
-    if not char or not hum or not hrp or hum.Health <= 0 then return end
+    if not syncFlyTarget()then return end
     if not MovementEngine.FlyBodyVelocity or not MovementEngine.FlyBodyGyro then return end
 
     local cam = Workspace.CurrentCamera
@@ -391,6 +431,10 @@ local function updateFlyMovement()
     if keys.Space then moveDir = moveDir + Vector3.new(0, 1, 0) end
     if keys.LeftShift then moveDir = moveDir - Vector3.new(0, 1, 0) end
 
+    if flyBoat and hum.SeatPart and moveDir.Magnitude<.01 then
+        local throttle=hum.SeatPart.ThrottleFloat or 0;local steer=hum.SeatPart.SteerFloat or 0
+        moveDir=camCF.LookVector*throttle+camCF.RightVector*steer
+    end
     local spd = MovementEngine.FlySpeed or 70
     if moveDir.Magnitude > 0 then
         MovementEngine.FlyBodyVelocity.Velocity = moveDir.Unit * spd
@@ -408,33 +452,7 @@ function MovementEngine.SetFly(enabled, speed)
     _G.DarlingX_FlySpeed = MovementEngine.FlySpeed
 
     if MovementEngine.FlyEnabled then
-        local char, hum, hrp = getCharacter()
-        if not char or not hum or not hrp then return end
-
-        local cam = Workspace.CurrentCamera
-
-        -- BodyVelocity
-        if not MovementEngine.FlyBodyVelocity or not MovementEngine.FlyBodyVelocity.Parent then
-            local bv = Scope:New("BodyVelocity")
-            bv.Name = "DarlingFlyVelocity"
-            bv.MaxForce = Vector3.new(1e6, 1e6, 1e6)
-            bv.Velocity = Vector3.new(0, 0, 0)
-            bv.Parent = hrp
-            MovementEngine.FlyBodyVelocity = bv
-        end
-
-        -- BodyGyro
-        if not MovementEngine.FlyBodyGyro or not MovementEngine.FlyBodyGyro.Parent then
-            local bg = Scope:New("BodyGyro")
-            bg.Name = "DarlingFlyGyro"
-            bg.MaxTorque = Vector3.new(1e6, 1e6, 1e6)
-            bg.P = 10000
-            if cam then bg.CFrame = cam.CFrame end
-            bg.Parent = hrp
-            MovementEngine.FlyBodyGyro = bg
-        end
-
-        hum.PlatformStand = true
+        syncFlyTarget()
 
         -- Input listeners
         if not MovementEngine.FlyInputBeganConn then
@@ -481,21 +499,7 @@ function MovementEngine.SetFly(enabled, speed)
         for k, _ in pairs(MovementEngine.FlyKeys) do
             MovementEngine.FlyKeys[k] = false
         end
-        if MovementEngine.FlyBodyVelocity then
-            pcall(function() MovementEngine.FlyBodyVelocity:Destroy() end)
-            MovementEngine.FlyBodyVelocity = nil
-        end
-        if MovementEngine.FlyBodyGyro then
-            pcall(function() MovementEngine.FlyBodyGyro:Destroy() end)
-            MovementEngine.FlyBodyGyro = nil
-        end
-
-        local char, hum, hrp = getCharacter()
-        if hum then
-            hum.PlatformStand = false
-            hum:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
-            hum:ChangeState(Enum.HumanoidStateType.Running)
-        end
+        releaseFlyTarget()
     end
 end
 
@@ -526,4 +530,5 @@ function MovementEngine.ResetAll()
     end)
 end
 
+Scope.Hooks[#Scope.Hooks+1]=releaseFlyTarget
 return MovementEngine

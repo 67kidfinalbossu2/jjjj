@@ -62,13 +62,29 @@ return function(runtime,window,config)
   window:_later(1,tick)
  end
  local function enabled(name,value)
+  if name=='dragon_fury'then local record=runtime.Modules['modules/pvp/dragon_fury.lua'];if record then record.Value.SetEnabled(value)end;return end
   local m=get(name)
   if name=='pain'then if value then m.Start()else m.Stop()end
   elseif name=='buddha'or name=='bounty'then if value then m.Start()else m.Stop()end
   else m.SetEnabled(value)end
   monitor(name,m,value)
  end
+ local function posePanel()
+  if not api.DragonList then
+   local m=get('dragon_pose')
+   api.DragonList=window:CreateFloatingList({Id='DragonPoses',Name='Dragon poses',Width=268,Height=448,Items=m.Names,Current=m.GetState().Pose,Callback=m.Select,Sliders={
+    {Name='Size',Min=10,Max=500,Step=1,Get=function()return window:ResolveControl('Dragon pose size'):Get()end,Set=function(n)window:ResolveControl('Dragon pose size'):Set(n)end},
+    {Name='Spin speed',Min=0,Max=5,Step=.1,Get=function()return window:ResolveControl('Dragon pose speed'):Get()end,Set=function(n)window:ResolveControl('Dragon pose speed'):Set(n)end},
+   }})
+  end
+  return api.DragonList
+ end
  local function stopOthers(name)
+  local boats=runtime.Modules and runtime.Modules['modules/pvp/boat_workflow.lua'];if boats and boats.Value.Active then boats.Value.Stop('Movement handed to '..name)end
+  local fly=runtime.Modules and runtime.Modules['modules/mobility/movement_engine.lua']
+  if fly then fly.Value.SetFly(false);local c=window:ResolveControl('Fly');if c then c:Set(false,true)end end
+  local fury=runtime.Modules and runtime.Modules['modules/pvp/dragon_fury.lua']
+  if fury and name~='dragon_fury'then fury.Value.SetEnabled(false);local c=window:ResolveControl('Auto Dragon fury');if c then c:Set(false,true)end end
   for _,entry in ipairs({{'modules/pvp/pulse_tracker.lua','Pulse tracker'},{'modules/pvp/tracker.lua','Combat Tracker'}})do
    local record=(runtime.Modules or {})[entry[1]]
    if record then
@@ -83,6 +99,11 @@ return function(runtime,window,config)
   movementOwner=name
  end
  if runtime.Globals then runtime.Globals.WinterSoulClaimMovement=function()
+  local boats=runtime.Modules and runtime.Modules['modules/pvp/boat_workflow.lua'];if boats and boats.Value.Active then boats.Value.Stop('Movement handed to another feature')end
+  local fly=runtime.Modules and runtime.Modules['modules/mobility/movement_engine.lua']
+  if fly then fly.Value.SetFly(false);local c=window:ResolveControl('Fly');if c then c:Set(false,true)end end
+  local fury=runtime.Modules and runtime.Modules['modules/pvp/dragon_fury.lua']
+  if fury then fury.Value.SetEnabled(false);local c=window:ResolveControl('Auto Dragon fury');if c then c:Set(false,true)end end
   if movementOwner then
    local previous=movementOwner;movementOwner=nil;enabled(previous,false)
    for _,control in ipairs(window.Controls)do if control.Options.FeatureOwner==previous and control.Options.FeatureKey=='enabled'then control:Set(false,true)end end
@@ -90,6 +111,9 @@ return function(runtime,window,config)
  end end
  function api:Reset()
   movementOwner=nil
+  for _,path in ipairs({'modules/pvp/boat_workflow.lua','modules/pvp/boat_push.lua','modules/pvp/dragon_fury.lua','modules/pvp/race_v4.lua','modules/visuals/equipment_visibility.lua'})do
+   local record=runtime.Modules and runtime.Modules[path];if record and record.Value.Destroy then pcall(record.Value.Destroy)end
+  end
   for name,m in pairs(modules)do
    if name=='bounty'or name=='buddha'or name=='pain'then if m.Stop then pcall(m.Stop)end
    elseif m.SetEnabled then pcall(m.SetEnabled,false)end
@@ -98,6 +122,44 @@ return function(runtime,window,config)
  end
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
+  if f=='race_v4'then runtime:Load('modules/pvp/race_v4.lua').SetEnabled(value);return end
+  if f=='equipment_visibility'then runtime:Load('modules/visuals/equipment_visibility.lua').Set(key,value);return end
+  if f=='dragon_fury'then
+   local m=runtime:Load('modules/pvp/dragon_fury.lua')
+   if key=='enabled'then
+    if value then
+     local ok,why=m.CanStart();assert(ok,why)
+     if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement()end
+     stopOthers('dragon_fury')
+     local fly=runtime.Modules['modules/mobility/movement_engine.lua'];if fly then fly.Value.SetFly(false);local c=window:ResolveControl('Fly');if c then c:Set(false,true)end end
+    end
+    m.OnStopped=function(message)local c=window:ResolveControl('Auto Dragon fury');if c then c:Set(false,true)end;window:SyncFeatureState('Auto Dragon fury',false);window:Notify('Dragon fury',message)end
+    m.SetEnabled(value)
+   elseif key=='speed'then m.SetSpeed(value)
+   elseif key=='aura'then m.SetAura(value)
+   elseif key=='status'then window:Notify('Dragon fury',m.Status..' · NPC defeats: '..m.Kills..' · Attack requests: '..m.Requests)end
+   return
+  end
+  if f=='dragon_pose'and key=='panel'then posePanel():SetVisible(true);return end
+  if f=='boat_workflow'then
+   local m=runtime:Load('modules/pvp/boat_workflow.lua')
+   m.OnStatus=function(text)
+    if window.Destroyed then return end
+    window:LogAutomation('boats','INFO',text)
+    if runtime.Globals.WinterSoulBoatStatus then runtime.Globals.WinterSoulBoatStatus(text)end
+    if not m.Active then window:Notify('Boat run',text)end
+   end
+   if key=='type'then m.BoatType=value
+   elseif key=='mode'then m.Mode=value
+   elseif key=='start'then
+    m.Target=window:ResolveControl('Boat target'):Get()
+    local ok,why=m.CanStart();assert(ok,why)
+    if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement()end
+    m.Start();window:Notify('Boat workflow',m.Status)
+   elseif key=='stop'then m.Stop()
+   elseif key=='status'then window:Notify('Boat workflow',m.Status..' · Confirmed zone exits: '..m.Completed)end
+   return
+  end
   if f=='gravity'then
    local m=get('gravity')
    m.AttachControl(window:ResolveControl('Gravity TP'),function(v)window:SyncFeatureState('Gravity TP',v)end)
@@ -271,15 +333,7 @@ return function(runtime,window,config)
     else m.Stop()end
    else enabled(f,value)end
    if f=='dragon_pose'then
-    if value and not self.DragonList then
-     local m=get('dragon_pose')
-     self.DragonList=window:CreateFloatingList({Id='DragonPoses',Name='Dragon poses',Width=268,Height=448,Items=m.Names,Current=m.GetState().Pose,Callback=m.Select,Sliders={
-      {Name='Size',Min=10,Max=500,Step=1,Get=function()return window:ResolveControl('Dragon pose size'):Get()end,Set=function(n)window:ResolveControl('Dragon pose size'):Set(n)end},
-      {Name='Spin speed',Min=0,Max=5,Step=.1,Get=function()return window:ResolveControl('Dragon pose speed'):Get()end,Set=function(n)window:ResolveControl('Dragon pose speed'):Set(n)end},
-     },OnClose=function()
-      local control=window:ResolveControl('Dragon pose');if control then control:Set(false)end
-     end})
-    end
+    if value then posePanel()end
     if self.DragonList then self.DragonList:SetVisible(value)end
    end
    return

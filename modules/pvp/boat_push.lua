@@ -19,9 +19,17 @@ local function prepare(name)
  local boat=seat:FindFirstAncestorWhichIsA('Model');local parent=boat and boat.Parent
  while parent and parent~=folder do if parent:IsA('Model')then boat=parent end;parent=parent.Parent end
  assert(boat and boat~=char,'Boat model unavailable.')
- local part=boat.PrimaryPart or seat
+ local part=boat.PrimaryPart or seat.AssemblyRootPart or seat
+ local contact,volume
+ for _,candidate in ipairs(boat:GetDescendants())do
+  if candidate:IsA('BasePart')and candidate~=seat and candidate.CanCollide==true then
+   local size=candidate.Size;local v=size.X*size.Y*size.Z
+   if not volume or v>volume then contact,volume=candidate,v end
+  end
+ end
+ contact=contact or part
  assert((root.Position-own.Position).Magnitude<=300,'Move your boat within 300 studs of the selected player.')
- return {Boat=boat,Part=part,Seat=seat,Humanoid=hum,Target=root,TargetHumanoid=enemy,Pivot=boat:GetPivot(),Velocity=part.AssemblyLinearVelocity,Angular=part.AssemblyAngularVelocity}
+ return {Boat=boat,Part=part,Contact=contact,Seat=seat,Humanoid=hum,Target=root,TargetHumanoid=enemy,Pivot=boat:GetPivot(),Velocity=part.AssemblyLinearVelocity,Angular=part.AssemblyAngularVelocity,Collision=contact.CanCollide,Group=contact.CollisionGroup,TargetStart=root.Position}
 end
 function api.CanRun(name)local ok,result=pcall(prepare,name);return ok,ok and nil or tostring(result)end
 function api.Stop()
@@ -30,9 +38,11 @@ function api.Stop()
  if item.Link then item.Link:Disconnect()end
  pcall(function()
   item.Part.AssemblyLinearVelocity=item.Velocity;item.Part.AssemblyAngularVelocity=item.Angular
+  item.Contact.CanCollide=item.Collision;item.Contact.CollisionGroup=item.Group
   if item.Seat.Occupant==item.Humanoid then item.Boat:PivotTo(item.Pivot)end
  end)
- api.Status='Boat contact finished; server physics determine the result'
+ local moved=(item.Target.Position-item.TargetStart).Magnitude
+ api.Status=moved>=8 and('Contact finished; target moved '..math.floor(moved)..' studs')or'No target movement observed; the server may reject boat contact'
 end
 function api.Run(name,power)
  assert(not api.Active,'A boat contact attempt is already running.')
@@ -48,12 +58,23 @@ function api.Run(name,power)
  local direction=away.Unit
  operation=item;api.Active=true;api.Status='Boat contact active';item.Started=os.clock()
  local ok,why=pcall(function()
-  item.Boat:PivotTo(CFrame.lookAt(point-direction*5-Vector3.new(0,2,0),point+direction))
+  item.Contact.CanCollide=true;item.Contact.CollisionGroup='Default'
+  local reach=math.max(4,item.Contact.Size.Z*.5+3)
+  local function place(position)
+   -- Align the actual colliding hull, not a potentially offset/invisible model pivot.
+   local desired=CFrame.lookAt(position,position+direction)
+   item.Boat:PivotTo(desired*item.Contact.CFrame:Inverse()*item.Boat:GetPivot())
+  end
+  place(point-direction*reach)
   item.Part:ApplyImpulse((direction*power+Vector3.new(0,20,0))*math.max(1,item.Part.AssemblyMass))
-  item.Link=Scope:Connect(RunService.Heartbeat,function()
-   if not item.Part.Parent or not item.Target.Parent or item.Seat.Occupant~=item.Humanoid or item.TargetHumanoid.Health<=0 or os.clock()-item.Started>=.55 then api.Stop();return end
+  item.Link=Scope:Connect(RunService.Heartbeat,function(dt)
+   if not item.Part.Parent or not item.Contact.Parent or not item.Target.Parent or item.Seat.Occupant~=item.Humanoid or item.TargetHumanoid.Health<=0 or os.clock()-item.Started>=1.5 then api.Stop();return end
+   local age=os.clock()-item.Started
+   local progress=(age% .5)/.5
+   local start=item.Target.Position-direction*reach
+   place(start+direction*(reach*2*progress))
    item.Part.AssemblyLinearVelocity=direction*power+Vector3.new(0,20,0)
-   item.Part.AssemblyAngularVelocity=Vector3.new(0,60,0)
+   item.Part.AssemblyAngularVelocity=Vector3.zero
   end)
  end)
  if not ok then api.Stop();error(why,0)end

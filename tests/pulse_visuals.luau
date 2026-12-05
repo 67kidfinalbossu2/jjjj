@@ -28,7 +28,9 @@ local w=rt:Run(fs.readFile('Monody.lua'))(rt:Run(fs.readFile('WinterSoul.lua')),
 end);e.advance(3.2)
 assert(next(bridge.Modules)==nil,'New features must remain lazy')
 local pvp;for _,tab in ipairs(catalog)do if tab.Id=='PvP'then pvp=tab end;for _,item in ipairs(tab.Controls)do assert(item.Name~='V4 visual HUD')end end
-assert(pvp.Controls[1].Name=='NPC Magnet'and pvp.Controls[2].Name=='Pulse tracker')
+assert(pvp.Controls[1].Name=='NPC Magnet')
+local pulseOrder,attackOrder;for i,c in ipairs(pvp.Controls)do if c.Name=='Pulse tracker'then pulseOrder=i elseif c.Name=='Fast Attack'then attackOrder=i end end
+assert(pulseOrder and pulseOrder<attackOrder,'Tracking must precede attack controls after grouping NPC farming')
 local toggle=w:ResolveControl('Pulse tracker');toggle:Set(true)
 local pulse=bridge.Modules['modules/pvp/pulse_tracker.lua'].Value
 local signal=rt.Services.RunService.Stepped

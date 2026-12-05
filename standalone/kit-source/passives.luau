@@ -1,9 +1,8 @@
-local v4Last = -math.huge
-local v4AwaitingUntil,v4Character=0,nil
+local v4Last = 0
 local function tryActivateV4()
 if not Settings.AutoV4 then return false end
 local now = tick()
-if now - v4Last < .75 then return false end
+if now - v4Last < 2 then return false end
 local char = LocalPlayer.Character
 if not char then return false end
 local energy = char:FindFirstChild("RaceEnergy")
@@ -12,7 +11,7 @@ local trans = char:FindFirstChild("RaceTransformed")
 if trans and trans.Value == true then return false end
 v4Last = now
 pcall(function() if CommE then CommE:FireServer("ActivateAwakening", true) end end)
-if not CommE and UserInputService.TouchEnabled~=true then
+if UserInputService.TouchEnabled~=true then
 pcall(function()
 VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Y, false, game)
 task.wait(0.05)
@@ -118,37 +117,35 @@ return ok
 end
 local previousV4Activation=tryActivateV4
 tryActivateV4=function()
-if not STATE.Running or not Settings.AutoV4 then STATE.V4Status='Off';return false end
+if not Settings.AutoV4 then return false end
 local char=LocalPlayer.Character
 local hum=char and char:FindFirstChildOfClass('Humanoid')
 local energy=char and char:FindFirstChild('RaceEnergy')
 local transformed=char and char:FindFirstChild('RaceTransformed')
-if not hum or hum.Health<=0 then STATE.V4Status='Waiting for character';return false end
-if not energy or(tonumber(energy.Value)or 0)<1 then STATE.V4Status='Waiting for full charge';return false end
-if transformed and transformed.Value==true then v4AwaitingUntil=0;STATE.V4Status='V4 active';return false end
-if char~=v4Character then v4Character=char;v4AwaitingUntil=0;v4Last=-math.huge end
-if tick()<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
-if tick()-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
-local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
-if char:GetAttribute('Busy')==true or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then STATE.V4Status='Waiting for current action to release';return false end
-STATE.V4PriorityUntil=tick()+.25
+if not hum or hum.Health<=0 or not energy or(tonumber(energy.Value)or 0)<1 or(transformed and transformed.Value==true)then return false end
+if tick()-v4Last<2 then return false end
 local events=ReplicatedStorage:FindFirstChild('Events')
 local activation=events and events:FindFirstChild('ActivateRaceV4')
 if activation and activation:IsA('BindableEvent')then
-v4Last=tick();v4AwaitingUntil=tick()+6
+v4Last=tick()
 local ok,reason=pcall(function()activation:Fire()end)
-STATE.V4Status=ok and'Request sent'or'Activation failed'
 recordLog('V4',ok and'Native V4 activation requested.'or('V4 activation failed: '..tostring(reason)))
 return ok
 end
-local ok=previousV4Activation()
-if ok then v4AwaitingUntil=tick()+6 end
-return ok
+return previousV4Activation()
+end
+local originalV4Request=tryActivateV4
+tryActivateV4=function()
+if not STATE.Running then STATE.V4Status='Off';return false end
+local requested=originalV4Request()
+if requested then STATE.V4PriorityUntil=tick()+.25;STATE.V4Status='Activation requested'
+else STATE.V4Status='Waiting for charge or original retry interval'end
+return requested
 end
 local v3Gate=WinterSoulV3Gate or{NextAt=0}
 local function tryActivateV3()
 if not STATE.Running or not Settings.AutoV3 or not inCombat()then return false end
-if(STATE.V4PriorityUntil or 0)>tick()or tick()<v4AwaitingUntil then return false end
+if(STATE.V4PriorityUntil or 0)>tick()then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 or hum.Sit then return false end
 local transformed=char:FindFirstChild('RaceTransformed');local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')

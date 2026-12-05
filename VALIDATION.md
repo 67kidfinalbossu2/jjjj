@@ -2,9 +2,9 @@
 
 ## Current local checks
 
-- 43 Luau suites pass. All 101 production Lua sources compile.
+- 47 Luau suites pass. All 105 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
-- `cinematic_intro.luau`: supplied 638-slot/60fps clip timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
+- `cinematic_intro.luau`: supplied 265-frame/29fps MOV timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
 - `gravity_restart.luau` (supersedes the former keyboard-sequence fixture): exact supplied native activation/exit payloads, replicated InFlight exit, ignored-stop retries, outstanding-call coalescing, four-second recovery, manual player/island destinations, late responses after Off, mastery/native-remote preflight, error rollback and cleanup.
 - `gravity_bounty.luau`: adjacent tabs, lazy/no-second-GUI embedding, native transfer-to-combat, equip-created native values/remotes, Gravity-only predictive orbit tracking, disappearance/detachment/reappearance and grace expiration, separate logs, death exclusion, nearby reacquisition, invalid preflight, movement ownership, V4 charge/immediate request/coalescing/transformation/off, fresh hop payloads and UI/session restoration, and reset/unload.
@@ -73,3 +73,24 @@ Additional regression coverage:
 - `fruit_preferences.luau`: coalesced writes, per-user restoration, intro ordering, Remember Off and reset. `original_fruits.luau` also validates restored overrides reset to the fresh real baseline and destroyed panels release theme bindings.
 - `boat_contact.luau`: valid driver/boat ownership, unavailable target/seat rejection, bounded impulse and lifetime, target isolation, restore on timeout/unload.
 - `gravity_attack_gates.luau`: stop, 95-second delay and restart retain the target instead of immediately expiring its old timer.
+
+## Native V4, transient targets and boat workflow — 2026-12-05
+
+- PvP adds **Auto V4**, watching native charge/transformation values and using ActivateRaceV4 with the supplied CommE fallback. Kit's two original V4 request blocks are restored byte-for-byte, including its two-second gate and desktop fallback. Original attack packets, movement/tween, retreat and hop spans remain protected.
+- Kit retains a living target for up to ten seconds through missing character/root/TempSafeZone states, pauses attacks during that transient interval, then resumes on return. This is an explicit wrapper around its original hunt/scan functions. A missing root is not recorded as a kill. Confirmed deaths and normal validation still use the original behavior.
+- Gravity adapts RJR's confirmed-current-engagement zone exception and friendly arena exclusion, plus its temporary-state grace. The exception requires the same target/own characters, local combat, and nearby target combat or observed health loss; merely seeing the combat HUD is insufficient. Disabled PvP and spawn protection remain exclusions. Native Gravity transport is unchanged.
+- Dragon pose/target pickers hide independently of the active effect or chosen username. **Show pose picker** and **Dragon target** reopen the existing panels.
+- PvP **Auto Dragon fury** selects living NPCs, equips Dragon, uses segmented tweens/close-range TP, optional NPC-only fruit aura requests, next-target selection and a no-damage watchdog. It does not edit fury values or count requests as damage. Real fury gain requires live validation.
+- Fly switches its movers between the character and a piloted boat. Native boat buoyancy/steering movers are temporarily neutralized and restored on exit/Off/unload. The driver stays seated; leaving the driver seat resumes character flight.
+- Visuals has four local category switches for fruit/melee/sword/gun models, including recognized back models. Parts/effects are hidden reversibly, Tools and welds remain intact, and the latest native visual values are restored.
+- Reorganized sections are contiguous, isolated single-control sections merge into nearby groups, and NPC farming stays near the top of PvP.
+
+### Boat run
+
+Darling's supplied Downloads/message.txt was reviewed as a reference. The old hull-contact buttons are replaced by **Boat model**, **Boat route**, **Boat target**, **Start boat run**, **Stop boat run** and **Boat run status**. A live, event-driven status paragraph appears in PvP.
+
+A run reaches the nearest loaded compatible dealer, requests the selected boat once, boards its driver seat, selects the most populated detected live safe zone (or your selected player), aligns free passenger seats under candidates and waits for observed seat attachment. Available seats can collect several confirmed passengers before one finite trip outside the zone. Completion counts observed player positions outside live zones, not CFrame requests. A sitting flag alone is not accepted as attachment. Stop/reset/unload cancel movement and restore owned boat collision/buoyancy modifiers. Existing piloted/owned boats can be reused. Purchases use the supplied native Dinghy/Miracle or team-specific Sloop/Brigade/GrandBrigade IDs. No purchase or route starts from merely loading saved settings.
+
+The upstream Rayfield loader, extreme void coordinates, direct writes to another player's root and automatic bounty activation are excluded. Bounty stays manual for this stage, as requested. Passenger attachment and transport replication depend on the live game/executor; local fixtures cannot establish that they will succeed in Roblox.
+
+Verification: 47 local Luau suites, 105 production Lua sources compiled, all source-preservation checks. New fixtures cover charge/retries/off, hidden-model restoration, boat/character flight and native buoyancy restoration, picker independence, NPC farming/cancellation, dealer/purchase/boarding, density selection, one/two passenger handshakes, observed exits, rejected sitting-only captures and cancelled delayed purchases. Kit's production-only transient tests complement its original normal-combat trace comparison. Gravity checks current-engagement zone entry/reset and friendly arena exclusion.

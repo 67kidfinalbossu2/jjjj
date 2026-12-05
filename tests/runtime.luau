@@ -81,6 +81,7 @@ function Runtime.new(options)
     end
     function methods:GetPivot()return self.PrimaryPart and self.PrimaryPart.CFrame or env.CFrame.new()end
     function methods:PivotTo(cf)
+        if self._properties.PivotTo then return self._properties.PivotTo(self,cf)end
         local delta=cf*self:GetPivot():Inverse()
         for _,part in ipairs(self:GetDescendants())do if part:IsA('BasePart')then part.CFrame=delta*part.CFrame end end
     end
@@ -98,7 +99,7 @@ function Runtime.new(options)
     methods.FindFirstAncestorOfClass=methods.FindFirstAncestorWhichIsA
     function methods:IsA(class)
         if class=='ValueBase' then return ({BoolValue=true,IntValue=true,NumberValue=true,StringValue=true,ObjectValue=true,Vector3Value=true,CFrameValue=true,Color3Value=true})[self.ClassName]or false end
-        if class=='BasePart' then return ({Part=true,MeshPart=true,UnionOperation=true,TrussPart=true,WedgePart=true,CornerWedgePart=true})[self.ClassName] or false end
+        if class=='BasePart' then return ({Part=true,MeshPart=true,UnionOperation=true,TrussPart=true,WedgePart=true,CornerWedgePart=true,Seat=true,VehicleSeat=true})[self.ClassName] or false end
         if class=='LuaSourceContainer'then return self.ClassName=='LocalScript'or self.ClassName=='Script'or self.ClassName=='ModuleScript'end
         if class=='JointInstance'then return self.ClassName=='Weld'or self.ClassName=='Motor6D'end
         if class=='Constraint'then return self.ClassName=='WeldConstraint'end

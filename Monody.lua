@@ -243,6 +243,10 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     end
                     w:_later(.5,refresh)
                 end
+                if tab.Id=='PvP'then
+                    local boatStatus=page:CreateParagraph({Name='Boat run',Content='Ready · Choose a boat, then Start boat run.'})
+                    if runtime and runtime.Globals then runtime.Globals.WinterSoulBoatStatus=function(text)boatStatus:Set(text)end end
+                end
                 local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty',AutoBountyGravity='gravity_bounty'}
                 if logChannels[tab.Id]then page:CreateAutomationLog({Channel=logChannels[tab.Id]})end
                 if tab.Id=='Music'then page:CreateMusicVisualizer(runtime and runtime:Music().Sound or nil)end

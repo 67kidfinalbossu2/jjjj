@@ -480,7 +480,9 @@ local char=who.Character;local hum=char and char:FindFirstChildOfClass('Humanoid
 if hum and hum.Health<=0 then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
 local ok,valid=pcall(isTargetValid,who,Settings.MaxDist+500)
 if ok and valid then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
+local temporary=char and char:FindFirstChild('TempSafeZone')
 local unavailable=not char or not char.Parent or not char:FindFirstChild('HumanoidRootPart')or not hum
+    or(temporary and(not temporary:IsA('BoolValue')or temporary.Value==true))
 if not unavailable then STATE.TargetSuspended=nil;STATE.TargetMissingAt=nil;return false end
 STATE.TargetMissingAt=STATE.TargetMissingAt or tick()
 if tick()-STATE.TargetMissingAt>=10 then STATE.TargetSuspended=nil;return false end
@@ -3085,10 +3087,32 @@ function Adapter:Protection(player)
         end
     end
 end
+-- RJR's current-engagement exception: nearby damage/target combat must confirm it.
+-- Changing either character or ending local combat invalidates the exception.
+function Adapter:Engaged(player)
+    if not player or player~=self.WatchedPlayer then return false end
+    local char=player.Character;local own,root,hum=self:Character()
+    local enemy=char and char:FindFirstChildOfClass('Humanoid');local targetRoot=char and char:FindFirstChild('HumanoidRootPart')
+    local fight=self.Engagement
+    if not fight or fight.Player~=player or fight.Character~=char or fight.Own~=own then
+        fight={Player=player,Character=char,Own=own};self.Engagement=fight
+    end
+    if not hum or not enemy or hum.Health<=0 or enemy.Health<=0 or not self:InCombat()then fight.Engaged=false
+    elseif root and targetRoot and(root.Position-targetRoot.Position).Magnitude<=150 then
+        if char:GetAttribute('InCombat')==true or(fight.Health and enemy.Health<fight.Health)or(fight.OwnHealth and hum.Health<fight.OwnHealth)then fight.Engaged=true end
+    end
+    fight.Health=enemy and enemy.Health;fight.OwnHealth=hum and hum.Health
+    return fight.Engaged==true
+end
 function Adapter:Target(player)
     if not player or player == self.Player or not player.Parent then return nil,'Unavailable'end
     if self.Defeated[player.UserId]then return nil,'Defeated'end
-    local protection=self:Protection(player);if protection then return nil,protection end
+    local session=player:FindFirstChild('PvpSessionComponent',true)
+        or(player.Character and player.Character:FindFirstChild('PvpSessionComponent',true))
+    local arena=session and session:FindFirstChild('pvpArenaPointer')
+    if arena and arena.Value~=nil then return nil,'Arena'end
+    local protection=self:Protection(player)
+    if protection and not(protection=='SafeZone'and self:Engaged(player))then return nil,protection end
     local c = self.Settings
     local char = player.Character
     local root = char and char:FindFirstChild('HumanoidRootPart')
@@ -3133,13 +3157,14 @@ end
 
 function Adapter:ScanSummary()
     local scan=self.LastScan or{};local parts={}
-    for _,entry in ipairs({{'SafeZone','safe zone'},{'PvPDisabled','PvP disabled'},{'SpawnProtection','spawn protection'},{'Ally','allies'},{'BountyFilter','below bounty filter'},{'LevelFilter','below level filter'},{'DistanceFilter','out of range'},{'Defeated','defeated'},{'Skipped','temporarily skipped'},{'Unavailable','character unavailable'}})do
+    for _,entry in ipairs({{'Arena','friendly PvP arena'},{'SafeZone','safe zone'},{'PvPDisabled','PvP disabled'},{'SpawnProtection','spawn protection'},{'Ally','allies'},{'BountyFilter','below bounty filter'},{'LevelFilter','below level filter'},{'DistanceFilter','out of range'},{'Defeated','defeated'},{'Skipped','temporarily skipped'},{'Unavailable','character unavailable'}})do
         if(scan[entry[1]]or 0)>0 then parts[#parts+1]=scan[entry[1]]..' '..entry[2]end
     end
     return #parts>0 and table.concat(parts,' · ')or'No eligible player found'
 end
 function Adapter:WatchTarget(id)
     local player=id and self.S.Players:GetPlayerByUserId(id)
+    if player~=self.WatchedPlayer then self.WatchedPlayer=player;self.Engagement=nil end
     local char=player and player.Character
     local hum=char and char:FindFirstChildOfClass('Humanoid')
     if hum~=self.WatchedHumanoid then
@@ -3175,6 +3200,10 @@ function Adapter:Read(targetId)
     local target,why
     local localProtection=self:Protection(self.Player)
     if targetId then target,why=self:Target(self.S.Players:GetPlayerByUserId(targetId))end
+    if target then
+        local engaged=self:Engaged(target.Player)
+        if localProtection=='SafeZone'and engaged then localProtection=nil end
+    end
     return {OwnToken = char, Alive = hum ~= nil and hum.Health > 0 and root ~= nil,
         HealthFraction = hum and hum.Health / math.max(1, hum.MaxHealth) or 0,
         Gravity = gravity, Equipped = equipped, FCooldown = self:Cooldown(gravity, 'F'),

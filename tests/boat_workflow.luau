@@ -1,0 +1,62 @@
+local Runtime=require('./runtime');local fs,luau=require('@lune/fs'),require('@lune/luau')
+local rt=Runtime.new();local e=rt.Env;local S=rt.Services;local me=S.Players.LocalPlayer
+local function obj(class,name,parent)local o=e.Instance.new(class,parent);o.Name=name;return o end
+local function character(player,x)
+ local c=obj('Model',player.Name,S.Workspace);player.Character=c
+ local h=obj('Humanoid','Humanoid',c);h.Health=100;local r=obj('Part','HumanoidRootPart',c);r.CFrame=e.CFrame.new(x,20,0);return c,h,r
+end
+local _,hum,root=character(me,0);local npcs=obj('Folder','NPCs',S.Workspace)
+local vendor=obj('Model','Boat Dealer',npcs);local vendorRoot=obj('Part','HumanoidRootPart',vendor);vendorRoot.CFrame=e.CFrame.new(5,20,0)
+local boats=obj('Folder','Boats',S.Workspace);local origin=obj('Folder','_WorldOrigin',S.Workspace);local zones=obj('Folder','SafeZones',origin)
+local crowded=obj('Part','Crowded',zones);crowded.CFrame=e.CFrame.new(500,20,0);crowded.Size=e.Vector3.new(100,100,100)
+local empty=obj('Part','Less populated',zones);empty.CFrame=e.CFrame.new(100,20,0);empty.Size=e.Vector3.new(60,60,60)
+local target=obj('Player','Alpha',S.Players);local _,targetHum,targetRoot=character(target,500)
+local beta=obj('Player','Beta',S.Players);local _,betaHum,betaRoot=character(beta,510)
+local near=obj('Player','Nearby',S.Players);character(near,100)
+S.Players.GetPlayers=function()return {me,near,target,beta}end
+local ship,hull,driver,passenger,buoyancy;local purchases=0
+local remotes=obj('Folder','Remotes',S.ReplicatedStorage);local comm=obj('RemoteFunction','CommF_',remotes)
+comm.InvokeServer=function(_,command,kind)
+ assert(command=='BuyBoat'and kind=='Dinghy');purchases+=1
+ ship=obj('Model','Dinghy',boats);ship:SetAttribute('Owner',me.UserId)
+ hull=obj('Part','Hull',ship);hull.CFrame=e.CFrame.new(10,20,0);hull.CanCollide=true;hull.AssemblyLinearVelocity=e.Vector3.zero;hull.AssemblyAngularVelocity=e.Vector3.zero;ship.PrimaryPart=hull
+ driver=obj('VehicleSeat','Driver',ship);driver.CFrame=hull.CFrame
+ passenger=obj('Seat','Passenger',ship);passenger.CFrame=hull.CFrame*e.CFrame.new(0,0,-6);passenger.CanCollide=true;passenger.CanTouch=true;passenger.CollisionGroup='Boats'
+ buoyancy=obj('BodyPosition','Buoyancy',hull);buoyancy.MaxForce=e.Vector3.new(0,100000,0)
+ driver.Sit=function(_,h)driver.Occupant=h;h.SeatPart=driver;h.Sit=true end
+ ship.PivotTo=function(_,cf)
+  local delta=cf*hull.CFrame:Inverse()
+  for _,part in ipairs(ship:GetDescendants())do if part:IsA('BasePart')then part.CFrame=delta*part.CFrame end end
+  if hum.SeatPart==driver then root.CFrame=driver.CFrame end
+  if targetHum.SeatPart==passenger then targetRoot.CFrame=passenger.CFrame end
+  if betaHum.SeatPart and betaHum.SeatPart:IsDescendantOf(ship)then betaRoot.CFrame=betaHum.SeatPart.CFrame end
+ end
+ return true
+end
+local scope=rt:Run(fs.readFile('Scope.lua')).new();local env=table.clone(e);env.Scope=scope
+local api=luau.load(fs.readFile('modules/pvp/boat_workflow.lua'),{environment=env})()
+local function step(n)for _=1,n do e.advance(.1);S.RunService.Heartbeat:Fire(.1)end end
+assert(api.CanStart());api.Start();step(6);assert(purchases==1 and hum.SeatPart==driver)
+step(30);assert(api.Active and api.Status:find('Alpha',1,true),'The populated zone must win over the nearer sparse zone: '..api.Status)
+assert(api.Completed==0 and targetRoot.Position==e.Vector3.new(500,20,0),'No zone exit may be claimed without a passenger handshake')
+targetHum.SeatPart=passenger;passenger.Occupant=targetHum
+step(40);assert(not api.Active and api.Completed==1,api.Status..' target='..tostring(targetRoot.Position)..' seat='..tostring(passenger.Position))
+assert((targetRoot.Position-crowded.Position).Magnitude>50 and buoyancy.MaxForce==e.Vector3.new(0,100000,0)and hull.CanCollide)
+assert(purchases==1 and passenger.CollisionGroup=='Boats')
+api.Start();api.Stop();local before=hull.CFrame;step(3);assert(hull.CFrame==before and not api.Active)
+targetHum.SeatPart=nil;targetHum.Sit=true;passenger.Occupant=nil;targetRoot.CFrame=e.CFrame.new(500,20,0)
+api.Start();step(200)
+assert(api.Completed==0 and targetRoot.Position==e.Vector3.new(500,20,0),'Sit alone is not a boat attachment; failed captures must never report success or move the target')
+api.Stop();targetHum.Sit=false
+local second=obj('Seat','Passenger2',ship);second.CFrame=passenger.CFrame*e.CFrame.new(0,0,-6);second.CanCollide=true;second.CanTouch=true;second.CollisionGroup='Boats'
+api.Start();step(35);targetHum.SeatPart=passenger;passenger.Occupant=targetHum
+step(6);assert(api.Status:find('Beta',1,true),api.Status)
+betaHum.SeatPart=second;second.Occupant=betaHum
+step(40);assert(not api.Active and api.Completed==2,api.Status)
+api.Stop();ship.Parent=nil;hum.SeatPart=nil;root.CFrame=vendorRoot.CFrame
+targetHum.SeatPart=nil;targetRoot.CFrame=e.CFrame.new(500,20,0)
+comm.InvokeServer=function()purchases+=1;e.task.wait(2);return true end
+api.Start();step(2);local ready,why=api.CanStart();assert(not ready and why:find('pending',1,true))
+api.Stop();step(30);assert(not api.Active and purchases==2,'Cancelled delayed purchases must not resume movement or repeat the purchase')
+scope:Destroy();assert(not api.Active)
+print('PASS nearest dealer, exactly-once purchase, driver boarding, densest safe zone, seat handshake, observed zone exit, restore and cancellation; no bounty activation')

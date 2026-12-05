@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "859e06a2530ba7ec09d74cec8b422cfa7eb0354b58cc25080dae2a6eb36a847e",
+    "moduleSha256": "1027daa6baba68762030cab356569c3bd242910a1fcfc8776d833c59db8c3581",
     "originalCoreSha256": "0328642431330fa493cb7049761df4122f9f62df7052ec8df0e43d35a8da79d8",
     "build": "standalone/kit-source/build.py",
     "restoration": "Exact supplied hunt, target checks, movement, attacks, retreat, scan and hop. Winter adapts ownership, queue destination and optional passive lifecycle only; seven original algorithm spans are byte checked and a side-by-side gameplay trace is compared.",
@@ -98,6 +98,10 @@
       "Melee interval 0.25 seconds, applied after loading older profiles",
       "Ten-second no-target search after confirmed target death, cancelled by a new eligible target",
       "Separate editable travel/approach/close-range speed and horizontal target-range controls"
+    ],
+    "currentAdapters": [
+      "Original V4 request blocks restored byte-for-byte, retaining owned event watchers and running-only activation.",
+      "Ten-second transient target recovery around original hunt/scan functions; original attack packets/tween spans unchanged."
     ]
   },
   "fruit_storage": {
@@ -162,7 +166,7 @@
     "integration": "Transcoded every source video frame into full-resolution two-row JPEG sheets and soundtrack to MP3 for executor asset registration. Supplied Winter Soul / by Darling branding retained; white Skip; no loading UI; all Winter controls hidden until completion/skip."
   },
   "gravity_bounty": {
-    "moduleSha256": "d2cfe83f398cc08c62f0b104fec63c75f4f16060a3656647164be7381f3c404b",
+    "moduleSha256": "ed8e498ac982b3ab4b2aa718a6787ea10650211231da0130d3874d309c30d464",
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4. Saved Auto Ken and team preference; team-first, cancellable character/tool readiness startup with coalesced requests and a 20-second bound.",
     "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb",
@@ -191,5 +195,11 @@
     "bytes": 109757,
     "path": "tools/CopyUITool.lua",
     "preservation": "Unmodified supplied file. Explicit launch only."
+  },
+  "boat_workflow": {
+    "reference": "User-supplied Downloads/message.txt",
+    "referenceSHA256": "8e43af8424b945e00fd6211d3772206aa66ac934fef83267f48f1618ed0d6cf3",
+    "moduleSha256": "b5d1b0eafa071a185040c3126987e0fe6df33a23b5c231fd5bf13b6750d84f57",
+    "adaptation": "Native BuyBoat command IDs, piloted boat selection, passenger-seat alignment and confirmed attachment; finite zone exit and observed movement, cancellation/restoration. Original external UI, void coordinates and direct target writes excluded."
   }
 }
