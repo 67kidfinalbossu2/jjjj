@@ -186,6 +186,16 @@ function Window:SetTheme(theme)
     safe(self.Options.OnThemeChanged,theme)
     self:_queueConfigSave()
 end
+function Window:_finishEntrance()
+    self.EntrancePending=false
+    if self.Destroyed then return end
+    self.Gui.Enabled=true
+    self.Main.Visible=not self.Minimized
+    self.Main.GroupTransparency=self.Minimized and 1 or 0
+    self.MainScale.Scale=self.LayoutScale or 1
+    self.Intro.Visible=false
+    if self.Blur then self:_tween(self.Blur,{Size=self.Minimized and 0 or(self.Options.BackgroundBlur or 8)},.3)end
+end
 function Window:SetStartupAnimation(enabled)
     self.StartupAnimationEnabled=enabled==true
     local selector=self.FlagMap.StartupAnimation
@@ -200,6 +210,7 @@ function Window:SetStartupAnimation(enabled)
         self.Intro.Visible=false
         self.Main.GroupTransparency=self.Minimized and 1 or 0
         self.MainScale.Scale=self.LayoutScale or 1
+        self:_finishEntrance()
     end
     self:_queueConfigSave()
 end
@@ -207,12 +218,13 @@ function Window:SetReducedMotion(enabled)
     self:_queueConfigSave()
     self.ReducedMotion=enabled==true
     local selector=self.FlagMap.Motion;if selector and selector:Get()==self.ReducedMotion then selector:Set(not self.ReducedMotion,true)end
-    if self.ReducedMotion and self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil;self.Main.GroupTransparency=self.Minimized and 1 or 0 end
+    if self.ReducedMotion and self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil;self:_finishEntrance()end
     if self.ReducedMotion then for o,t in pairs(self.Tweens) do t:Cancel();for k,v in pairs(self.TweenGoals[o] or {}) do o[k]=v end;self.Tweens[o]=nil;self.TweenGoals[o]=nil end end
     if self.ReducedMotion and self.Intro and self.Intro.Visible then
         self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false
         self.Main.GroupTransparency=self.Minimized and 1 or 0;self.MainScale.Scale=self.LayoutScale or 1
     end
+    if self.ReducedMotion and self.EntrancePending then self:_finishEntrance()end
     self:_refreshSnowfall()
 end
 function Window:SetSnowflakes(value)
@@ -322,32 +334,35 @@ function Window:Notify(title,description)
 end
 function Window:ReplayEntrance()
     if self.Destroyed or self.Minimized then return end
+    self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
     if self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil end
-    if self.StartupAnimationEnabled==false then self.Intro.Visible=false;self.Main.GroupTransparency=0;self.MainScale.Scale=self.LayoutScale or 1;return end
-    if self.Options.IntroFactory and not self.ReducedMotion then
-        self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
-        self.Intro.Visible=false;self.Main.GroupTransparency=0
+    if self.StartupAnimationEnabled==false or self.ReducedMotion then self:_finishEntrance();return end
+    self.EntrancePending=true;self.Main.Visible=false
+    if self.Blur then self.Blur.Size=0 end
+    if self.Options.IntroFactory then
+        -- The supplied clip owns a separate ScreenGui. Keep every Winter control hidden.
+        self.Gui.Enabled=false;self.Intro.Visible=false;self.Main.GroupTransparency=1
+        local completed=false
         local ok,result=pcall(self.Options.IntroFactory,self,function()
-            if self.Destroyed or self.Minimized or self.EntranceVersion~=version then return end
-            self.Cinematic=nil;self.Main.Visible=true
-            self:_tween(self.Main,{GroupTransparency=0},.3)
+            completed=true
+            if self.Destroyed or self.EntranceVersion~=version then return end
+            self.Cinematic=nil;self:_finishEntrance()
         end)
-        if ok then self.Cinematic=result
-        else self.Main.GroupTransparency=0;self:Notify('Intro',tostring(result):sub(1,160))end
+        if ok then if not completed then self.Cinematic=result end
+        else self:_finishEntrance();self:Notify('Intro',tostring(result):sub(1,160))end
         return
     end
-    self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
-    if self.ReducedMotion then self.Intro.Visible=false;self.Main.GroupTransparency=0;self.MainScale.Scale=self.LayoutScale or 1;return end
+    self.Gui.Enabled=true
     self.Intro.Visible=true;self.Intro.GroupTransparency=1;self.IntroScale.Scale=.9;self.IntroIcon.Rotation=-28
     self.Main.GroupTransparency=1;self.MainScale.Scale=.94*(self.LayoutScale or 1)
     self:_tween(self.Intro,{GroupTransparency=0},.35);self:_tween(self.IntroScale,{Scale=1},1.7);self:_tween(self.IntroIcon,{Rotation=0},2.2)
     self:_later(2.35,function()
         if self.EntranceVersion~=version or self.Minimized then return end
         self:_tween(self.Intro,{GroupTransparency=1},.3)
-        self:_tween(self.Main,{GroupTransparency=0},.65);self:_tween(self.MainScale,{Scale=self.LayoutScale or 1},.65)
-        self:_later(.32,function() if self.EntranceVersion==version then self.Intro.Visible=false end end)
+        self:_later(.32,function()if self.EntranceVersion==version then self:_finishEntrance()end end)
     end)
 end
+
 -- Both tap actions and on/off widgets share this themed, touch-sized control.
 function Window:SetWidgetStyle(key,value)
     if key=='size'then self.WidgetSize=clamp(tonumber(value)or 56,44,96)
@@ -515,10 +530,10 @@ end
 function Window:SetMinimized(minimized)
     if self.Minimized==minimized then return end
     self.Minimized=minimized
-    if minimized and self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil end
+    if minimized and self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil;self:_finishEntrance()end
     self:_refreshSnowfall()
     self:_endSliderDrag();self.NavDrag=nil;self.Drag=nil;self.DragConsumed=false
-    if minimized then self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false end
+    if minimized then self.EntranceVersion=(self.EntranceVersion or 0)+1;self.Intro.Visible=false;self.EntrancePending=false;self.Gui.Enabled=true end
     self.AnimationVersion+=1;local version=self.AnimationVersion
     if minimized then
         if self.Blur then self:_tween(self.Blur,{Size=0},.22) end
@@ -627,14 +642,16 @@ function Window:EnableAutoConfig(onReady)
     local found=false
     if type(isfile)=='function'then local ok,result=pcall(isfile,configPath(self));found=ok and result
     elseif type(readfile)=='function'then found=pcall(readfile,configPath(self))end
-    if not found then self.ConfigReady=true;safe(onReady,self);self:_queueConfigSave();return end
+    if not found and not self.Options.ConfigReadyToRestore then self.ConfigReady=true;safe(onReady,self);self:_queueConfigSave();return end
     local attempts=0
     local function restore()
         if self.Destroyed then return end
+        if self.Options.ConfigReadyToRestore and not self.Options.ConfigReadyToRestore()then self:_later(.1,restore);return end
         local player=Players.LocalPlayer
         local char=player and player.Character;local ready=char and char:FindFirstChild('HumanoidRootPart')and char:FindFirstChildOfClass('Humanoid')
         if not ready and attempts<40 then attempts+=1;self:_later(.25,restore);return end
-        local ran,ok,message=pcall(self.LoadConfig,self)
+        local ran,ok,message=true,true,nil
+        if found then ran,ok,message=pcall(self.LoadConfig,self)end
         if not ran then self.ConfigLoading=false;message="Saved settings could not be fully restored.";ok=false end
         self.ConfigReady=true;safe(onReady,self)
         if not ok then self.ConfigError=message;self:Notify('Configuration',message)else self:_queueConfigSave()end
@@ -1563,8 +1580,8 @@ function WinterSoul:CreateWindow(options)
     w:_connect(w.Gui.Destroying,function() if not w.Destroyed then w:Destroy() end end)
     w:ReplayEntrance()
     if options.BackgroundBlur~=0 then
-        w.Blur=new("BlurEffect",game:GetService("Lighting"),{Name="WinterSoulBlur",Size=w.ReducedMotion and (options.BackgroundBlur or 8) or 0})
-        w:_tween(w.Blur,{Size=options.BackgroundBlur or 8},.7)
+        w.Blur=new("BlurEffect",game:GetService("Lighting"),{Name="WinterSoulBlur",Size=not w.EntrancePending and w.ReducedMotion and (options.BackgroundBlur or 8) or 0})
+        if not w.EntrancePending then w:_tween(w.Blur,{Size=options.BackgroundBlur or 8},.7)end
     end
     WinterSoul.Active=w;registry.__WinterSoulByDarling=w;return w
 end

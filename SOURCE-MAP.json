@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "23c35a82057e71f89004086a7755a895bda42d43cb46b4e54375a9593a0a37f9",
+    "moduleSha256": "859e06a2530ba7ec09d74cec8b422cfa7eb0354b58cc25080dae2a6eb36a847e",
     "originalCoreSha256": "0328642431330fa493cb7049761df4122f9f62df7052ec8df0e43d35a8da79d8",
     "build": "standalone/kit-source/build.py",
     "restoration": "Exact supplied hunt, target checks, movement, attacks, retreat, scan and hop. Winter adapts ownership, queue destination and optional passive lifecycle only; seven original algorithm spans are byte checked and a side-by-side gameplay trace is compared.",
@@ -149,32 +149,39 @@
     "integration": "Adapted to native controls, lifecycle ownership and the documented fixes; not a claim of byte-identical logic."
   },
   "entrance": {
-    "sha256": "a339184362c833242927fa19042fba26359d6a9d0b2f82d61355c73b4c59dbf9",
-    "bytes": 25170,
-    "moduleSha256": "df979efa5386d2682f738abc426b61b6309dce1b16118056af488216f7d1bc58",
-    "adaptations": [
-      "Winter Soul branding",
-      "Remove loading caption and progress bar",
-      "Transparent white Skip",
-      "Owned task/tween/render/GUI cleanup"
-    ],
-    "proofs": "tests/intro-proofs.json"
+    "source": "Winter Soul copy.mov",
+    "sourceSha256": "fd5f15295a9ed8880e1b460e9d0217aa7eaf403e546d99d5110b1472d1a571b9",
+    "moduleSha256": "7615cac2b905b8d44305316f36ec021abb54a74af4d3c85e31fece6ba2837222",
+    "packSha256": "3c9b27c31f59973e0e1bdb594e5f52b3ffd88270eb507a4708fa37dbff74f1f0",
+    "packBytes": 5851818,
+    "frames": 265,
+    "fps": 29,
+    "frameWidth": 734,
+    "frameHeight": 480,
+    "sheets": 133,
+    "integration": "Transcoded every source video frame into full-resolution two-row JPEG sheets and soundtrack to MP3 for executor asset registration. Supplied Winter Soul / by Darling branding retained; white Skip; no loading UI; all Winter controls hidden until completion/skip."
   },
   "gravity_bounty": {
-    "moduleSha256": "122a8f8f817959001ea3c9436fc27ecb63d7bc0246193df525e6d92c90f4991e",
+    "moduleSha256": "6cf59960c1aba81448bb88ce6ece5eaecf795800248dc06e090b03e321906df9",
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4. Saved Auto Ken and team preference; team-first, cancellable character/tool readiness startup with coalesced requests and a 20-second bound.",
     "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb",
     "tracking": "Gravity-only RJR sampled predictive orbit; shared Kit hunting/scan/hop retained. Kit tracking unchanged.",
     "trackerSha256": "8a6535a31664b1d09cbab79a6fe4dca1a2f7545720e6ecfc51fb1785280488be",
     "huntCore": "standalone/gravity-source/gravity_hunt_core.luau",
-    "huntCoreSha256": "6a74c68c819f77d9caf00239601151acac62541c7e2c552c85592307343bb65f"
+    "huntCoreSha256": "bdf3b26a6b433739a16efad182367fdb2efd5b433ef03df978e651fdb6d7983e"
   },
   "intro": {
-    "reference": "User-supplied _runIntro sprite clip (fdd0f2ea-ccbf-434c-b526-82e266abab60)",
-    "sha256": "c3a554cf997608b2e097cb17911bfdefffe025aabd9669e969a1ab52b0190fbe",
-    "moduleSha256": "df638a64ff4110ebe714856a5e83784edebf410013102468bfda97a113c42eb6",
-    "assetPackSha256": "bc6820ec28a6c61a3d1b92d6cae6dc6bf2e44669485fc6bd7714f0e47f96d160",
-    "adaptation": "88 JPEG sheets and supplied audio retained byte-for-byte; complete 638-slot/60fps frame map preserved. Base64 extracted offline into one packed asset; loading labels/progress removed; transparent white Skip; seven-sheet warm window and owned cancellation."
+    "source": "Winter Soul copy.mov",
+    "sourceSha256": "fd5f15295a9ed8880e1b460e9d0217aa7eaf403e546d99d5110b1472d1a571b9",
+    "moduleSha256": "7615cac2b905b8d44305316f36ec021abb54a74af4d3c85e31fece6ba2837222",
+    "packSha256": "3c9b27c31f59973e0e1bdb594e5f52b3ffd88270eb507a4708fa37dbff74f1f0",
+    "packBytes": 5851818,
+    "frames": 265,
+    "fps": 29,
+    "frameWidth": 734,
+    "frameHeight": 480,
+    "sheets": 133,
+    "integration": "Transcoded every source video frame into full-resolution two-row JPEG sheets and soundtrack to MP3 for executor asset registration. Supplied Winter Soul / by Darling branding retained; white Skip; no loading UI; all Winter controls hidden until completion/skip."
   }
 }

@@ -332,11 +332,12 @@ function Controller:Tick(now, dt)
         return
     end
     if now - self.TargetAt > c.MaxTargetTime then self:Skip(); return end
-    if type(s.Target.Health)=='number'and s.Target.Distance<=c.AttackRange then
+    local enabled=c.Categories.Sword or c.Categories.Gun or c.Categories.Melee or c.Categories.Fruit
+    if enabled and not s.LocalProtected and(self.LastCombatAt or -math.huge)>=(self.TargetAt or now)and type(s.Target.Health)=='number'and s.Target.Distance<=c.AttackRange then
         if not self.WasInRange or not self.ProgressHealth or s.Target.Health<self.ProgressHealth then self.ProgressAt=now end
         self.WasInRange,self.ProgressHealth=true,s.Target.Health
         if now-(self.ProgressAt or now)>=c.NoDamageSeconds then self:Skip('No damage progress; selecting another player');return end
-    else self.WasInRange=false end
+    else self.WasInRange=false;self.ProgressAt=nil end
     if s.HealthFraction <= c.RetreatAt then self.Retreating = true end
     if self.Retreating then
         self:ClearInputs(); self.Skill = nil; self.Adapter:ClearAim()
@@ -369,7 +370,12 @@ function Controller:Tick(now, dt)
         self:SetPhase('Chasing', s.Gravity and 'Closing distance' or 'Gravity unavailable; using tween movement')
         return
     end
-    if s.LocalProtected then self:ClearInputs(); self.Skill = nil; self.Adapter:ClearAim(); self.Status = 'Waiting for local PvP / safe-zone protection'; return end
+    if s.LocalProtected then
+        self:ClearInputs();self.Skill=nil;self.Adapter:ClearAim()
+        local reason=s.LocalProtectionReason or'Protection'
+        self:SetPhase('Protected',({SafeZone='Your character is in a safe zone; moving toward the target',PvPDisabled='Your PvP is disabled; waiting for Auto PvP',SpawnProtection='Waiting for your spawn protection to end'})[reason]or'Waiting for your protection to end')
+        return
+    end
     self:SetPhase('Hunting', self.Status)
     self:CombatStep(s)
 end

@@ -9,14 +9,6 @@ local function flag(owner, name)
     if v and v:IsA('BoolValue') then return v.Value end
     return nil
 end
-local function protected(player)
-    local char = player.Character
-    if char and char:FindFirstChildOfClass('ForceField') then return true end
-    for _, name in {'SafeZone', 'InSafeZone', 'SafeZoneShield', 'PvpDisabled', 'SpawnIn'} do
-        if flag(player, name) == true or flag(char, name) == true then return true end
-    end
-    return false
-end
 local function value(parent, names)
     if not parent then return nil end
     for _, name in names do
@@ -144,10 +136,37 @@ function Adapter:Cooldown(tool, key)
     return bar.Visible and (math.abs(bar.Size.X.Scale) > 0.002 or math.abs(bar.Size.X.Offset) > 1) and 'Cooling' or 'Ready'
 end
 
+-- Read live protection and zones; no remembered flag survives leaving a zone.
+function Adapter:Protection(player)
+    local char=player and player.Character
+    if not player then return nil end
+    if char and char:FindFirstChildOfClass('ForceField')then return 'SpawnProtection'end
+    for _,name in {'SafeZone','InSafeZone','SafeZoneShield','PvpDisabled','SpawnIn'}do
+        if flag(player,name)==true or flag(char,name)==true then
+            return name=='PvpDisabled'and'PvPDisabled'or(name=='SpawnIn'and'SpawnProtection'or'SafeZone')
+        end
+    end
+    local temporary=char and char:FindFirstChild('TempSafeZone')
+    if temporary and(not temporary:IsA('BoolValue')or temporary.Value==true)then return 'SafeZone'end
+    local root=char and char:FindFirstChild('HumanoidRootPart')
+    if not root then return nil end
+    local origin=workspace:FindFirstChild('_WorldOrigin');local folder=origin and origin:FindFirstChild('SafeZones')
+    if folder~=self.SafeZoneFolder or os.clock()>=(self.SafeZoneRefreshAt or 0)then
+        self.SafeZoneFolder=folder;self.SafeZoneRefreshAt=os.clock()+.5
+        self.SafeZones=folder and folder:GetChildren()or{}
+    end
+    for _,zone in ipairs(self.SafeZones or{})do
+        if zone.Parent==folder and zone:IsA('BasePart')then
+            local mesh=zone:FindFirstChildOfClass('SpecialMesh')
+            local radius=(mesh and mesh.Scale.X or zone.Size.X)*.5
+            if(root.Position-zone.Position).Magnitude<=radius then return 'SafeZone'end
+        end
+    end
+end
 function Adapter:Target(player)
     if not player or player == self.Player or not player.Parent then return nil,'Unavailable'end
     if self.Defeated[player.UserId]then return nil,'Defeated'end
-    if protected(player)then return nil,'Protected'end
+    local protection=self:Protection(player);if protection then return nil,protection end
     local c = self.Settings
     local char = player.Character
     local root = char and char:FindFirstChild('HumanoidRootPart')
@@ -190,6 +209,13 @@ function Adapter:Choose(skipped, preferred)
     return chosen
 end
 
+function Adapter:ScanSummary()
+    local scan=self.LastScan or{};local parts={}
+    for _,entry in ipairs({{'SafeZone','safe zone'},{'PvPDisabled','PvP disabled'},{'SpawnProtection','spawn protection'},{'Ally','allies'},{'BountyFilter','below bounty filter'},{'LevelFilter','below level filter'},{'DistanceFilter','out of range'},{'Defeated','defeated'},{'Skipped','temporarily skipped'},{'Unavailable','character unavailable'}})do
+        if(scan[entry[1]]or 0)>0 then parts[#parts+1]=scan[entry[1]]..' '..entry[2]end
+    end
+    return #parts>0 and table.concat(parts,' · ')or'No eligible player found'
+end
 function Adapter:WatchTarget(id)
     local player=id and self.S.Players:GetPlayerByUserId(id)
     local char=player and player.Character
@@ -225,13 +251,14 @@ function Adapter:Read(targetId)
     local reason = flight == 'Unknown' and 'Gravity InFlight BoolValue unavailable' or 'Native tool.InFlight'
     local stun = char and char:FindFirstChild('Stun')
     local target,why
+    local localProtection=self:Protection(self.Player)
     if targetId then target,why=self:Target(self.S.Players:GetPlayerByUserId(targetId))end
     return {OwnToken = char, Alive = hum ~= nil and hum.Health > 0 and root ~= nil,
         HealthFraction = hum and hum.Health / math.max(1, hum.MaxHealth) or 0,
         Gravity = gravity, Equipped = equipped, FCooldown = self:Cooldown(gravity, 'F'),
         Busy = busy == true, Stunned = stun ~= nil and (tonumber(stun.Value) or 0) > 0,
         Flight = flight, FlightReason = reason, InputError = self.InputError,
-        LocalProtected = protected(self.Player),
+        LocalProtected = localProtection~=nil, LocalProtectionReason = localProtection,
         Target = target,TargetFailure=why}
 end
 
@@ -459,26 +486,27 @@ function Adapter:Bounty()
 end
 
 function Adapter:Support(now, running)
-    if not running or self.Transport.Session or self.SupportPending or now < (self.NextSupport or 0) then return end
-    self.NextSupport = now + 3
-    local char, _, hum = self:Character()
-    if not hum or hum.Health <= 0 then return end
-    local remotes = self.S.ReplicatedStorage:FindFirstChild('Remotes')
-    local comm = remotes and remotes:FindFirstChild('CommF_')
-    if not comm or not comm:IsA('RemoteFunction') then return end
-    local requests = {}
-    if self.Settings.AutoBuso and not char:FindFirstChild('HasBuso') then table.insert(requests,'Buso') end
-    if self.Settings.AutoPvP then table.insert(requests,'EnablePvp') end
-    if #requests == 0 then return end
-    self.SupportPending = true
-    task.spawn(function()
-        for _, name in requests do
-            if not self.Alive or self.Player.Character ~= char or self.Transport.Session
-                or not self.IsRunning or not self.IsRunning() then break end
-            pcall(comm.InvokeServer,comm,name)
+    if not running or self.Transport.Session or now<(self.NextSupport or 0)then return end
+    self.NextSupport=now+3
+    local char,_,hum=self:Character();if not hum or hum.Health<=0 then return end
+    local remotes=self.S.ReplicatedStorage:FindFirstChild('Remotes')
+    local comm=remotes and remotes:FindFirstChild('CommF_')
+    if not comm or not comm:IsA('RemoteFunction')then return end
+    self.SupportPending=self.SupportPending or{}
+    -- PvP must not wait behind a delayed Buso response.
+    for _,name in {'EnablePvp','Buso'}do
+        local wanted=name=='EnablePvp'and self.Settings.AutoPvP or(name=='Buso'and self.Settings.AutoBuso and not char:FindFirstChild('HasBuso'))
+        local pending=self.SupportPending[name]
+        if wanted and(not pending or pending.Character~=char)then
+            local token={Character=char};self.SupportPending[name]=token
+            task.spawn(function()
+                if self.Alive and self.Player.Character==char and not self.Transport.Session and self.IsRunning and self.IsRunning()then
+                    pcall(comm.InvokeServer,comm,name)
+                end
+                if self.SupportPending[name]==token then self.SupportPending[name]=nil end
+            end)
         end
-        self.SupportPending = false
-    end)
+    end
 end
 
 function Adapter:Destroy()

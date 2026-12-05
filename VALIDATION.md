@@ -2,7 +2,7 @@
 
 ## Current local checks
 
-- 37 Luau suites pass. All 96 production Lua sources compile.
+- 40 Luau suites pass. All 97 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
 - `cinematic_intro.luau`: supplied 638-slot/60fps clip timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
@@ -45,3 +45,11 @@ Source checks still pass for all nine protected attack blocks, native Gravity tr
 `kit_original.luau` runs the supplied original and production Kit through an identical timeline, comparing movement/state snapshots and every fruit/melee packet: normal M1/melee, next target, temporary disappearance/reappearance, retreat/recovery, stop/restart and optional one-shot. `gravity_bounty.luau` verifies original Kit configuration survives initialization and appears in the UI. `kit_original_parity.py` checks the original digest, full deterministic build and seven byte-identical targeting/movement/attack/hop/retreat spans. `bounty_shared_core.py` now checks the separate frozen Gravity hunt core. Both generated Gravity bundles are unchanged by this release. All 37 Luau suites pass; 96 production Lua files compile.
 
 The Kit comparison fixture uses the requested 0.25s melee interval in both runs. Its additional policy tests fire the target death event, verify no hop before ten seconds, verify a hop is queued after the deadline, and verify a newly eligible player cancels the deadline. The original-span check excludes only the explicitly marked post-kill wrapper block. Movement-control tests verify all four sliders update the engine and persist to the original profile.
+
+## Current media/startup/protection regression checks
+
+- `gravity_attack_gates.luau` first reproduced the safe-zone/no-damage false skip, then checks protection lasting beyond the watchdog timeout, retained target, resumed attacks, native zone geometry/exit, PvP and bounty exclusions, delayed Buso without blocking Auto PvP, pending-request coalescing and all-Off combat diagnostics.
+- `startup_resume.luau` covers saved Kit/Gravity mode/team before spawn, one pending team RPC, readiness, cancellation and explicit hop-team precedence. `resume_loader.luau` runs the complete pinned Loader with a saved active profile through the team menu to combat in both modes.
+- `cinematic_intro.luau` now asserts that Winter's ScreenGui and Main remain hidden during preparation, team selection and playback, then reveal on finish/Skip. It covers the replacement 265-frame/29fps clip and all prior cleanup paths. `intro_source_parity.py` checks every generated full-resolution sheet/audio chunk and the complete MOV frame map.
+
+The old 638-slot/88-sheet byte-preservation checks described earlier belong to the superseded clip. The current manifest records the supplied MOV digest and the new encoded media chunks. The replacement requires executor JPEG/audio asset support; playback still needs live-device verification.

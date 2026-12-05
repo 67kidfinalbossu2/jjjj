@@ -8,7 +8,7 @@ A native Roblox interface and modular Blox Fruits project. The repository is [67
 loadstring(game:HttpGet("https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua"))()
 ```
 
-Loader.lua pins the production modules and assets to one release. Config → Build shows that runtime revision. Its downloads are cached within the run and retried on transient failure. Feature modules load only when used. The newly supplied sprite clip is the default entrance. Set `WinterSoulConfig.CinematicIntro = false` before loading to use the snowflake entrance instead.
+Loader.lua pins the production modules and assets to one release. Config → Build shows that runtime revision. Its downloads are cached within the run and retried on transient failure. Feature modules load only when used. The supplied Winter Soul copy.mov is the default entrance (9.14s, 265 frames at 29fps, native 734×480 resolution and soundtrack). Winter controls appear after completion or Skip. Set `WinterSoulConfig.CinematicIntro = false` before loading to use the snowflake entrance instead.
 
 For a local installation, extract the ZIP so the files are under `WinterSoul/` in the executor workspace, then run:
 
@@ -101,3 +101,11 @@ Kit is rebuilt directly from Darling's supplied `Sweet-Bounty-fixed.lua` using `
 `python3 tests/kit_original_parity.py` verifies the archived original digest, deterministic build and seven complete algorithm spans. `tests/kit_original.luau` compares production against the supplied core under the same target/death/disappearance/retreat/restart timeline, including every fruit/melee packet. The Gravity bundles are unchanged by this Kit restoration.
 
 Kit uses a **0.25-second melee interval**. After a confirmed target death it searches for **10 seconds** before requesting the original server hop, when automatic hopping is enabled. A new eligible target cancels that wait. Kit's **Travel speed**, **Approach speed**, **Close-range speed** and **Target range** controls update the original engine immediately and are saved.
+
+### Latest startup and Gravity fixes
+
+The current intro is Darling's **Winter Soul copy.mov**, including its Winter Soul / by Darling branding and soundtrack. Winter's ScreenGui remains disabled throughout preparation and playback; completion or Skip reveals it. Config → Startup animation still disables it persistently.
+
+Saved active bounty profiles now choose the saved Pirates/Marines team before applying character-dependent controls and resume hunting after spawn. Rejoin and hop continuations use the same startup path where the executor supports teleport queues. Starting a fresh Roblox process still requires the executor to launch the loader.
+
+Gravity pauses its no-damage watchdog while local protection blocks attacks and resumes when that protection clears. Native live safe-zone geometry is checked for targets. Search status distinguishes safe zones, PvP disabled, spawn protection, allies and filter exclusions; all-Off attack categories explain the setup issue. Auto PvP is independent of a delayed Buso response. Kit's original hunt/attack bodies remain preserved.

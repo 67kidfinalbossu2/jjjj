@@ -17,12 +17,14 @@ local w=Soul:CreateWindow({Images={},IntroFactory=factory,IntroPack=resource})
 local function listeners()local n=0;for _,c in ipairs(rt.Services.RunService.RenderStepped.Listeners)do if c[1].Connected then n+=1 end end;return n end
 local function step(t)e.advance(t);rt.Services.RunService.RenderStepped:Fire(t)end
 local intro=w.Cinematic
+assert(not w.Gui.Enabled and not w.Main.Visible,'Winter controls must be hidden from the first preparation frame')
 assert(intro and intro.Skip.BackgroundTransparency==1 and intro.Skip.TextColor3==e.Color3.new(1,1,1))
 assert(not intro.Skip:FindFirstChildOfClass('UIStroke')and intro.Skip.Size.Y.Offset>=44 and not w.Intro.Visible)
 assert(intro.Gui:FindFirstChild('Backdrop').BackgroundTransparency==1,'Asset preparation must not show a black loading screen')
 for _,o in ipairs(intro.Gui:GetDescendants())do if o:IsA('TextLabel')or o:IsA('TextButton')then assert(not o.Text:lower():find('loading',1,true))end end
 step(.8);assert(intro.Stage=='Playing',intro.Error or intro.Stage)
-assert(listeners()==1 and intro.Duration==638/60 and intro.Sound.IsPlaying)
+assert(not w.Gui.Enabled and not w.Main.Visible)
+assert(listeners()==1 and intro.Duration==265/29 and intro.Sound.IsPlaying)
 for _=1,655 do step(1/60);assert(intro.PeakSheetCount<=7)end
 e.advance(.7)
 assert(not w.Cinematic and w.Main.GroupTransparency==0 and listeners()==0 and intro.IsFinished())
@@ -62,7 +64,7 @@ local waiting=Runtime.new();local x=waiting.Env;x.getcustomasset=function(path)r
 local loaded=false;x.game.IsLoaded=function()return loaded end
 local factory2=waiting:Run(source);local soul2=waiting:Run(fs.readFile('WinterSoul.lua'))
 local pending=soul2:CreateWindow({Images={},IntroFactory=factory2,IntroPack=function()return pack end})
-x.advance(1);assert(pending.Cinematic.Stage=='WaitingGame'and pending.Main.GroupTransparency==0)
+x.advance(1);assert(pending.Cinematic.Stage=='WaitingGame'and not pending.Main.Visible and not pending.Gui.Enabled)
 assert(not pending.Cinematic.Skip.Visible and not pending.Cinematic.Gui:FindFirstChild('Clip').Visible and not pending.Cinematic.Sound)
 local player=waiting.Services.Players.LocalPlayer;loaded=true;player.Team={Name='Pirates'}
 local char=x.Instance.new('Model',waiting.Services.Workspace);player.Character=char
@@ -72,6 +74,6 @@ local main=x.Instance.new('ScreenGui',player:FindFirstChildOfClass('PlayerGui'))
 local choose=x.Instance.new('Frame',main);choose.Name='ChooseTeam';choose.Visible=true
 x.advance(.6);assert(pending.Cinematic.Stage=='WaitingGame')
 choose.Visible=false;x.advance(.2);assert(pending.Cinematic.Stage=='WaitingGame')
-x.advance(.4);assert(pending.Cinematic.Stage=='Playing'and pending.Main.GroupTransparency==1)
+x.advance(.4);assert(pending.Cinematic.Stage=='Playing'and not pending.Main.Visible and not pending.Gui.Enabled)
 pending:Destroy();x.advance(1);assert(waiting:CountInputListeners()==0)
 print('PASS intro waits for loaded game, selected team, living character and closed team menu before playback')

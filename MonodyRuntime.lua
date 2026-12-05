@@ -377,6 +377,15 @@ return function(window,config)
         local id=item.SourceTab or tab.Id
         self.Bindings[id]=self.Bindings[id] or {};self.Bindings[id][item.Name]=control
     end
+    function runtime:PrepareStartup(session)
+        if self.Startup then return self.Startup end
+        local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
+        local factory=config.StartupFactory or compile(read(folder..'/Startup.lua'),'WinterSoulStartup',self:Environment(scope))()
+        self.Startup=factory(scope,window,{Players=game:GetService('Players'),ReplicatedStorage=game:GetService('ReplicatedStorage'),HttpService=game:GetService('HttpService')},session,base)
+        if self.Startup.Mode=='Kit'then globals.WinterSoulKitInitialTeam=self.Startup.Team end
+        window.Options.ConfigReadyToRestore=function()return self.Startup.Done end
+        return self.Startup
+    end
     function runtime:RestoreGravityResume(savedConfig,stats)
         if not self.Features then
             local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope

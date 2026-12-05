@@ -20,9 +20,10 @@ return function(app,services)
         return flight~=nil and flight.Value==true
     end
     driver.BeforeV4=function()
-        engine:ClearInputs();engine.Skill=nil;engine.NextAttack=os.clock()+.25
         local sample=adapter:Read(engine.TargetId)
-        return not sample.Busy and not sample.Stunned
+        if sample.Busy or sample.Stunned then return false end
+        engine:ClearInputs();engine.Skill=nil;engine.NextAttack=os.clock()+.25
+        return true
     end
     driver.QueueResume=function()if engine.Running then adapter.QueueResume()end;return true end
     driver.DeferHop=function()
@@ -72,7 +73,10 @@ return function(app,services)
         if not target then
             if not drain()then adapter:IdleRise('Search')end
             engine.TargetId,engine.TargetToken=nil,nil
-            engine:SetPhase('Searching',state.ScanStatus or'Ascending while scanning');return
+            if os.clock()>=(adapter.NextDiagnosticScan or 0)then
+                adapter.NextDiagnosticScan=os.clock()+1;adapter:Choose(engine.Skipped,engine.PreferredTarget)
+            end
+            engine:SetPhase('Searching',adapter:ScanSummary());return
         end
         if target.Id~=engine.TargetId or target.Token~=engine.TargetToken or suspended then
             if adapter.NativeCleanup then adapter.NativeCleanup()end

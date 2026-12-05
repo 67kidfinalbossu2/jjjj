@@ -253,3 +253,12 @@ Winter no longer replaces loaded original Kit settings with its UI defaults when
 37 Luau suites pass, including side-by-side supplied/production gameplay and packet traces. Seven complete original algorithm spans and the deterministic original-source build are checked separately. Live server behavior still needs verification in Roblox.
 
 The subsequent requested exceptions are explicit adapters: Kit's melee interval is 0.25s even when an older original profile contains 0.1s. A confirmed target death starts a ten-second search; neither the original immediate-exhaustion branch nor its old no-target timeout can bypass that wait. A new eligible target cancels the deadline. The original hop routine still handles the actual teleport and combat-risk wait. Added saved Approach speed, Close-range speed and Target range sliders beside Travel speed.
+
+## MOV intro, resumed startup and Gravity attack gates — 2026-12-04
+
+- Replaced the old clip with Winter Soul copy.mov: all 265 source frames at 29fps, native 734×480 frames, 133 two-frame JPEG sheets and the soundtrack. White Skip remains; no loading captions. Winter's ScreenGui and blur stay hidden during preparation/playback and restore after completion/skip. Off, reduced motion, failure and minimize retain cleanup.
+- Added saved-active-mode startup before profile restoration: choose the saved team once, wait for a live spawned character, then resume the selected bounty. Explicit hop payload team overrides older general profiles. Kit queues refresh their native profile and carry the current team; its initial team is installed before the original idle team helper runs.
+- Reproduced and fixed Gravity's no-damage watchdog skipping a target while the local player was protected. Protection now pauses that watchdog, and only actual combat requests start it. Native live zones and temporary protection are recognized; search/status distinguishes exclusions. Protected targets do not occupy the Portal/streaming grace window.
+- Auto PvP can run independently of a delayed Buso RPC, with one pending request per support action. V4 readiness checks no longer clear attacks while merely waiting on busy/stun. All-Off combat categories give a clear activation message.
+
+40 Luau suites and all 97 production Lua files pass local checks. The full Loader test covers saved Kit and Gravity modes from a characterless team menu through selection, spawn and resumed combat. Live server acceptance remains to be checked in Roblox.

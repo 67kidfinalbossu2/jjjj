@@ -16,7 +16,7 @@ def build():
     source=source[:a]+(ROOT/'passives.luau').read_text()+source[b:]
     a=source.index('local teleportBootstrapQueued=false');b=source.index('local function cancelServerHop()',a)
     source=source[:a]+(ROOT/'teleport_adapter.luau').read_text()+source[b:]
-    change('\nloadConfig()\n', '\nloadConfig()\nSettings.MeleeInterval=.25 -- Darling: fixed Kit melee interval.\n')
+    change('\nloadConfig()\n', "\nloadConfig()\nSettings.MeleeInterval=.25 -- Darling: fixed Kit melee interval.\nlocal initialTeam=getgenv().WinterSoulKitInitialTeam\nif initialTeam=='Pirates'or initialTeam=='Marines'then Settings.Team=initialTeam end\n")
     change('local function stopAutoBounty()', (ROOT/'post_kill_policy.luau').read_text()+'\nlocal antiSeat\nlocal function stopAutoBounty()')
     change('STATE.Running = false\nSTATE.Killed', 'STATE.Running = false\nresetKitPostKill()\nif antiSeat then antiSeat.Refresh()end\nrefreshSkillKeepers();releaseKenKey()\nSTATE.Killed')
     change('STATE.Running = true\nqueueTeleportResume()', 'STATE.Running = true\nresetKitPostKill()\nif antiSeat then antiSeat.Refresh()end\nrefreshSkillKeepers()\nif Settings.AutoV4 then pcall(tryActivateV4)end\nqueueTeleportResume()')

@@ -79,19 +79,23 @@ local catalog = load("MonodyCatalog.lua")
 local create = load("Monody.lua")
 local createRuntime = load("MonodyRuntime.lua")
 local window = create(Soul, images, catalog, function(window)
-    return createRuntime(window, {Folder = "WinterSoul", Read = read, Asset = function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end; return image(file) end})
+    return createRuntime(window, {Folder = "WinterSoul", Read = read, StartupFactory=load("Startup.lua"), Asset = function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end; return image(file) end})
 end, {Preview = false,IntroFactory=config.CinematicIntro~=false and load("modules/ui/entrance.lua")or nil,IntroPack=function()return fetch("assets/intro/winter-intro.bin")end})
 
 window.Release=release:sub(1,12)
 local global=(getgenv and getgenv())or _G
+window.MonodyRuntime:PrepareStartup(global)
 local migrate=window.Options.MigrateConfig
 window.Options.MigrateConfig=function(saved)
     migrate(saved)
     -- A hop snapshot is newer than the general profile; restore it before enabling this mode.
-    if global.WinterSoulResumeGravityBounty then saved.Flags['AutoBountyGravity/Gravity bounty']=nil end
+    if global.WinterSoulResumeGravityBounty or global.WinterSoulResumeBounty then
+        saved.Flags['AutoBountyGravity/Gravity bounty']=nil;saved.Flags['AutoBounty/Auto bounty']=nil
+    end
 end
 window:EnableAutoConfig(function()
 if window.MonodyRuntime then window.MonodyRuntime:RestoreKeybinds()end
+if global.WinterSoulResumeBountyTeam then window.MonodyRuntime.Globals.WinterSoulKitInitialTeam=global.WinterSoulResumeBountyTeam;global.WinterSoulResumeBountyTeam=nil end
 for flag,name in pairs({WinterSoulResumeTiki='Tiki Kaitun',WinterSoulResumeBounty='Auto bounty',WinterSoulResumeGravityBounty='Gravity bounty'})do
  if global[flag] then if flag=='WinterSoulResumeGravityBounty'then restoreGravity(window)end;global[flag]=nil;local control=window:ResolveControl(name);if control then control:Set(true)end end
 end

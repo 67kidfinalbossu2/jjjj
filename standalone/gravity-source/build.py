@@ -38,6 +38,8 @@ for _,name in {'Players','RunService','Workspace','ReplicatedStorage','VirtualIn
 local app=createApp(services,{Persistent=false,Winter=true,KitLifecycle=true})
 app.Config=app.Settings
 function app.CanStart()
+ local c=app.Settings.Categories
+ if not(c.Sword or c.Gun or c.Melee or c.Fruit)then return false,'Enable a combat category: sword, melee, gun or fruit skills.'end
  return app.Adapter:CanPrepareStart()
 end
 function app.SetEnabled(value)
