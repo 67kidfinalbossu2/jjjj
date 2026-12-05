@@ -12,6 +12,7 @@ return function(window,config)
     local moduleInfo=config.ModuleInfo or loadstring(read(folder..'/ModuleInfo.lua'),'WinterSoulModuleInfo')()
     local runtime={Window=window,Modules={},Pending={},Pages={},Contexts=config.Contexts or {},Scopes={},Values={},Globals={},Destroyed=false,Bindings={}}
     local globals=runtime.Globals
+    globals.WinterSoulV3Gate={NextAt=0}
     runtime.ExternalFields={}
     function runtime:RememberField(object,key,readValue)
         self.ExternalFields[object]=self.ExternalFields[object]or {}
@@ -93,7 +94,7 @@ return function(window,config)
         env.TriggerAutoSave=env.SaveConfigProfile
         env.ApplyTheme=function(name) window:SetTheme(name=='Light' and 'Light' or 'Dark') end
         env.ResetTheme=function() window:SetTheme('Dark') end
-        env.RejoinServer=function() game:GetService('TeleportService'):TeleportToPlaceInstance(game.PlaceId,game.JobId,env.lp) end
+        env.RejoinServer=function()return self:Rejoin()end
         env.FormatNumber=function(n) return tostring(n or '—') end
         env.espControls={};env.espConfig={};env.UI_TOGGLES={};env.UI_SLIDERS={};env.UI_CHOICES={};env.UI_INPUTS={}
         env.SetFFlags1=function(v) return env.getClientTweaks().SetFFlags1(v) end
@@ -149,6 +150,13 @@ return function(window,config)
             local real=base.getgenv and base.getgenv()or {}
             globals.TikiKaitunResume=real.TikiKaitunResume;real.TikiKaitunResume=nil
             globals.TikiKaitunSource="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeTiki=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()"
+            local intent='WinterSoul-Tiki-Resume-'..game:GetService('Players').LocalPlayer.UserId..'.txt'
+            env.TikiResumeIntent=function(value)if type(base.writefile)=='function'then pcall(base.writefile,intent,value and'1'or'0')end end
+            local queue=base.queue_on_teleport or base.queueonteleport or(base.syn and base.syn.queue_on_teleport)
+            if type(queue)=='function'then env.queue_on_teleport=function(source)
+                if type(base.readfile)~='function'or type(base.writefile)~='function'then return false end
+                return queue(string.format("local ok,wanted=pcall(readfile,%q);if not ok or wanted~='1'then return end;\n",intent)..source)
+            end end
         end
         local ok,result=pcall(function()
             local source=read(folder..'/'..path)
@@ -164,6 +172,23 @@ return function(window,config)
             end end end
         end
         self.Modules[path]={Value=result,Scope=scope}
+        if path:match('^modules/special/')then
+            scope.OnError=function(message)
+                for _,name in ipairs({'Stop','stop','Cancel','cancel'})do if type(result[name])=='function'then pcall(result[name]);break end end
+                scope:ReleaseGuis();notify('Cinematic stopped',tostring(message):sub(1,150))
+            end
+        end
+        if path=='modules/supplied/tiki.lua'and env.TikiResumeIntent then
+            local setEnabled=result.SetEnabled
+            result.SetEnabled=function(value,...)
+                env.TikiResumeIntent(value==true)
+                local output=table.pack(pcall(setEnabled,value,...))
+                env.TikiResumeIntent(output[1]and result.Config.Enabled==true)
+                if not output[1]then error(output[2],0)end
+                return table.unpack(output,2,output.n)
+            end
+            scope.Hooks[#scope.Hooks+1]=function()env.TikiResumeIntent(false)end
+        end
         if path=='modules/supplied/bounty.lua' and result.OnNotify then result.OnNotify(function(text)notify('Auto Bounty',text)end)end
         if(channel=='bounty'or channel=='gravity_bounty')and result.OnLog and result.GetLogs then
             local lastEntry,lastCount
@@ -352,8 +377,73 @@ return function(window,config)
         local id=item.SourceTab or tab.Id
         self.Bindings[id]=self.Bindings[id] or {};self.Bindings[id][item.Name]=control
     end
+    function runtime:RestoreGravityResume(savedConfig,stats)
+        if not self.Features then
+            local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
+            self.Features=compile(read(folder..'/FeatureRuntime.lua'),'WinterSoulFeatures',self:Environment(scope))()(self,window,config)
+        end
+        return self.Features:RestoreGravityResume(savedConfig,stats)
+    end
+    function runtime:Rejoin()
+        if not self.RejoinController then
+            local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
+            local factory=compile(read(folder..'/Rejoin.lua'),'WinterSoulRejoin',base)()
+            local hooks={}
+            hooks.Pause=function()
+                window:SaveConfig()
+                window.TeleportPending=true;window.ConfigLoading=true
+                if window.ConfigSaveDelay then
+                    local old=window.ConfigSaveDelay
+                    if old.thread then pcall(base.task.cancel,old.thread)end
+                    window.Delays[old]=nil;window.ConfigSaveDelay=nil
+                end
+                if window.Cinematic then window.Cinematic.Stop();window.Cinematic=nil end
+                for path,record in pairs(self.Modules)do
+                    if path:match('^modules/special/')then
+                        for _,name in ipairs({'Stop','stop','Cancel','cancel'})do if type(record.Value[name])=='function'then pcall(record.Value[name]);break end end
+                        record.Scope:ReleaseGuis()
+                    end
+                end
+                local snapshot={};self.RejoinApplying=true
+                for _,control in ipairs(window.Controls)do
+                    if control.Kind=='Toggle'and control.Get and control:Get()and not control.Options.AppearancePreference then
+                        snapshot[#snapshot+1]=control;control:Set(false)
+                    end
+                end
+                if self.Features then self.Features:Reset()end
+                self.RejoinApplying=nil
+                return snapshot
+            end
+            hooks.Ready=function()
+                local gravity=self.Modules['modules/supplied/gravity_bounty.lua']
+                if gravity and gravity.Value.Engine.Transfer then return false end
+                local manual=self.Modules['modules/supplied/gravity.lua']
+                return not manual or not manual.Value.GetStatus().Busy
+            end
+            hooks.Restore=function(snapshot,message)
+                if window.Destroyed or self.Destroyed then return end
+                window.TeleportPending=nil;self.RejoinApplying=true
+                for _,control in ipairs(snapshot or{})do control:Set(true)end
+                self.RejoinApplying=nil;window.ConfigLoading=false;window:_queueConfigSave()
+                window:Notify('Rejoin',message..' · previous controls restored')
+            end
+            self.RejoinController=factory(scope,{Players=game:GetService('Players'),TeleportService=game:GetService('TeleportService'),HttpService=game:GetService('HttpService')},hooks,base)
+        end
+        local ok,message=self.RejoinController.Start()
+        window:Notify('Rejoin',message or self.RejoinController.Status)
+        return ok,message
+    end
     function runtime:Dispatch(tab,item,value)
         assert(not self.Destroyed,'Winter Soul has been destroyed')
+        if item.Name=='Rejoin Current Server'then return self:Rejoin()end
+        if item.Feature=='controls_hud'and item.Key=='restore_game'then
+            local player=game:GetService('Players').LocalPlayer
+            local pg=player:FindFirstChildOfClass('PlayerGui');local main=pg and pg:FindFirstChild('Main')
+            if main then if main:IsA('ScreenGui')then main.Enabled=true elseif main:IsA('GuiObject')then main.Visible=true end end
+            pcall(function()game:GetService('StarterGui'):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,true)end)
+            window:Notify('Game HUD','Native HUD restored.');return
+        end
+        assert(not window.TeleportPending or self.RejoinApplying,'Rejoin is pending; wait for it to finish')
         if item.Feature then
             if not self.Features then local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope;self.Features=compile(read(folder..'/FeatureRuntime.lua'),'WinterSoulFeatures',self:Environment(scope))()(self,window,config)end
             assert(not self.Destroyed,'Winter Soul has been destroyed')
@@ -399,7 +489,7 @@ return function(window,config)
         local keys=self.Modules['modules/ui/keybinds_system.lua'];if keys then keys.Value.ClearAll()end
         self.Values={};self.Pending={}
         local actual=base.getgenv and base.getgenv()or base._G
-        if actual then actual.WinterSoulResumeBounty=nil;actual.WinterSoulResumeTiki=nil;actual.WinterSoulResumeGravityBounty=nil end
+        if actual then actual.WinterSoulResumeBounty=nil;actual.WinterSoulResumeTiki=nil;actual.WinterSoulResumeGravityBounty=nil;actual.WinterSoulResumeGravityConfig=nil;actual.WinterSoulResumeGravityStats=nil end
         if self.Features then self.Features:Reset()end
     end
     function runtime:Destroy()
@@ -411,6 +501,7 @@ return function(window,config)
             end
         end
         self.Destroyed=true
+        if self.RejoinController then self.RejoinController.Destroy()end
         for _,record in pairs(self.Modules) do
             local m=record.Value
             if type(m)=='table' then

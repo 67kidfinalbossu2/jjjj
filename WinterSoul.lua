@@ -308,7 +308,7 @@ function Window:ReplayEntrance()
     if self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil end
     if self.Options.IntroFactory and not self.ReducedMotion then
         self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
-        self.Intro.Visible=false;self.Main.GroupTransparency=1
+        self.Intro.Visible=false;self.Main.GroupTransparency=0
         local ok,result=pcall(self.Options.IntroFactory,self,function()
             if self.Destroyed or self.Minimized or self.EntranceVersion~=version then return end
             self.Cinematic=nil;self.Main.Visible=true
@@ -525,6 +525,7 @@ local function configPath(self)
     return 'WinterSoul/config-'..tostring(player and player.UserId or 0)..'-'..tostring(game.GameId or 0)..'.json'
 end
 function Window:SaveConfig()
+    if self.TeleportPending then return false,'Rejoin is pending.'end
     if type(writefile)~='function'or type(makefolder)~='function'then return false,'This runtime cannot save files.'end
     local flags,owners={},{}
     for flag,control in pairs(self.FlagMap)do

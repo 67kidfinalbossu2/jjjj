@@ -15,6 +15,19 @@ return function(runtime,window,config)
   end
   return modules[name]
  end
+ function api:RestoreGravityResume(config,stats)
+  window:ResolveControl('Gravity bounty') -- build the page before initializing backend settings
+  local m=get('gravity_bounty')
+  if m.IsEnabled()then m.SetEnabled(false)end
+  m.RestoreSession(config,stats)
+  for _,control in ipairs(window.Controls)do
+   if control.Options and control.Options.FeatureOwner=='gravity_bounty'and control.Set then
+    local key=control.Options.FeatureKey
+    local value=m.Settings[key];if m.Settings.Categories[key]~=nil then value=m.Settings.Categories[key]end
+    if value~=nil and type(value)==type(control:Get())then control:Set(value,true);value=control:Get();if m.Settings.Categories[key]~=nil then m.SetCategory(key,value)else m.SetOption(key,value)end;window:SyncFeatureState(control.Options.Name or control.Name,value)end
+   end
+  end
+ end
  local monitorVersions={}
  local function monitor(name,m,value)
   if name~='tiki'and name~='dungeon'then return end

@@ -135,6 +135,7 @@ function Runtime.new(options)
         if key=='Visible' or key=='Active' or key=='Selectable' or key=='Interactable' or key=='TextEditable' or key=='Enabled' then return true end
         if key=='Text' then return '' end
         if key=='Rotation' or key=='BackgroundTransparency' then return 0 end
+        if key=='Position'and methods.IsA(o,'BasePart')then local frame=o._properties.CFrame;return frame and frame.Position or env.Vector3.zero end
         if key=='Size' or key=='Position' then return env.UDim2.new() end
         if key=='Scale' then return 1 end
         return methods.FindFirstChild(o,key)

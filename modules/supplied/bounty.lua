@@ -98,6 +98,7 @@ HopMaxAttempts  = 5,
 HopCheckDelay   = 4,
 NoTargetTimeout = 15,
 AutoBuso        = true,
+AutoV3          = true,
 AutoV4          = false,
 AutoInstinct    = false,
 AutoPvPOnDeath  = true,
@@ -630,6 +631,7 @@ end
 return nil
 end
 local function canAttackCurrentTarget()
+if(STATE.V4PriorityUntil or 0)>tick()then return false end
 if not Settings.CloseRangeAttacks then return true end
 if not STATE.Running or STATE.HealthRetreat or STATE.FlyingUp or STATE.WaitingToHop then return false end
 local target=STATE.Target
@@ -716,10 +718,11 @@ if char:FindFirstChild("HasBuso") or char:GetAttribute("HasBuso") == true then r
 if CommF then pcall(function() CommF:InvokeServer("Buso") end) end
 end
 local v4Last = -math.huge
+local v4AwaitingUntil,v4Character=0,nil
 local function tryActivateV4()
 if not Settings.AutoV4 then return false end
 local now = tick()
-if now - v4Last < 2 then return false end
+if now - v4Last < .75 then return false end
 local char = LocalPlayer.Character
 if not char then return false end
 local energy = char:FindFirstChild("RaceEnergy")
@@ -728,7 +731,7 @@ local trans = char:FindFirstChild("RaceTransformed")
 if trans and trans.Value == true then return false end
 v4Last = now
 pcall(function() if CommE then CommE:FireServer("ActivateAwakening", true) end end)
-if UserInputService.TouchEnabled~=true then
+if not CommE and UserInputService.TouchEnabled~=true then
 pcall(function()
 VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Y, false, game)
 task.wait(0.05)
@@ -843,30 +846,67 @@ local energy=char and char:FindFirstChild('RaceEnergy')
 local transformed=char and char:FindFirstChild('RaceTransformed')
 if not hum or hum.Health<=0 then STATE.V4Status='Waiting for character';return false end
 if not energy or(tonumber(energy.Value)or 0)<1 then STATE.V4Status='Waiting for full charge';return false end
-if transformed and transformed.Value==true then STATE.V4Status='V4 active';return false end
-if tick()-v4Last<2 then STATE.V4Status='Waiting for retry';return false end
+if transformed and transformed.Value==true then v4AwaitingUntil=0;STATE.V4Status='V4 active';return false end
+if char~=v4Character then v4Character=char;v4AwaitingUntil=0;v4Last=-math.huge end
+if tick()<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
+if tick()-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
+if driver and driver.BeforeV4 and not driver.BeforeV4()then STATE.V4Status='Waiting for current action to release';return false end
+local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
+if char:GetAttribute('Busy')==true or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then STATE.V4Status='Waiting for current action to release';return false end
+STATE.V4PriorityUntil=tick()+.25
 local events=ReplicatedStorage:FindFirstChild('Events')
 local activation=events and events:FindFirstChild('ActivateRaceV4')
 if activation and activation:IsA('BindableEvent')then
-v4Last=tick()
+v4Last=tick();v4AwaitingUntil=tick()+6
 local ok,reason=pcall(function()activation:Fire()end)
 STATE.V4Status=ok and'Request sent'or'Activation failed'
 recordLog('V4',ok and'Native V4 activation requested.'or('V4 activation failed: '..tostring(reason)))
 return ok
 end
-return previousV4Activation()
+local ok=previousV4Activation()
+if ok then v4AwaitingUntil=tick()+6 end
+return ok
+end
+local v3Gate=WinterSoulV3Gate or{NextAt=0}
+local function tryActivateV3()
+if not STATE.Running or not Settings.AutoV3 or not inCombat()then return false end
+if(driver and driver.BlockSkills and driver.BlockSkills())or(STATE.V4PriorityUntil or 0)>tick()or tick()<v4AwaitingUntil then return false end
+local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
+if not hum or hum.Health<=0 or hum.Sit then return false end
+local transformed=char:FindFirstChild('RaceTransformed');local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
+if(transformed and transformed.Value)or char:GetAttribute('V3Active')or char:GetAttribute('AbilityActive')or char:GetAttribute('Busy')or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then return false end
+if tick()<(v3Gate.NextAt or 0)or not CommE then return false end
+v3Gate.NextAt=tick()+1.5
+return pcall(function()CommE:FireServer('ActivateAbility')end)
 end
 local function refreshSkillKeepers()
 if skillKeeper then skillKeeper:Disconnect();skillKeeper=nil end
-if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV4)then return end
+if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV3 and not Settings.AutoV4)then return end
 local elapsed=0
 skillKeeper=ownedConnect(RunService.Heartbeat,function(dt)
 elapsed=elapsed+dt;if elapsed<.5 then return end;elapsed=0
+if Settings.AutoV4 and STATE.Running then pcall(tryActivateV4)end
+if Settings.AutoV3 then pcall(tryActivateV3)end
 if Settings.AutoInstinct then pcall(tryInstinct)end
 if Settings.AutoBuso then fireBuso()end
-if Settings.AutoV4 and STATE.Running then pcall(tryActivateV4)end
 end)
 end
+local v4Links={}
+local function bindV4(character)
+for _,link in ipairs(v4Links)do link:Disconnect()end;table.clear(v4Links)
+if not character then return end
+local function watch(item)
+if item.Name=='RaceEnergy'or item.Name=='RaceTransformed'then
+v4Links[#v4Links+1]=ownedConnect(item:GetPropertyChangedSignal('Value'),function()pcall(tryActivateV4)end)
+pcall(tryActivateV4)
+end
+end
+for _,item in ipairs(character:GetChildren())do watch(item)end
+v4Links[#v4Links+1]=ownedConnect(character.ChildAdded,watch)
+end
+ownedConnect(LocalPlayer.CharacterAdded,bindV4)
+ownedConnect(LocalPlayer.CharacterRemoving,function()bindV4(nil)end)
+bindV4(LocalPlayer.Character)
 refreshSkillKeepers()
 local function enablePvP()
 if not CommF then return false end
@@ -924,7 +964,8 @@ writeRunIntent(STATE.Running)
 if teleportBootstrapQueued then return true end
 local queue=queue_on_teleport or queueonteleport or(syn and syn.queue_on_teleport)or(fluxus and fluxus.queue_on_teleport)
 if type(queue)~='function'then recordLog('Hop','Automatic reload requires teleport queue support.');return false end
-local script="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeBounty=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()"
+if type(readfile)~='function'or type(writefile)~='function'then return false end
+local script=string.format("local ok,wanted=pcall(readfile,%q);if not ok or wanted~='1'then return end;local e=(getgenv and getgenv())or _G;e.WinterSoulResumeBounty=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()",runIntentPath)
 local ok,reason=pcall(queue,script)
 if ok then teleportBootstrapQueued=true;recordLog('Hop','Sweet Bounty queued to reload and resume in the destination server.')
 else recordLog('Hop','Could not queue automatic reload: '..tostring(reason))end
@@ -1456,6 +1497,7 @@ STATE.Running = true
 STATE.TargetSuspended,STATE.TargetMissingAt=nil,nil
 if antiSeat then antiSeat.Refresh()end
 refreshSkillKeepers()
+if Settings.AutoV4 then pcall(tryActivateV4)end
 queueTeleportResume()
 STATE.Killed = {}
 STATE.Target = nil
@@ -1804,6 +1846,7 @@ refreshKitOneShot=kitOneShot.Refresh
 stopKitOneShot=kitOneShot.Stop
 local controller={Settings=Settings,State=STATE,Start=startAutoBounty,Stop=stopAutoBounty,Skip=function()skipTarget(false)end,Notify=Notify}
 controller.TryV4=tryActivateV4
+controller.TryV3=tryActivateV3
 controller.TweenTo=TweenTo
 controller.CleanupMovement=cleanupMovement
 controller.PerformanceStatus=performance.Status
@@ -1833,9 +1876,10 @@ assert(applySetting(key,value),'Invalid setting: '..tostring(key))
 if key=='WebhookEnabled'or key=='WebhookURL'or key=='WebhookInterval'then sessionTracker.Configure()end
 if key=='LowEffects'then performance.Effects(value)end
 if key=='GraphicsFlags'then performance.Flags(value)end
+if key=='ResumeAfterHop'then writeRunIntent(STATE.Running)end
 if key=='AntiSeat'then antiSeat.Refresh()end
 if key=='KitOneShot'then kitOneShot.Refresh()end
-if key=='AutoInstinct'or key=='AutoBuso'or key=='AutoV4'then refreshSkillKeepers()end
+if key=='AutoInstinct'or key=='AutoBuso'or key=='AutoV3'or key=='AutoV4'then refreshSkillKeepers()end
 normalizeSettings();saveConfig();return Settings[key]
 end
 controller.DisableKen=function()

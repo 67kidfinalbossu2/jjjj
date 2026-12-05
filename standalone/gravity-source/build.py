@@ -7,7 +7,7 @@ REPO = ROOT.parents[1]
 OUT = REPO/'standalone'
 OUT.mkdir(parents=True,exist_ok=True)
 parts=['-- Darling Gravity Bounty v0.3.1.\n-- Native Gravity protocol adapted from the user-supplied RJR source.\n']
-for file, name in [('settings','makeSettings'),('native_gravity','NativeGravity'),('prepare_gravity','prepareGravity'),('controller','Controller'),('mouse_bridge','createMouseBridge'),('server_hop','ServerHop'),('roblox_adapter','Adapter'),('ui','createUI'),('kit_lifecycle','createKitLifecycle'),('app','createApp')]:
+for file, name in [('settings','makeSettings'),('native_gravity','NativeGravity'),('prepare_gravity','prepareGravity'),('controller','Controller'),('mouse_bridge','createMouseBridge'),('server_hop','ServerHop'),('roblox_adapter','Adapter'),('ui','createUI'),('tracker','createGravityTracker'),('kit_lifecycle','createKitLifecycle'),('app','createApp')]:
     source=(ROOT/'src'/f'{file}.luau').read_text()
     if file=='settings':
         parts.append(f'local function {name}()\n{source}\nend\n')
@@ -34,7 +34,7 @@ parts.append((ROOT/'src'/'main.luau').read_text())
 
 footer='''
 local services={}
-for _,name in {'Players','RunService','ReplicatedStorage','VirtualInputManager','UserInputService','TweenService','CoreGui','HttpService','TeleportService'}do services[name]=game:GetService(name)end
+for _,name in {'Players','RunService','Workspace','ReplicatedStorage','VirtualInputManager','UserInputService','TweenService','CoreGui','HttpService','TeleportService'}do services[name]=game:GetService(name)end
 local app=createApp(services,{Persistent=false,Winter=true,KitLifecycle=true})
 app.Config=app.Settings
 function app.CanStart()

@@ -26,6 +26,9 @@ for path in pairs(downloads) do
     assert((not path:match('^modules/')and not path:match('^factories/'))or path=='modules/ui/entrance.lua','Feature downloaded eagerly')
 end
 for _, file in ipairs({'rain.png', 'room.png', 'night.png', 'home-portrait.png', 'snowflake-icon.png'}) do assert(downloads['assets/' .. file] == 1) end
+local wasReady=w.ConfigReady;w.ConfigReady=false;rt.Env._G.WinterSoulResumeTiki=true
+assert(rt:Run(source)==w,'Competing queued callbacks must reuse the current window')
+rt.Env._G.WinterSoulResumeTiki=nil;w.ConfigReady=wasReady
 w:Destroy()
 w = rt:Run(source)
 for _, file in ipairs({'rain.png', 'room.png', 'night.png', 'home-portrait.png', 'snowflake-icon.png'}) do assert(downloads['assets/' .. file] == 1, 'Image cache missed') end

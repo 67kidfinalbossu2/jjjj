@@ -228,3 +228,14 @@ Gravity no longer forces the shared Auto Instinct setting Off. Added saved Gravi
 Startup can begin at the team menu without a character or fruit Tool. It selects the saved Pirates/Marines team, waits for spawn/backpack readiness, then equips and validates Gravity. Pending startup keeps the switch active, coalesces repeated Start/team requests, supports cancellation, and reports a bounded 20-second timeout. Selecting a team independently does not activate farming or Ken. The shared core no longer forces its default team while the Gravity mode is idle. Existing active-character invalid-fruit preflight remains protected.
 
 34 Winter mock suites pass, including new menu-start, delayed/slow team request, saved-team, cancellation/timeout and native Ken lifecycle coverage. Live team selection and observation availability still depend on the game session and executor.
+
+## Gravity tracking and lifecycle reliability — 2026-12-04
+
+- Gravity-only RJR-style sampled prediction (0.162 lead, 0.08s sample), 10-stud orbit refreshed every 0.7s, bounded frame movement and pullback correction. Reuses one cursor/connection with cleanup before flight, target replacement, idle, retreat and stop. Kit tracking functions remain unchanged.
+- Water-safe chase floor and cleanup of stale corpse-following movement before ascent.
+- Combat-only Auto V3 for both bounty modes and generic PvP; bounded requests and Gravity/V4 action gates. Charge-change V4 priority with one request awaiting confirmation rather than overlapping cinematics.
+- Fresh Gravity hop snapshots and explicit configuration/session restoration in Winter before Start. Corrected stale Tiki/Kit resume intent and failed-start invalidation.
+- Rejoin saves desired settings, pauses automation, waits for Gravity cleanup, prevents double teleports, makes one public fallback and restores switches on failure. Queued loaders reuse an existing active window.
+- Intro waits for loaded game, living character and completed team selection. Optional cinematic HUD ownership is reference counted, including unload/error cleanup. HUD has a native recovery action.
+
+36 Luau mock suites pass; 96 production Lua sources compile. These checks cannot establish live server acceptance or device performance.

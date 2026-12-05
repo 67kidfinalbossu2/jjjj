@@ -140,7 +140,7 @@ local function runAnimation(customConfig, onComplete)
         for _,o in ipairs(state.meshResources) do pcall(function() o:Destroy() end) end
         state.meshResources={}
         for p,v in pairs(hiddenParts) do pcall(function() p.LocalTransparencyModifier=v end) end
-        for g,v in pairs(hiddenGuis) do pcall(function() g.Enabled=v end) end
+        for g,v in pairs(hiddenGuis) do pcall(function() Scope:ShowGui(g) end) end
         if saved.root then pcall(function() saved.root.Anchored=saved.anchored end) end
         if saved.humanoid then pcall(function()
             saved.humanoid.WalkSpeed=saved.walkSpeed; saved.humanoid.AutoRotate=saved.autoRotate
@@ -2155,7 +2155,7 @@ end
         connect(character.DescendantAdded,hide)
         if CONFIG.HideGameUI then
             for _,g in ipairs(playerGui:GetChildren()) do
-                if g:IsA("ScreenGui") and g~=gui and g.Enabled then hiddenGuis[g]=true; g.Enabled=false end
+                if g:IsA("ScreenGui") and g~=gui then hiddenGuis[g]=true; Scope:HideGui(g) end
             end
         end
         prepareLighting()

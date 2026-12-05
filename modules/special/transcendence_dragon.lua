@@ -133,15 +133,15 @@ playCinematicIntro = function(onComplete)
         if not PlayerGui then return end
         if not visible then
             for _, gui in ipairs(PlayerGui:GetChildren()) do
-                if gui:IsA("ScreenGui") and gui.Enabled and gui.Name ~= "DarlingCinematicScreen" and not gui.Name:find("Chat") then
+                if gui:IsA("ScreenGui") and gui.Name ~= "DarlingCinematicScreen" and not gui.Name:find("Chat") then
                     table.insert(hiddenGuis, gui)
-                    gui.Enabled = false
+                    Scope:HideGui(gui)
                 end
             end
         else
             for _, gui in ipairs(hiddenGuis) do
                 if gui and gui.Parent then
-                    gui.Enabled = true
+                    Scope:ShowGui(gui)
                 end
             end
             hiddenGuis = {}

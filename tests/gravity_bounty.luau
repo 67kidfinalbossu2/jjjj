@@ -29,7 +29,7 @@ hum.EquipTool=function(_,tool)
 end
 local enemy=obj('Player','Target',players);enemy.UserId=456;enemy.DisplayName='Target display'
 enemy.Character=obj('Model','TargetCharacter',world)
-local er=obj('Part','HumanoidRootPart',enemy.Character);er.Position=e.Vector3.new(2000,40,0);er.AssemblyLinearVelocity=e.Vector3.zero
+local er=obj('Part','HumanoidRootPart',enemy.Character);er.Position=e.Vector3.new(2000,40,0);er.CFrame=e.CFrame.new(er.Position);er.AssemblyLinearVelocity=e.Vector3.zero
 local eh=obj('Humanoid','Humanoid',enemy.Character);eh.Health=100;eh.MaxHealth=100
 players.GetPlayers=function()return {me,enemy}end
 players.GetPlayerByUserId=function(_,id)return id==enemy.UserId and enemy or(id==me.UserId and me or nil)end
@@ -57,6 +57,7 @@ vim.SendKeyEvent=function(_,down,key)table.insert(input,{Down=down,Key=key,At=e.
 world.CurrentCamera.CFrame=e.CFrame.new(0,45,20)
 
 e.tick=e.os.clock
+local queued={};e.queue_on_teleport=function(source)queued[#queued+1]=source end
 local Soul=rt:Run(fs.readFile('WinterSoul.lua'));local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'))
 local sources={}
 for _,path in ipairs({'FeatureRuntime.lua','modules/supplied/gravity_bounty.lua','modules/supplied/bounty.lua'})do sources[path]=fs.readFile(path)end
@@ -81,11 +82,23 @@ e.task.spawn(function()toggle:Set(true)end);e.advance(.2)
 
 local m=bridge.Modules['modules/supplied/gravity_bounty.lua'].Value
 assert(m.Engine.Running and toggle:Get()and countGui()==before,'Embedded bounty must reuse Winter UI: '..tostring(m.Engine.Running)..' / '..tostring(toggle:Get())..' / '..countGui()..' vs '..before..' / '..m.Engine.Status)
-local function advance(t)for _=1,math.ceil(t/.05)do e.advance(.05);rt.Services.RunService.Heartbeat:Fire(.05)end end
+local function advance(t)for _=1,math.ceil(t/.05)do e.advance(.05);rt.Services.RunService.Heartbeat:Fire(.05);rt.Services.RunService.Stepped:Fire(0,.05)end end
 advance(2.5);assert(m.Engine.Transfers==1 and #input>0,m.Engine.Status)
 for _,event in ipairs(input)do assert(not event.InFlight)end
 assert(#w:GetAutomationLogs('gravity_bounty')>0)
-assert(m.KitLifecycle and m.KitLifecycle.State.TweenTPCount>0,'Nearby movement must use the actual Kit TweenTo')
+assert(m.KitLifecycle and m.Tracker.Steps>0,'Gravity must use its RJR tracker: '..m.Tracker.Steps..' / '..m.Engine.Phase..' / '..m.Engine.Status)
+local priorFrame,priorPosition=root.CFrame,root.Position
+local enemyPos=er.Position;local enemyFrame=er.CFrame;er.Position=e.Vector3.new(root.Position.X,-12,root.Position.Z);er.CFrame=e.CFrame.new(er.Position)
+m.Adapter:Chase(er.Position,.05);rt.Services.RunService.Stepped:Fire(0,.05)
+er.Position=enemyPos;er.CFrame=enemyFrame
+assert(root.CFrame.Position.Y>=m.Settings.WaterMinY,'Close-range chase must respect the water floor')
+m.KitLifecycle.TweenTo(e.CFrame.new(root.Position.X,-90,root.Position.Z))
+local oldMover=m.KitLifecycle.State.PartTele;assert(oldMover)
+m.Adapter:IdleRise('Search')
+assert(not oldMover.Parent and not m.KitLifecycle.State.PartTele and not m.KitLifecycle.State.TweenObj,'Search must remove the old corpse-following mover')
+assert(root.CFrame.Position.Y>=m.Settings.IdleMinHeight,'The old follow tween must not override ascent')
+m.Adapter:EndIdle();root.CFrame=priorFrame;root.Position=priorPosition
+
 local beforeDown=0;for _,event in ipairs(input)do if event.Down then beforeDown+=1 end end
 local targetCharacter=enemy.Character;enemy.Character=nil;advance(1)
 assert(m.Engine.Running and m.KitLifecycle.State.Target==enemy and m.KitLifecycle.State.TargetSuspended)
@@ -104,8 +117,10 @@ local energy=obj('NumberValue','RaceEnergy',char);energy.Value=.5
 local transformed=obj('BoolValue','RaceTransformed',char);transformed.Value=false
 local events=obj('Folder','Events',rt.Services.ReplicatedStorage);local activate=obj('BindableEvent','ActivateRaceV4',events)
 local v4Requests=0;activate.Event:Connect(function()v4Requests+=1 end)
+char.ChildAdded:Fire(energy)
 advance(.6);assert(v4Requests==0)
-energy.Value=1;advance(.6);assert(v4Requests==1)
+energy.Value=1;assert(v4Requests==1,'Full charge must request V4 without waiting for the next polling interval');advance(.6);assert(v4Requests==1)
+advance(1.8);assert(v4Requests==1,'An unacknowledged V4 request must not overlap another cinematic')
 transformed.Value=true;advance(2.2);assert(v4Requests==1)
 local v4=w:ResolveControl('Gravity bounty Auto V4');v4:Set(false);transformed.Value=false;advance(.6);assert(v4Requests==1)
 v4:Set(true);advance(.6);assert(v4Requests==2)
@@ -123,7 +138,25 @@ players.GetPlayers=function()return {me,enemy,second}end
 players.GetPlayerByUserId=function(_,id)return id==second.UserId and second or(id==enemy.UserId and enemy or me)end
 assert(m.Adapter:Choose({},enemy.UserId).Id==second.UserId)
 advance(.25);assert(m.Engine.TargetId==second.UserId,'Nearby target must replace defeated one without idling')
-toggle:Set(false);assert(not m.Engine.Running and swimming);advance(2.2);assert(v4Requests==2,'Stopping bounty must stop V4 requests')
+local beforeStop=v4Requests;toggle:Set(false);assert(not m.Engine.Running and swimming);advance(2.2);assert(v4Requests==beforeStop,'Stopping bounty must stop V4 requests')
+-- Every hop refreshes the snapshot while the queued bootstrap remains unique.
+local queuedBefore=#queued
+m.Settings.TweenSpeed=315;m.Settings.Team='Marines';m.Settings.Categories.Gun=false;m.Settings.AutoV3=false
+m.Engine.Running=true;m.Adapter.QueueResume();local queuedNow=#queued
+local resumePath='Darling-Gravity-Bounty-Resume-'..me.UserId..'.json'
+local first=rt.Services.HttpService:JSONDecode(rt.Files[resumePath]);assert(first.Config.TweenSpeed==315)
+m.Settings.TweenSpeed=350;m.Adapter.QueueResume()
+local latest=rt.Services.HttpService:JSONDecode(rt.Files[resumePath])
+assert(#queued==queuedNow and queuedNow<=queuedBefore+1 and latest.Config.TweenSpeed==350,'A settings change after Start must refresh the hop snapshot without duplicate callbacks')
+assert(queued[#queued]:find('WinterSoulResumeGravityConfig',1,true),'Winter bootstrap must pass settings to the Loader')
+m.Engine.Running=false
+bridge:RestoreGravityResume(latest.Config,{Earned=25000,Lost=1000,Seconds=90})
+assert(m.Settings.TweenSpeed==350 and w:ResolveControl('Gravity travel speed'):Get()==350)
+assert(w:ResolveControl('Gravity join team'):Get()=='Marines'and not w:ResolveControl('Gravity gun skills'):Get())
+assert(m.Stats.Earned==25000 and m.Stats.Lost==1000 and m.Stats.Seconds==90)
+assert(not w:ResolveControl('Gravity bounty Auto V3'):Get(),'The resumed backend and UI must agree before Start')
+m.Settings.Team='Pirates';m.Settings.Categories.Gun=true
+
 -- Test mutual ownership using the actual Kit backend, not a stub.
 local data=obj('Folder','Data',me);local fruit=obj('StringValue','DevilFruit',data);fruit.Value='Kitsune'
 local kit=w:ResolveControl('Auto bounty');kit:Set(true)

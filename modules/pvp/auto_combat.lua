@@ -35,6 +35,29 @@ local function hasBusoActive(char)
     return false
 end
 
+local remotes=ReplicatedStorage:FindFirstChild('Remotes')
+local commE=remotes and remotes:FindFirstChild('CommE')
+local combatEvent
+local v3Gate=WinterSoulV3Gate or{NextAt=0}
+if commE and commE.OnClientEvent then Scope:Connect(commE.OnClientEvent,function(kind,active)
+    if kind=='InCombat'then combatEvent=active==true end
+end)end
+Scope:Connect(LocalPlayer.CharacterAdded,function()combatEvent=nil end)
+local function inCombat(char)
+    local native=char:GetAttribute('InCombat')
+    if type(native)=='boolean'then return native end
+    if type(combatEvent)=='boolean'then return combatEvent end
+    local pg=LocalPlayer:FindFirstChildOfClass('PlayerGui')
+    local main=pg and pg:FindFirstChild('Main');local bottom=main and main:FindFirstChild('BottomHUDList')
+    local notice=bottom and bottom:FindFirstChild('InCombat')
+    if not notice or notice.Visible~=true then return false end
+    local parent=notice.Parent
+    while parent and parent~=pg do
+        if(parent:IsA('GuiObject')and not parent.Visible)or(parent:IsA('ScreenGui')and not parent.Enabled)then return false end
+        parent=parent.Parent
+    end
+    return true
+end
 local function checkLoopGating()
     local needLoop = AutoCombat.AutoBusoEnabled or AutoCombat.AutoV3Enabled or AutoCombat.AutoV4Enabled
 
@@ -59,10 +82,18 @@ local function checkLoopGating()
                 if AutoCombat.AutoV3Enabled then
                     pcall(function()
                         local char = LocalPlayer and LocalPlayer.Character
-                        if char and not char:GetAttribute("V3Active") and not char:GetAttribute("AbilityActive") then
+                        local hum=char and char:FindFirstChildOfClass('Humanoid')
+                        local transformed=char and char:FindFirstChild('RaceTransformed')
+                        local busy=char and char:FindFirstChild('Busy')
+                        local equipped=char and char:FindFirstChildOfClass('Tool');local flight=equipped and equipped:FindFirstChild('InFlight')
+                        if char and hum and hum.Health>0 and not hum.Sit and inCombat(char)
+                            and not(flight and flight.Value==true)and not char:GetAttribute('Busy')and not(busy and busy:IsA('BoolValue')and busy.Value)
+                            and not(transformed and transformed.Value)and os.clock()>=(v3Gate.NextAt or 0)
+                            and not char:GetAttribute('V3Active')and not char:GetAttribute('AbilityActive')then
                             local remotes = ReplicatedStorage:FindFirstChild("Remotes")
                             local commE = remotes and remotes:FindFirstChild("CommE")
                             if commE then
+                                v3Gate.NextAt=os.clock()+1.5
                                 commE:FireServer("ActivateAbility")
                             end
                         end

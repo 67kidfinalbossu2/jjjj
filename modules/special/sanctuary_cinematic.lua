@@ -94,7 +94,7 @@ local function finish(openHub)
     stopped, api.IsPlaying, api.Status = true, false, "stopped"
     if bound then pcall(function() Scope:UnbindFromRenderStep(bindName) end) end
     for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
-    for g, enabled in pairs(hidden) do pcall(function() g.Enabled = enabled end) end
+    for g, enabled in pairs(hidden) do pcall(function() Scope:ShowGui(g) end) end
     if humanSaved.humanoid then pcall(function()
         local h = humanSaved.humanoid
         h.WalkSpeed = humanSaved.speed; h.AutoRotate = humanSaved.rotate
@@ -680,7 +680,7 @@ local function start()
     actor=buildActor(character)
     if stopped then return end
     for _,g in ipairs(playerGui:GetChildren()) do
-        if g:IsA("ScreenGui") and g~=gui then hidden[g]=g.Enabled; g.Enabled=false end
+        if g:IsA("ScreenGui") and g~=gui then hidden[g]=true; Scope:HideGui(g) end
     end
     local h=character:FindFirstChildOfClass("Humanoid")
     if h then

@@ -10,7 +10,7 @@ local function apply(config)
         local v=config[key]
         if type(v)=='number'and v==v then settings[key]=math.clamp(v,range[1],range[2])end
     end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV4','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV3','AutoV4','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
     if config.Team=='Pirates'or config.Team=='Marines'then settings.Team=config.Team end
     if type(config.Categories)=='table'then
         for key in pairs(settings.Categories)do if type(config.Categories[key])=='boolean'then settings.Categories[key]=config.Categories[key]end end
@@ -35,7 +35,7 @@ local resumeFile='Darling-Gravity-Bounty-Resume-'..adapter.Player.UserId..'.json
 local function savedSettings()
     local saved={Categories=table.clone(settings.Categories),Schema=3,Team=settings.Team}
     for key in pairs(ranges)do saved[key]=settings[key]end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV4','ResumeAfterHop'}do saved[key]=settings[key]end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV3','AutoV4','ResumeAfterHop'}do saved[key]=settings[key]end
     return saved
 end
 adapter.ShouldHop=function()
@@ -46,13 +46,14 @@ adapter.ClearResumeIntent=function()
     if type(writefile)=='function'then pcall(writefile,resumeFile,'{"Enabled":false}')end
 end
 adapter.QueueResume=function()
-    if not settings.ResumeAfterHop or adapter.ResumeQueued then return end
+    if not settings.ResumeAfterHop then return end
     local queue=queue_on_teleport or(syn and syn.queue_on_teleport)
     if type(queue)~='function'or type(readfile)~='function'or type(writefile)~='function'then
         engine:Log('Automatic reload unavailable; hop continues without resuming.');return
     end
     local payload={Enabled=true,Winter=options.Winter==true,Config=savedSettings(),Stats={Earned=stats.Earned,Lost=stats.Lost,Seconds=stats.Seconds}}
     writefile(resumeFile,services.HttpService:JSONEncode(payload))
+    if adapter.ResumeQueued then return end
     local script=string.format([[local ok,raw=pcall(readfile,%q)
 if not ok then return end
 local parsed,data=pcall(function()return game:GetService('HttpService'):JSONDecode(raw)end)
@@ -60,6 +61,7 @@ if not parsed or type(data)~='table'or data.Enabled~=true then return end
 pcall(writefile,%q,'{"Enabled":false}')
 local g=(getgenv and getgenv())or _G
 if data.Winter then
+ g.WinterSoulResumeGravityConfig=data.Config;g.WinterSoulResumeGravityStats=data.Stats
  g.WinterSoulResumeGravityBounty=true
  loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()
 else
@@ -68,11 +70,18 @@ else
 end]],resumeFile,resumeFile)
     queue(script);adapter.ResumeQueued=true;engine:Log('Automatic reload and resume queued for the next server.')
 end
-if type(options.ResumeStats)=='table'then
-    stats.Earned=math.max(0,tonumber(options.ResumeStats.Earned)or 0)
-    stats.Lost=math.max(0,tonumber(options.ResumeStats.Lost)or 0)
-    started-=math.max(0,tonumber(options.ResumeStats.Seconds)or 0)
+function app.RestoreSession(config,resumeStats)
+    assert(not engine.Running and not engine.StartPending,'Stop Gravity bounty before restoring its session')
+    apply(config)
+    local function finite(value)local n=tonumber(value);return n and n==n and math.abs(n)<1e12 and math.max(0,n)or 0 end
+    if type(resumeStats)=='table'then
+        stats.Earned=finite(resumeStats.Earned);stats.Lost=finite(resumeStats.Lost)
+        stats.Seconds=finite(resumeStats.Seconds);started=os.clock()-stats.Seconds
+        previousBounty,previousTeam=nil,nil
+    end
+    changed()
 end
+if options.ResumeStats then app.RestoreSession(nil,options.ResumeStats)end
 engine.OnLog=options.Log
 function app.Start()adapter:CancelHop();engine:Start()end
 function app.Stop()engine:Stop()end
@@ -108,7 +117,7 @@ function app:Destroy()
 end
 ui.OnUnload=function()app:Destroy()end
 
-if options.KitLifecycle then lifecycle=createKitLifecycle(app)end
+if options.KitLifecycle then lifecycle=createKitLifecycle(app,services)end
 
 task.spawn(function()
     local ok,why=pcall(adapter.Initialize,adapter,createMouseBridge)

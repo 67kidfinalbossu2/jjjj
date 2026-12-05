@@ -5,9 +5,9 @@ local player=rt.Services.Players.LocalPlayer;local char=obj('Model','Character',
 local root=obj('Part','HumanoidRootPart',char);root.Position=e.Vector3.zero;root.CFrame=e.CFrame.new()
 local hum=obj('Humanoid','Humanoid',char);hum.Health=100;hum.MaxHealth=100;hum.SetStateEnabled=function()end;hum.GetState=function()return e.Enum.HumanoidStateType.Running end;hum.ChangeState=function()end
 local seated=true;hum.GetStateEnabled=function(_,state)return seated end;hum.SetStateEnabled=function(_,state,v)if state==e.Enum.HumanoidStateType.Seated then seated=v end end
-local remotes=obj('Folder','Remotes',rs);local comm=obj('RemoteEvent','CommE',remotes);local calls={}
+local remotes=obj('Folder','Remotes',rs);local comm=obj('RemoteEvent','CommE',remotes);local calls={};local v3Calls=0
 comm.OnClientEvent=obj('BindableEvent','IncomingKen').Event
-comm.FireServer=function(_,name,value)if name=='Ken'then calls[#calls+1]=value end end
+comm.FireServer=function(_,name,value)if name=='Ken'then calls[#calls+1]=value elseif name=='ActivateAbility'then v3Calls+=1 end end
 local global=obj('ModuleScript','Global',rs);local manager={active=false}
 manager.setActive=function(self,v)self.active=v end;e.require=function(m)if m==global then return {OM=manager}end;error('Optional fixture module unavailable')end
 local w=rt:Run(fs.readFile('WinterSoul.lua')):CreateWindow({Images={}})
@@ -20,6 +20,12 @@ listeners[#listeners][2](.6);assert(manager.active and calls[#calls]==true)
 bounty.Stop();assert(seated,'Stopping bounty must restore sitting');bounty.SetOption('AntiSeat',true);assert(seated,'Idle config changes must not disable sitting');manager.active=false;local count=#calls
 rt.Services.RunService.Heartbeat:Fire(.6);assert(#calls==count and not manager.active,'Stopping bounty must stop the Ken keeper')
 manager.active=true;bounty.DisableKen();assert(not manager.active and calls[#calls]==false and not bounty.Settings.AutoInstinct)
+bounty.State.Running=true;bounty.SetOption('AutoV3',true)
+assert(not bounty.TryV3()and v3Calls==0,'Bounty V3 must stay off while idle')
+char:SetAttribute('InCombat',true);assert(bounty.TryV3()and v3Calls==1)
+assert(not bounty.TryV3()and v3Calls==1,'V3 requests must be bounded')
+char:SetAttribute('InCombat',false);e.advance(2);assert(not bounty.TryV3()and v3Calls==1)
+bounty.Stop()
 local energy=obj('NumberValue','RaceEnergy',char);energy.Value=.5
 local transformed=obj('BoolValue','RaceTransformed',char);transformed.Value=false
 local events=obj('Folder','Events',rs);local activation=obj('BindableEvent','ActivateRaceV4',events)

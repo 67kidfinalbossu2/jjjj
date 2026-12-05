@@ -92,7 +92,7 @@ local function runAnimation(customConfig, onComplete)
         for _,o in ipairs(cleanupItems) do pcall(function() o:Destroy() end) end
         for _,o in pairs(incoming) do pcall(function() o:Destroy() end) end
         for p,v in pairs(hiddenParts) do pcall(function() p.LocalTransparencyModifier=v end) end
-        for g,v in pairs(hiddenGuis) do pcall(function() g.Enabled=v end) end
+        for g,v in pairs(hiddenGuis) do pcall(function() Scope:ShowGui(g) end) end
         if saved.root then pcall(function() saved.root.Anchored=false end) end
         if saved.humanoid then pcall(function()
             saved.humanoid.WalkSpeed=(saved.walkSpeed and saved.walkSpeed>=16) and saved.walkSpeed or 16
@@ -1093,7 +1093,7 @@ local function runAnimation(customConfig, onComplete)
         connect(character.DescendantAdded,hide)
         if CONFIG.HideGameUI then
             for _,g in ipairs(playerGui:GetChildren()) do
-                if g:IsA("ScreenGui") and g~=gui and g.Enabled then hiddenGuis[g]=true; g.Enabled=false end
+                if g:IsA("ScreenGui") and g~=gui then hiddenGuis[g]=true; Scope:HideGui(g) end
             end
         end
         prepareLighting()

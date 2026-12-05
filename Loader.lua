@@ -1,3 +1,24 @@
+local session=(getgenv and getgenv())or _G
+local function restoreGravity(window)
+    if not session.WinterSoulResumeGravityBounty then return end
+    if session.WinterSoulResumeGravityConfig or session.WinterSoulResumeGravityStats then
+        window.MonodyRuntime:RestoreGravityResume(session.WinterSoulResumeGravityConfig,session.WinterSoulResumeGravityStats)
+        session.WinterSoulResumeGravityConfig=nil;session.WinterSoulResumeGravityStats=nil
+    end
+end
+local prior=session.WinterSoulActiveWindow
+if session.WinterSoulBooting then return prior end
+if prior and not prior.Destroyed then
+    local resumes={WinterSoulResumeTiki='Tiki Kaitun',WinterSoulResumeBounty='Auto bounty',WinterSoulResumeGravityBounty='Gravity bounty'}
+    local queued=false
+    for flag,name in pairs(resumes)do
+        if session[flag]then queued=true;if prior.ConfigReady then if flag=='WinterSoulResumeGravityBounty'then restoreGravity(prior)end;session[flag]=nil;local control=prior:ResolveControl(name);if control then control:Set(true)end end end
+    end
+    if queued then return prior end
+    prior:Destroy()
+end
+session.WinterSoulBooting=true
+local booted,result=pcall(function()
 -- Winter Soul — by Darling. Runtime sources are pinned to one reviewed release.
 local release = "349097963ec41039cd590963b11fed656ed46b92"
 local base = "https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/" .. release .. "/"
@@ -63,10 +84,23 @@ end, {Preview = false,IntroFactory=config.CinematicIntro~=false and load("module
 
 window.Release=release:sub(1,12)
 local global=(getgenv and getgenv())or _G
+local migrate=window.Options.MigrateConfig
+window.Options.MigrateConfig=function(saved)
+    migrate(saved)
+    -- A hop snapshot is newer than the general profile; restore it before enabling this mode.
+    if global.WinterSoulResumeGravityBounty then saved.Flags['AutoBountyGravity/Gravity bounty']=nil end
+end
 window:EnableAutoConfig(function()
 if window.MonodyRuntime then window.MonodyRuntime:RestoreKeybinds()end
 for flag,name in pairs({WinterSoulResumeTiki='Tiki Kaitun',WinterSoulResumeBounty='Auto bounty',WinterSoulResumeGravityBounty='Gravity bounty'})do
- if global[flag] then global[flag]=nil;local control=window:ResolveControl(name);if control then control:Set(true)end end
+ if global[flag] then if flag=='WinterSoulResumeGravityBounty'then restoreGravity(window)end;global[flag]=nil;local control=window:ResolveControl(name);if control then control:Set(true)end end
 end
 end)
 return window
+
+end)
+session.WinterSoulBooting=nil
+if not booted then error(result,0)end
+session.WinterSoulActiveWindow=result
+result:AddCleanup(function()if session.WinterSoulActiveWindow==result then session.WinterSoulActiveWindow=nil end end)
+return result

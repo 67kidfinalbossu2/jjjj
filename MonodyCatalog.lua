@@ -22,7 +22,7 @@ local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
 local bounty={Id='AutoBounty',Name='Auto Bounty kit',Controls={
- toggle('Auto bounty','bounty','enabled'),toggle('Bounty Auto V4','bounty','AutoV4',true),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
+ toggle('Auto bounty','bounty','enabled'),toggle('Bounty Auto V3','bounty','AutoV3',true),toggle('Bounty Auto V4','bounty','AutoV4',true),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
  toggle('Bounty Kitsune sequence','bounty','KitOneShot'),choice('Join team','bounty','Team',{'Pirates','Marines'}),
  slider('Travel speed','bounty','TweenSpeed',185,50,700,10),slider('Minimum level','bounty','MinLevel',2000,1,2800),slider('Minimum bounty','bounty','MinBounty',2500000,0,30000000,100000),
  slider('Retreat health','bounty','RetreatAtHP',4000,100,15000,100),slider('Return health','bounty','ReturnAtHP',9000,200,15000,100),
@@ -67,7 +67,7 @@ catalog[#catalog+1]={Id='Fruits',Name='Fruits',Icon='star',Controls={
 -- Reorganize without changing the original callback owners or parameter values.
 local tabs={};for _,tab in ipairs(catalog)do tabs[tab.Id]=tab end
 local gravityBounty={Id='AutoBountyGravity',Name='Auto Bounty Gravity',Icon='orbit',Controls={
- choice('Gravity join team','gravity_bounty','Team',{'Pirates','Marines'}),toggle('Gravity bounty','gravity_bounty','enabled'),toggle('Gravity Auto Ken','gravity_bounty','AutoKen',true),toggle('Gravity bounty Auto V4','gravity_bounty','AutoV4',true),button('Skip gravity target','gravity_bounty','skip'),button('Hop gravity server','gravity_bounty','hop'),
+ choice('Gravity join team','gravity_bounty','Team',{'Pirates','Marines'}),toggle('Gravity bounty','gravity_bounty','enabled'),toggle('Gravity Auto Ken','gravity_bounty','AutoKen',true),toggle('Gravity bounty Auto V3','gravity_bounty','AutoV3',true),toggle('Gravity bounty Auto V4','gravity_bounty','AutoV4',true),button('Skip gravity target','gravity_bounty','skip'),button('Hop gravity server','gravity_bounty','hop'),
  button('Gravity bounty status','gravity_bounty','status'),
  item('Dropdown','First gravity target','gravity_bounty','target','None',{Options={'None'},LivePlayers=true}),
  toggle('Gravity aimbot','gravity_bounty','Aimbot',true),toggle('Gravity camera aim','gravity_bounty','CameraAim',true),
@@ -142,4 +142,5 @@ local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','AutoBoun
 local ordered={};local seen={}
 for _,id in ipairs(order)do if tabs[id]then ordered[#ordered+1]=tabs[id];seen[id]=true end end
 for _,tab in ipairs(catalog)do if not seen[tab.Id]then ordered[#ordered+1]=tab end end
+table.insert(tabs.HUD.Controls,button('Restore game HUD','controls_hud','restore_game'))
 return ordered

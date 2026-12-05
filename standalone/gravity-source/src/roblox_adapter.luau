@@ -319,6 +319,7 @@ function Adapter:IdleRise(mode)
     local _,root,hum=self:Character()
     if not root or not hum or hum.Health<=0 then self:EndIdle();return end
     if self.IdleRoot~=root or self.IdleMode~=mode then
+        if self.NativeCleanup then self.NativeCleanup()end
         self:EndIdle();self.IdleRoot,self.IdleMode=root,mode
         self.IdleGoal=CFrame.new(root.Position.X,math.max(self.Settings.IdleMinHeight,root.Position.Y+self.Settings.IdleRiseDistance),root.Position.Z)
         self.AirHold=Instance.new('BodyVelocity');self.AirHold.Name='DarlingGravityAirHold'
@@ -379,7 +380,7 @@ function Adapter:Move(position, look, dt)
 end
 
 function Adapter:Chase(target, dt)
-    if self.NativeChase then self:EndIdle();self:PrepareMovement(true);self.NativeChase(target);return end
+    if self.NativeChase then self:EndIdle();self:PrepareMovement(true);self.NativeChase(target,dt);return end
     self:Move(Vector3.new(target.X, math.max(self.Settings.WaterMinY, target.Y + self.Settings.TargetOffset), target.Z), target, dt)
 end
 

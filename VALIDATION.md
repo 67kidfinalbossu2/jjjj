@@ -2,12 +2,12 @@
 
 ## Current local checks
 
-- 34 Luau suites pass. All 95 production Lua sources compile.
+- 36 Luau suites pass. All 96 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
 - `cinematic_intro.luau`: supplied 638-slot/60fps clip timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
 - `gravity_restart.luau` (supersedes the former keyboard-sequence fixture): exact supplied native activation/exit payloads, replicated InFlight exit, ignored-stop retries, outstanding-call coalescing, four-second recovery, manual player/island destinations, late responses after Off, mastery/native-remote preflight, error rollback and cleanup.
-- `gravity_bounty.luau`: adjacent tabs, lazy/no-second-GUI embedding, native transfer-to-combat, equip-created native values/remotes, exact Kit tween usage, disappearance/detachment/reappearance and grace expiration, separate logs, death exclusion, nearby reacquisition, invalid preflight, movement ownership, V4 charge/transformation/off and reset/unload.
+- `gravity_bounty.luau`: adjacent tabs, lazy/no-second-GUI embedding, native transfer-to-combat, equip-created native values/remotes, Gravity-only predictive orbit tracking, disappearance/detachment/reappearance and grace expiration, separate logs, death exclusion, nearby reacquisition, invalid preflight, movement ownership, V4 charge/immediate request/coalescing/transformation/off, fresh hop payloads and UI/session restoration, and reset/unload.
 - `esp_coverage.luau`: 12,000-stud torso fallback, offscreen markers, independent highlights, range/zero-unlimited, character replacement, unavailable counts, nearest world-marker cap and refilling freed slots.
 - `soru_action.luau`, `ken_state.luau`, `new_features.luau` and `new_protocols.luau` now cover selected-target native Mouse aim, camera restoration, missing-target rejection, exactly-once Soru input release, active-only Anti Seat with original-state restoration, privacy state restoration and guarded continuation cancellation.
 - The other suites cover integration, all lazy tabs/callback factories, feature controls, FOV/tracers/ESP, loader/retries/cache, widgets/keybinds, supplied algorithms, automation/logs, responsive navigation, preferences/reset/reload, Soru dispatch, player inspection, companion, shop/visual payloads, pulse tracking, HUD loading, Ken state and timed UI effects.
@@ -31,3 +31,9 @@ The separate Gravity source package also passes 27 controller scenarios, seven s
 These checks run in a local Roblox mock with real datatype values and controlled scheduling. The effects fixture advances tween goals over time, rather than only checking final values. It still does not render Roblox frames or measure actual phone FPS. The optional browser preview only represents UI layout.
 
 No live Blox Fruits/Delta session was controlled for this revision. The checks do not establish server teleport or attack acceptance, live cooldowns, V4 eligibility, every native hook variant, external script availability, asset/audio permissions, or exact device rendering. See AUDIT.md for the reproduced findings and their scope.
+
+## Latest regression checks
+
+`rejoin.luau` covers one pending request, paused controls without saved-state loss, once-only guarded reload, acknowledgement, one matchmaking fallback, rollback, early unload and flight-cleanup timeout. `combat_hud.luau` checks V3 combat signal precedence, idle/off behavior and overlapping HUD visibility leases. `ken_state.luau` also checks bounty V3 combat-only/rate gates. `gravity_bounty.luau` exercises the replacement tracker, water floor, old mover cleanup, unacknowledged V4 coalescing and post-Start hop-setting changes. `cinematic_intro.luau` now tests team-menu/loading/spawn gates.
+
+Source checks still pass for all nine protected attack blocks, native Gravity transport, both original fruit bodies, embedded Kit core and every packed intro JPEG/audio byte. Kit's TweenTo and mainLoop tracking spans are unchanged relative to the previous published revision.

@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "b89fd2e31615486e7db7f0858d427d6c674a792f2250c2565e5f341e0d374667"
+    "moduleSha256": "d6da259cb90b9dcccf33836b9ec896376c7d32c148834a59745e79bfbc2d2fce"
   },
   "fruit_storage": {
     "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
@@ -153,15 +153,17 @@
     "proofs": "tests/intro-proofs.json"
   },
   "gravity_bounty": {
-    "moduleSha256": "9ba08f997913963b79f2d39bf10e410d459d4d0f9a5f62689e7be80cfdb6d716",
+    "moduleSha256": "ab1c2a0b4263bb1dd353b724ad9403a152314b1684d0ab246fec4877290c350d",
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4. Saved Auto Ken and team preference; team-first, cancellable character/tool readiness startup with coalesced requests and a 20-second bound.",
-    "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb"
+    "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb",
+    "tracking": "Gravity-only RJR sampled predictive orbit; shared Kit hunting/scan/hop retained. Kit tracking unchanged.",
+    "trackerSha256": "8a6535a31664b1d09cbab79a6fe4dca1a2f7545720e6ecfc51fb1785280488be"
   },
   "intro": {
     "reference": "User-supplied _runIntro sprite clip (fdd0f2ea-ccbf-434c-b526-82e266abab60)",
     "sha256": "c3a554cf997608b2e097cb17911bfdefffe025aabd9669e969a1ab52b0190fbe",
-    "moduleSha256": "f9f6cbded99baa68b2116142fc3f7da7a1ec9959bba45ed36bcfe2c5a8a0cf31",
+    "moduleSha256": "df638a64ff4110ebe714856a5e83784edebf410013102468bfda97a113c42eb6",
     "assetPackSha256": "bc6820ec28a6c61a3d1b92d6cae6dc6bf2e44669485fc6bd7714f0e47f96d160",
     "adaptation": "88 JPEG sheets and supplied audio retained byte-for-byte; complete 638-slot/60fps frame map preserved. Base64 extracted offline into one packed asset; loading labels/progress removed; transparent white Skip; seven-sheet warm window and owned cancellation."
   }

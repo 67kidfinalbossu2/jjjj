@@ -4,6 +4,7 @@
 local createKitScope=(function()
 -- Ownership for imported features. No update loop and no automatic feature startup.
 local Scope={};Scope.__index=Scope
+local hiddenGuis=setmetatable({},{__mode="k"})
 function Scope.new()
     local self=setmetatable({Connections={},Threads={},Objects={},Drawings={},Hooks={},ThreadByRef=setmetatable({},{__mode="k"}),Tweens={},Bound={},Destroyed=false},Scope)
     local tasks={wait=task.wait}
@@ -58,6 +59,23 @@ end
 function Scope:UnbindFromRenderStep(name)
     self.Bound[name]=nil;game:GetService("RunService"):UnbindFromRenderStep(name)
 end
+function Scope:HideGui(gui)
+    if self.Destroyed or gui:GetAttribute('WinterSoulOwned')then return end
+    local record=hiddenGuis[gui]
+    if not record then record={Enabled=gui.Enabled,Owners={}};hiddenGuis[gui]=record end
+    record.Owners[self]=true;self.HiddenGuis=self.HiddenGuis or {};self.HiddenGuis[gui]=true
+    gui.Enabled=false
+end
+function Scope:ShowGui(gui)
+    local record=hiddenGuis[gui]
+    if not record or not record.Owners[self]then return end
+    record.Owners[self]=nil
+    if self.HiddenGuis then self.HiddenGuis[gui]=nil end
+    if not next(record.Owners)then hiddenGuis[gui]=nil;pcall(function()gui.Enabled=record.Enabled end)end
+end
+function Scope:ReleaseGuis()
+    for gui in pairs(self.HiddenGuis or{})do self:ShowGui(gui)end
+end
 function Scope:Destroy()
     if self.Destroyed then return end;self.Destroyed=true
     for name in pairs(self.Bound) do pcall(function() game:GetService("RunService"):UnbindFromRenderStep(name) end) end
@@ -67,6 +85,7 @@ function Scope:Destroy()
     for object in pairs(self.Drawings) do pcall(function() if object.Remove then object:Remove() elseif object.Destroy then object:Destroy() end end) end
     for object in pairs(table.clone(self.Objects)) do pcall(function() object:Destroy() end) end
     for i=#self.Hooks,1,-1 do pcall(self.Hooks[i]) end
+    self:ReleaseGuis()
     table.clear(self.Threads);table.clear(self.ThreadByRef);table.clear(self.Connections);table.clear(self.Objects);table.clear(self.Drawings);table.clear(self.Hooks);table.clear(self.Bound);table.clear(self.Tweens)
 end
 return Scope
@@ -183,6 +202,7 @@ HopMaxAttempts  = 5,
 HopCheckDelay   = 4,
 NoTargetTimeout = 15,
 AutoBuso        = true,
+AutoV3          = true,
 AutoV4          = false,
 AutoInstinct    = false,
 AutoPvPOnDeath  = true,
@@ -715,6 +735,7 @@ end
 return nil
 end
 local function canAttackCurrentTarget()
+if(STATE.V4PriorityUntil or 0)>tick()then return false end
 if not Settings.CloseRangeAttacks then return true end
 if not STATE.Running or STATE.HealthRetreat or STATE.FlyingUp or STATE.WaitingToHop then return false end
 local target=STATE.Target
@@ -801,10 +822,11 @@ if char:FindFirstChild("HasBuso") or char:GetAttribute("HasBuso") == true then r
 if CommF then pcall(function() CommF:InvokeServer("Buso") end) end
 end
 local v4Last = -math.huge
+local v4AwaitingUntil,v4Character=0,nil
 local function tryActivateV4()
 if not Settings.AutoV4 then return false end
 local now = tick()
-if now - v4Last < 2 then return false end
+if now - v4Last < .75 then return false end
 local char = LocalPlayer.Character
 if not char then return false end
 local energy = char:FindFirstChild("RaceEnergy")
@@ -813,7 +835,7 @@ local trans = char:FindFirstChild("RaceTransformed")
 if trans and trans.Value == true then return false end
 v4Last = now
 pcall(function() if CommE then CommE:FireServer("ActivateAwakening", true) end end)
-if UserInputService.TouchEnabled~=true then
+if not CommE and UserInputService.TouchEnabled~=true then
 pcall(function()
 VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Y, false, game)
 task.wait(0.05)
@@ -928,30 +950,67 @@ local energy=char and char:FindFirstChild('RaceEnergy')
 local transformed=char and char:FindFirstChild('RaceTransformed')
 if not hum or hum.Health<=0 then STATE.V4Status='Waiting for character';return false end
 if not energy or(tonumber(energy.Value)or 0)<1 then STATE.V4Status='Waiting for full charge';return false end
-if transformed and transformed.Value==true then STATE.V4Status='V4 active';return false end
-if tick()-v4Last<2 then STATE.V4Status='Waiting for retry';return false end
+if transformed and transformed.Value==true then v4AwaitingUntil=0;STATE.V4Status='V4 active';return false end
+if char~=v4Character then v4Character=char;v4AwaitingUntil=0;v4Last=-math.huge end
+if tick()<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
+if tick()-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
+if driver and driver.BeforeV4 and not driver.BeforeV4()then STATE.V4Status='Waiting for current action to release';return false end
+local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
+if char:GetAttribute('Busy')==true or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then STATE.V4Status='Waiting for current action to release';return false end
+STATE.V4PriorityUntil=tick()+.25
 local events=ReplicatedStorage:FindFirstChild('Events')
 local activation=events and events:FindFirstChild('ActivateRaceV4')
 if activation and activation:IsA('BindableEvent')then
-v4Last=tick()
+v4Last=tick();v4AwaitingUntil=tick()+6
 local ok,reason=pcall(function()activation:Fire()end)
 STATE.V4Status=ok and'Request sent'or'Activation failed'
 recordLog('V4',ok and'Native V4 activation requested.'or('V4 activation failed: '..tostring(reason)))
 return ok
 end
-return previousV4Activation()
+local ok=previousV4Activation()
+if ok then v4AwaitingUntil=tick()+6 end
+return ok
+end
+local v3Gate=WinterSoulV3Gate or{NextAt=0}
+local function tryActivateV3()
+if not STATE.Running or not Settings.AutoV3 or not inCombat()then return false end
+if(driver and driver.BlockSkills and driver.BlockSkills())or(STATE.V4PriorityUntil or 0)>tick()or tick()<v4AwaitingUntil then return false end
+local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
+if not hum or hum.Health<=0 or hum.Sit then return false end
+local transformed=char:FindFirstChild('RaceTransformed');local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
+if(transformed and transformed.Value)or char:GetAttribute('V3Active')or char:GetAttribute('AbilityActive')or char:GetAttribute('Busy')or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then return false end
+if tick()<(v3Gate.NextAt or 0)or not CommE then return false end
+v3Gate.NextAt=tick()+1.5
+return pcall(function()CommE:FireServer('ActivateAbility')end)
 end
 local function refreshSkillKeepers()
 if skillKeeper then skillKeeper:Disconnect();skillKeeper=nil end
-if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV4)then return end
+if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV3 and not Settings.AutoV4)then return end
 local elapsed=0
 skillKeeper=ownedConnect(RunService.Heartbeat,function(dt)
 elapsed=elapsed+dt;if elapsed<.5 then return end;elapsed=0
+if Settings.AutoV4 and STATE.Running then pcall(tryActivateV4)end
+if Settings.AutoV3 then pcall(tryActivateV3)end
 if Settings.AutoInstinct then pcall(tryInstinct)end
 if Settings.AutoBuso then fireBuso()end
-if Settings.AutoV4 and STATE.Running then pcall(tryActivateV4)end
 end)
 end
+local v4Links={}
+local function bindV4(character)
+for _,link in ipairs(v4Links)do link:Disconnect()end;table.clear(v4Links)
+if not character then return end
+local function watch(item)
+if item.Name=='RaceEnergy'or item.Name=='RaceTransformed'then
+v4Links[#v4Links+1]=ownedConnect(item:GetPropertyChangedSignal('Value'),function()pcall(tryActivateV4)end)
+pcall(tryActivateV4)
+end
+end
+for _,item in ipairs(character:GetChildren())do watch(item)end
+v4Links[#v4Links+1]=ownedConnect(character.ChildAdded,watch)
+end
+ownedConnect(LocalPlayer.CharacterAdded,bindV4)
+ownedConnect(LocalPlayer.CharacterRemoving,function()bindV4(nil)end)
+bindV4(LocalPlayer.Character)
 refreshSkillKeepers()
 local function enablePvP()
 if not CommF then return false end
@@ -1009,7 +1068,8 @@ writeRunIntent(STATE.Running)
 if teleportBootstrapQueued then return true end
 local queue=queue_on_teleport or queueonteleport or(syn and syn.queue_on_teleport)or(fluxus and fluxus.queue_on_teleport)
 if type(queue)~='function'then recordLog('Hop','Automatic reload requires teleport queue support.');return false end
-local script="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeBounty=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()"
+if type(readfile)~='function'or type(writefile)~='function'then return false end
+local script=string.format("local ok,wanted=pcall(readfile,%q);if not ok or wanted~='1'then return end;local e=(getgenv and getgenv())or _G;e.WinterSoulResumeBounty=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()",runIntentPath)
 local ok,reason=pcall(queue,script)
 if ok then teleportBootstrapQueued=true;recordLog('Hop','Sweet Bounty queued to reload and resume in the destination server.')
 else recordLog('Hop','Could not queue automatic reload: '..tostring(reason))end
@@ -1541,6 +1601,7 @@ STATE.Running = true
 STATE.TargetSuspended,STATE.TargetMissingAt=nil,nil
 if antiSeat then antiSeat.Refresh()end
 refreshSkillKeepers()
+if Settings.AutoV4 then pcall(tryActivateV4)end
 queueTeleportResume()
 STATE.Killed = {}
 STATE.Target = nil
@@ -1889,6 +1950,7 @@ refreshKitOneShot=kitOneShot.Refresh
 stopKitOneShot=kitOneShot.Stop
 local controller={Settings=Settings,State=STATE,Start=startAutoBounty,Stop=stopAutoBounty,Skip=function()skipTarget(false)end,Notify=Notify}
 controller.TryV4=tryActivateV4
+controller.TryV3=tryActivateV3
 controller.TweenTo=TweenTo
 controller.CleanupMovement=cleanupMovement
 controller.PerformanceStatus=performance.Status
@@ -1918,9 +1980,10 @@ assert(applySetting(key,value),'Invalid setting: '..tostring(key))
 if key=='WebhookEnabled'or key=='WebhookURL'or key=='WebhookInterval'then sessionTracker.Configure()end
 if key=='LowEffects'then performance.Effects(value)end
 if key=='GraphicsFlags'then performance.Flags(value)end
+if key=='ResumeAfterHop'then writeRunIntent(STATE.Running)end
 if key=='AntiSeat'then antiSeat.Refresh()end
 if key=='KitOneShot'then kitOneShot.Refresh()end
-if key=='AutoInstinct'or key=='AutoBuso'or key=='AutoV4'then refreshSkillKeepers()end
+if key=='AutoInstinct'or key=='AutoBuso'or key=='AutoV3'or key=='AutoV4'then refreshSkillKeepers()end
 normalizeSettings();saveConfig();return Settings[key]
 end
 controller.DisableKen=function()
@@ -1977,7 +2040,7 @@ return {
     GravityRecovery = 4, FailedGravityRetry = 1.5, FlightStopInterval = 0.2,
     GravityTimeout = 15, CooldownTimeout = 30,
     ArrivalTolerance = 120, ArrivalTimeout = 2,
-    WaterMinY = 8, TargetOffset = 3.2,
+    WaterMinY = 18, TargetOffset = 3.2,
     SkillHold = 0.1, SkillInterval = 0.25, M1Interval = 0.2,
     MinLevel = 0, MinBounty = 2500000, TeamCheck = true,
     ScanInterval = 0.15, SkipDuration = 60, MaxTargetTime = 90, NoDamageSeconds = 12,
@@ -1986,7 +2049,7 @@ return {
     HopMinPlayers = 1, HopMaxPlayers = 12, HopMaxAttempts = 10,
     IdleMinHeight = 650, IdleRiseDistance = 100, HopAscentSpeed = 200,
     Aimbot = true, CameraAim = true, Prediction = 0.08,
-    Team = 'Pirates', AutoKen = true, AutoBuso = true, AutoPvP = true, AutoV4 = true,
+    Team = 'Pirates', AutoKen = true, AutoBuso = true, AutoPvP = true, AutoV3 = true, AutoV4 = true,
     Categories = {Sword = true, Gun = true, Melee = true, Fruit = true},
     Skills = {Sword = {'Z', 'X'}, Gun = {'Z', 'X'}, Melee = {'Z', 'X', 'C'}, Fruit = {'Z', 'X', 'C'}},
 }
@@ -3159,6 +3222,7 @@ function Adapter:IdleRise(mode)
     local _,root,hum=self:Character()
     if not root or not hum or hum.Health<=0 then self:EndIdle();return end
     if self.IdleRoot~=root or self.IdleMode~=mode then
+        if self.NativeCleanup then self.NativeCleanup()end
         self:EndIdle();self.IdleRoot,self.IdleMode=root,mode
         self.IdleGoal=CFrame.new(root.Position.X,math.max(self.Settings.IdleMinHeight,root.Position.Y+self.Settings.IdleRiseDistance),root.Position.Z)
         self.AirHold=Instance.new('BodyVelocity');self.AirHold.Name='DarlingGravityAirHold'
@@ -3219,7 +3283,7 @@ function Adapter:Move(position, look, dt)
 end
 
 function Adapter:Chase(target, dt)
-    if self.NativeChase then self:EndIdle();self:PrepareMovement(true);self.NativeChase(target);return end
+    if self.NativeChase then self:EndIdle();self:PrepareMovement(true);self.NativeChase(target,dt);return end
     self:Move(Vector3.new(target.X, math.max(self.Settings.WaterMinY, target.Y + self.Settings.TargetOffset), target.Z), target, dt)
 end
 
@@ -3567,9 +3631,74 @@ end
 
 end)()
 
+local createGravityTracker=(function()
+-- Gravity-only chase adapted from RJRHub/AutoBounty (realkismile).
+-- Preserve its sampled prediction, orbit and pullback correction; own the connection
+-- and reuse a CFrame cursor instead of allocating a hidden Part for every chase.
+return function(adapter,engine,services)
+    local c=adapter.Settings
+    local tracker={Steps=0}
+    local accessorySpeeds={PilotHelmet=320,HunterCapeBlack=300}
+    local link,token,sample,cursor,lastSet,angle,nextOffset
+    local function stop()
+        if link then link:Disconnect();link=nil end
+        token,sample,cursor,lastSet,angle,nextOffset=nil,nil,nil,nil,nil,nil
+    end
+    local function step(dt)
+        local char,root,hum=adapter:Character()
+        local target=engine.Snapshot and engine.Snapshot.Target
+        local targetHum=target and target.Token and target.Token:FindFirstChildOfClass('Humanoid')
+        local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
+        if not engine.Running or engine.Transfer or engine.Retreating or engine.Hopping
+            or not root or not hum or hum.Health<=0 or not target or target.Token~=token
+            or not targetHum or targetHum.Health<=0 or not target.Root.Parent
+            or(flight and flight.Value)then stop();return end
+        local position=target.Root.Position;local now=os.clock();local velocity=Vector3.zero
+        if sample then
+            local interval=now-sample.At;local delta=position-sample.Position
+            if interval>0 and interval<1 and delta.Magnitude<=300 then velocity=delta/interval end
+        end
+        if not sample or now-sample.At>=.08 then sample={At=now,Position=position}end
+        if not nextOffset or now>=nextOffset then angle=math.random()*math.pi*2;nextOffset=now+.7 end
+        local goal=target.Root.CFrame+velocity*.162+Vector3.new(math.cos(angle)*10,0,math.sin(angle)*10)
+        local floor=c.WaterMinY
+        local map=services.Workspace:FindFirstChild('Map');local water=map and map:FindFirstChild('WaterBase-Plane')
+        if water and water:IsA('BasePart')then floor=math.max(floor,water.Position.Y+water.Size.Y*.5+12)end
+        goal=goal.Rotation+Vector3.new(goal.Position.X,math.max(floor,goal.Position.Y),goal.Position.Z)
+        if not cursor or(lastSet and(root.Position-lastSet).Magnitude>10)then cursor=root.CFrame end
+        local transformed=char:FindFirstChild('RaceTransformed')
+        local speed=transformed and transformed.Value and math.max(c.TweenSpeed,250)or c.TweenSpeed
+        for name,value in pairs(accessorySpeeds)do
+            local accessory=char:FindFirstChild(name)
+            if accessory and accessory:IsA('Accessory')then speed=math.max(speed,value)end
+        end
+        local delta=goal.Position-cursor.Position;local distance=delta.Magnitude
+        local stride=math.max(1,speed)*math.clamp(dt or 1/60,0,.1)
+        cursor=distance<=stride and goal or CFrame.new(cursor.Position+delta.Unit*stride)*goal.Rotation
+        root.CFrame=cursor;root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+        lastSet=cursor.Position;tracker.Steps+=1
+    end
+    function tracker.Chase()
+        local target=engine.Snapshot and engine.Snapshot.Target
+        if not target then stop();return end
+        if token~=target.Token then stop();token=target.Token end
+        if not link then
+            local _,root=adapter:Character();cursor=root and root.CFrame
+            link=services.RunService.Stepped:Connect(function(_,dt)
+                local ok,why=pcall(step,dt)
+                if not ok then stop();engine:Fault('Gravity tracker: '..tostring(why))end
+            end)
+        end
+    end
+    tracker.Stop=stop;tracker.Destroy=stop
+    return tracker
+end
+
+end)()
+
 local createKitLifecycle=(function()
 -- The actual Kitsune hunt/scan/hop/tween core drives this mode; only its combat is replaced.
-return function(app)
+return function(app,services)
     local engine,adapter,c=app.Engine,app.Adapter,app.Settings
     local original={Start=engine.Start,Stop=engine.Stop,Skip=engine.Skip,Hop=engine.RequestHop}
     local scope=createKitScope.new()
@@ -3588,6 +3717,11 @@ return function(app)
         if engine.Transfer then return true end
         local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
         return flight~=nil and flight.Value==true
+    end
+    driver.BeforeV4=function()
+        engine:ClearInputs();engine.Skill=nil;engine.NextAttack=os.clock()+.25
+        local sample=adapter:Read(engine.TargetId)
+        return not sample.Busy and not sample.Stunned
     end
     driver.QueueResume=function()if engine.Running then adapter.QueueResume()end;return true end
     driver.DeferHop=function()
@@ -3640,8 +3774,12 @@ return function(app)
             engine:SetPhase('Searching',state.ScanStatus or'Ascending while scanning');return
         end
         if target.Id~=engine.TargetId or target.Token~=engine.TargetToken or suspended then
+            if adapter.NativeCleanup then adapter.NativeCleanup()end
             engine:ClearInputs();engine.Skill=nil
             engine:Select(target);suspended=nil
+        end
+        if(state.V4PriorityUntil or 0)>(tick or os.clock)()and not engine.Transfer then
+            engine:ClearInputs();engine.Skill=nil;engine:SetPhase('V4','Prioritizing race transformation');return
         end
         engine:Step(os.clock(),.05)
         if not engine.Running then kit.Stop()end
@@ -3650,7 +3788,7 @@ return function(app)
     local function sync()
         local settings=kit.Settings
         settings.Team=c.Team
-        settings.AutoBuso=false;settings.AutoInstinct=c.AutoKen==true;settings.AutoV4=c.AutoV4==true
+        settings.AutoBuso=false;settings.AutoInstinct=c.AutoKen==true;settings.AutoV3=c.AutoV3==true;settings.AutoV4=c.AutoV4==true
         settings.FruitM1Enabled=false;settings.MeleeEnabled=false;settings.MeleeLock=false;settings.KitOneShot=false
         settings.LowEffects=false;settings.GraphicsFlags=false
         settings.TweenSpeed=c.TweenSpeed;settings.MaxDist=c.MaxHorizontal
@@ -3663,17 +3801,13 @@ return function(app)
         local logs=kit.GetLogs();local entry=logs[#logs]
         if entry then engine:Log(entry.Kind..': '..entry.Message)end
     end)
+    local tracker=createGravityTracker(adapter,engine,services)
+    app.Tracker=tracker
     adapter.NativeChase=function(position)
-        local _,root=adapter:Character();if not root then return end
-        local distance=(root.Position-position).Magnitude
-        if distance<=300 then kit.State.ReachedTarget=true end
-        local goal
-        if distance<40 then goal=CFrame.new(position)*CFrame.new(0,0,-5)
-        elseif distance<120 then goal=CFrame.new(position)*CFrame.new(0,5,-10)
-        else goal=CFrame.new(position.X,math.max(position.Y+30,60),position.Z)end
-        kit.TweenTo(goal)
+        local _,root=adapter:Character();if root and(root.Position-position).Magnitude<=300 then kit.State.ReachedTarget=true end
+        tracker.Chase()
     end
-    adapter.NativeCleanup=kit.CleanupMovement
+    adapter.NativeCleanup=function()tracker.Stop();kit.CleanupMovement()end
     local function begin(self,version)
         local ok,why=adapter:PrepareGravity()
         if version~=startVersion or not adapter.Alive then return false end
@@ -3754,7 +3888,7 @@ local function apply(config)
         local v=config[key]
         if type(v)=='number'and v==v then settings[key]=math.clamp(v,range[1],range[2])end
     end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV4','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV3','AutoV4','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
     if config.Team=='Pirates'or config.Team=='Marines'then settings.Team=config.Team end
     if type(config.Categories)=='table'then
         for key in pairs(settings.Categories)do if type(config.Categories[key])=='boolean'then settings.Categories[key]=config.Categories[key]end end
@@ -3779,7 +3913,7 @@ local resumeFile='Darling-Gravity-Bounty-Resume-'..adapter.Player.UserId..'.json
 local function savedSettings()
     local saved={Categories=table.clone(settings.Categories),Schema=3,Team=settings.Team}
     for key in pairs(ranges)do saved[key]=settings[key]end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV4','ResumeAfterHop'}do saved[key]=settings[key]end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV3','AutoV4','ResumeAfterHop'}do saved[key]=settings[key]end
     return saved
 end
 adapter.ShouldHop=function()
@@ -3790,13 +3924,14 @@ adapter.ClearResumeIntent=function()
     if type(writefile)=='function'then pcall(writefile,resumeFile,'{"Enabled":false}')end
 end
 adapter.QueueResume=function()
-    if not settings.ResumeAfterHop or adapter.ResumeQueued then return end
+    if not settings.ResumeAfterHop then return end
     local queue=queue_on_teleport or(syn and syn.queue_on_teleport)
     if type(queue)~='function'or type(readfile)~='function'or type(writefile)~='function'then
         engine:Log('Automatic reload unavailable; hop continues without resuming.');return
     end
     local payload={Enabled=true,Winter=options.Winter==true,Config=savedSettings(),Stats={Earned=stats.Earned,Lost=stats.Lost,Seconds=stats.Seconds}}
     writefile(resumeFile,services.HttpService:JSONEncode(payload))
+    if adapter.ResumeQueued then return end
     local script=string.format([[local ok,raw=pcall(readfile,%q)
 if not ok then return end
 local parsed,data=pcall(function()return game:GetService('HttpService'):JSONDecode(raw)end)
@@ -3804,6 +3939,7 @@ if not parsed or type(data)~='table'or data.Enabled~=true then return end
 pcall(writefile,%q,'{"Enabled":false}')
 local g=(getgenv and getgenv())or _G
 if data.Winter then
+ g.WinterSoulResumeGravityConfig=data.Config;g.WinterSoulResumeGravityStats=data.Stats
  g.WinterSoulResumeGravityBounty=true
  loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()
 else
@@ -3812,11 +3948,18 @@ else
 end]],resumeFile,resumeFile)
     queue(script);adapter.ResumeQueued=true;engine:Log('Automatic reload and resume queued for the next server.')
 end
-if type(options.ResumeStats)=='table'then
-    stats.Earned=math.max(0,tonumber(options.ResumeStats.Earned)or 0)
-    stats.Lost=math.max(0,tonumber(options.ResumeStats.Lost)or 0)
-    started-=math.max(0,tonumber(options.ResumeStats.Seconds)or 0)
+function app.RestoreSession(config,resumeStats)
+    assert(not engine.Running and not engine.StartPending,'Stop Gravity bounty before restoring its session')
+    apply(config)
+    local function finite(value)local n=tonumber(value);return n and n==n and math.abs(n)<1e12 and math.max(0,n)or 0 end
+    if type(resumeStats)=='table'then
+        stats.Earned=finite(resumeStats.Earned);stats.Lost=finite(resumeStats.Lost)
+        stats.Seconds=finite(resumeStats.Seconds);started=os.clock()-stats.Seconds
+        previousBounty,previousTeam=nil,nil
+    end
+    changed()
 end
+if options.ResumeStats then app.RestoreSession(nil,options.ResumeStats)end
 engine.OnLog=options.Log
 function app.Start()adapter:CancelHop();engine:Start()end
 function app.Stop()engine:Stop()end
@@ -3852,7 +3995,7 @@ function app:Destroy()
 end
 ui.OnUnload=function()app:Destroy()end
 
-if options.KitLifecycle then lifecycle=createKitLifecycle(app)end
+if options.KitLifecycle then lifecycle=createKitLifecycle(app,services)end
 
 task.spawn(function()
     local ok,why=pcall(adapter.Initialize,adapter,createMouseBridge)
@@ -3908,7 +4051,7 @@ if not game:IsLoaded()then game.Loaded:Wait()end
 local global=(getgenv and getgenv())or _G
 if global.DarlingGravityBounty and global.DarlingGravityBounty.Destroy then global.DarlingGravityBounty:Destroy()end
 local services={}
-for _,name in {'Players','RunService','ReplicatedStorage','VirtualInputManager','UserInputService','TweenService','CoreGui','HttpService','TeleportService'}do services[name]=game:GetService(name)end
+for _,name in {'Players','RunService','Workspace','ReplicatedStorage','VirtualInputManager','UserInputService','TweenService','CoreGui','HttpService','TeleportService'}do services[name]=game:GetService(name)end
 local app
 app=createApp(services,{UI=createUI,KitLifecycle=true,Config=global.GravityBountyConfig,Resume=global.GravityBountyResume,
  ResumeStats=global.GravityBountyResumeStats,OnDestroy=function()if global.DarlingGravityBounty==app then global.DarlingGravityBounty=nil end end})

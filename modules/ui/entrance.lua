@@ -25,7 +25,7 @@ return function(window,onFinished)
  local holder=make('Frame',gui,{Name='Clip',AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ClipsDescendants=true,Visible=false,ZIndex=2})
  make('UIAspectRatioConstraint',holder,{AspectRatio=FW/FH,DominantAxis=Enum.DominantAxis.Width,AspectType=Enum.AspectType.FitWithinMaxSize})
  local fade=make('Frame',gui,{Name='Fade',Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.new(),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=20})
- local skip=make('TextButton',gui,{Name='Skip',Size=UDim2.fromOffset(72,44),Position=UDim2.new(1,-88,0,14),BackgroundTransparency=1,BorderSizePixel=0,Text='Skip',TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamMedium,TextSize=14,AutoButtonColor=false,ZIndex=50})
+ local skip=make('TextButton',gui,{Name='Skip',Size=UDim2.fromOffset(72,44),Position=UDim2.new(1,-88,0,14),BackgroundTransparency=1,BorderSizePixel=0,Text='Skip',TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamMedium,TextSize=14,AutoButtonColor=false,Visible=false,ZIndex=50})
  api.Skip=skip
  local function connect(signal,fn)local c=signal:Connect(fn);links[#links+1]=c;return c end
  local function later(delay,fn)
@@ -57,6 +57,19 @@ return function(window,onFinished)
  connect(skip.MouseEnter,function()if not ending then tween(skip,{TextTransparency=.3},.12)end end)
  connect(skip.MouseLeave,function()if not ending then tween(skip,{TextTransparency=0},.12)end end)
  local function alive()return not finished and not ending and not window.Destroyed and not window.Minimized end
+ local function inGame()
+  local ok,loaded=pcall(function()return game:IsLoaded()end)
+  if not ok or not loaded then return false end
+  local player=game:GetService('Players').LocalPlayer
+  local character=player and player.Character
+  local root=character and character:FindFirstChild('HumanoidRootPart')
+  local humanoid=character and character:FindFirstChildOfClass('Humanoid')
+  if not player.Team or(player.Team.Name~='Pirates'and player.Team.Name~='Marines')or not character or not character:IsDescendantOf(workspace)or not root or not humanoid or humanoid.Health<=0 then return false end
+  local pg=player:FindFirstChildOfClass('PlayerGui');local main=pg and pg:FindFirstChild('Main')
+  local choose=main and main:FindFirstChild('ChooseTeam')
+  if choose and choose.Visible==true and main.Enabled~=false then return false end
+  return true
+ end
  local function nonce()
   local n=math.floor(os.clock()*1000)%16777216
   return string.char(n%256,math.floor(n/256)%256,math.floor(n/65536)%256,math.random(0,255),math.random(0,255),math.random(0,255),math.random(0,255))
@@ -140,6 +153,13 @@ return function(window,onFinished)
  later(nil,function()
   local ok,why=pcall(function()
    assets=registerAssets();if not alive()or not assets then return end
+   api.Prepared=true;api.Stage='WaitingGame'
+   local readySince
+   while alive()do
+    if inGame()then readySince=readySince or os.clock();if os.clock()-readySince>=.3 then break end else readySince=nil end
+    task.wait(.1)
+   end
+   if not alive()then return end
    activate(1)
    later(nil,function()
     sound=make('Sound',game:GetService('SoundService'),{Name='WinterSoulIntroAudio',SoundId=assets.Audio,Volume=.65});api.Sound=sound
@@ -149,7 +169,7 @@ return function(window,onFinished)
     if alive()and sound.IsLoaded and started then sound.TimePosition=os.clock()-started;sound:Play()end
    end)
    task.wait(.1);if not alive()then return end
-   started=os.clock();api.StartedAt=started;api.Stage='Playing'
+   started=os.clock();api.StartedAt=started;api.Stage='Playing';window.Main.GroupTransparency=1;skip.Visible=true
    bg.BackgroundTransparency=0;holder.Visible=true;fade.BackgroundTransparency=0;tween(fade,{BackgroundTransparency=1},.25)
    if sound and sound.IsLoaded then sound:Play()end
    update()
@@ -158,6 +178,6 @@ return function(window,onFinished)
   end)
   if not ok and not finished then api.Error=tostring(why);cleanup()end
  end)
- later(12,function()if not started then api.Error='Intro preparation timed out';cleanup()end end)
+ later(12,function()if not api.Prepared then api.Error='Intro preparation timed out';cleanup()end end)
  return api
 end

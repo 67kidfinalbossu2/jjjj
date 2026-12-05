@@ -1,5 +1,5 @@
 -- The actual Kitsune hunt/scan/hop/tween core drives this mode; only its combat is replaced.
-return function(app)
+return function(app,services)
     local engine,adapter,c=app.Engine,app.Adapter,app.Settings
     local original={Start=engine.Start,Stop=engine.Stop,Skip=engine.Skip,Hop=engine.RequestHop}
     local scope=createKitScope.new()
@@ -18,6 +18,11 @@ return function(app)
         if engine.Transfer then return true end
         local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
         return flight~=nil and flight.Value==true
+    end
+    driver.BeforeV4=function()
+        engine:ClearInputs();engine.Skill=nil;engine.NextAttack=os.clock()+.25
+        local sample=adapter:Read(engine.TargetId)
+        return not sample.Busy and not sample.Stunned
     end
     driver.QueueResume=function()if engine.Running then adapter.QueueResume()end;return true end
     driver.DeferHop=function()
@@ -70,8 +75,12 @@ return function(app)
             engine:SetPhase('Searching',state.ScanStatus or'Ascending while scanning');return
         end
         if target.Id~=engine.TargetId or target.Token~=engine.TargetToken or suspended then
+            if adapter.NativeCleanup then adapter.NativeCleanup()end
             engine:ClearInputs();engine.Skill=nil
             engine:Select(target);suspended=nil
+        end
+        if(state.V4PriorityUntil or 0)>(tick or os.clock)()and not engine.Transfer then
+            engine:ClearInputs();engine.Skill=nil;engine:SetPhase('V4','Prioritizing race transformation');return
         end
         engine:Step(os.clock(),.05)
         if not engine.Running then kit.Stop()end
@@ -80,7 +89,7 @@ return function(app)
     local function sync()
         local settings=kit.Settings
         settings.Team=c.Team
-        settings.AutoBuso=false;settings.AutoInstinct=c.AutoKen==true;settings.AutoV4=c.AutoV4==true
+        settings.AutoBuso=false;settings.AutoInstinct=c.AutoKen==true;settings.AutoV3=c.AutoV3==true;settings.AutoV4=c.AutoV4==true
         settings.FruitM1Enabled=false;settings.MeleeEnabled=false;settings.MeleeLock=false;settings.KitOneShot=false
         settings.LowEffects=false;settings.GraphicsFlags=false
         settings.TweenSpeed=c.TweenSpeed;settings.MaxDist=c.MaxHorizontal
@@ -93,17 +102,13 @@ return function(app)
         local logs=kit.GetLogs();local entry=logs[#logs]
         if entry then engine:Log(entry.Kind..': '..entry.Message)end
     end)
+    local tracker=createGravityTracker(adapter,engine,services)
+    app.Tracker=tracker
     adapter.NativeChase=function(position)
-        local _,root=adapter:Character();if not root then return end
-        local distance=(root.Position-position).Magnitude
-        if distance<=300 then kit.State.ReachedTarget=true end
-        local goal
-        if distance<40 then goal=CFrame.new(position)*CFrame.new(0,0,-5)
-        elseif distance<120 then goal=CFrame.new(position)*CFrame.new(0,5,-10)
-        else goal=CFrame.new(position.X,math.max(position.Y+30,60),position.Z)end
-        kit.TweenTo(goal)
+        local _,root=adapter:Character();if root and(root.Position-position).Magnitude<=300 then kit.State.ReachedTarget=true end
+        tracker.Chase()
     end
-    adapter.NativeCleanup=kit.CleanupMovement
+    adapter.NativeCleanup=function()tracker.Stop();kit.CleanupMovement()end
     local function begin(self,version)
         local ok,why=adapter:PrepareGravity()
         if version~=startVersion or not adapter.Alive then return false end

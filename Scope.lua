@@ -1,5 +1,6 @@
 -- Ownership for imported features. No update loop and no automatic feature startup.
 local Scope={};Scope.__index=Scope
+local hiddenGuis=setmetatable({},{__mode="k"})
 function Scope.new()
     local self=setmetatable({Connections={},Threads={},Objects={},Drawings={},Hooks={},ThreadByRef=setmetatable({},{__mode="k"}),Tweens={},Bound={},Destroyed=false},Scope)
     local tasks={wait=task.wait}
@@ -54,6 +55,23 @@ end
 function Scope:UnbindFromRenderStep(name)
     self.Bound[name]=nil;game:GetService("RunService"):UnbindFromRenderStep(name)
 end
+function Scope:HideGui(gui)
+    if self.Destroyed or gui:GetAttribute('WinterSoulOwned')then return end
+    local record=hiddenGuis[gui]
+    if not record then record={Enabled=gui.Enabled,Owners={}};hiddenGuis[gui]=record end
+    record.Owners[self]=true;self.HiddenGuis=self.HiddenGuis or {};self.HiddenGuis[gui]=true
+    gui.Enabled=false
+end
+function Scope:ShowGui(gui)
+    local record=hiddenGuis[gui]
+    if not record or not record.Owners[self]then return end
+    record.Owners[self]=nil
+    if self.HiddenGuis then self.HiddenGuis[gui]=nil end
+    if not next(record.Owners)then hiddenGuis[gui]=nil;pcall(function()gui.Enabled=record.Enabled end)end
+end
+function Scope:ReleaseGuis()
+    for gui in pairs(self.HiddenGuis or{})do self:ShowGui(gui)end
+end
 function Scope:Destroy()
     if self.Destroyed then return end;self.Destroyed=true
     for name in pairs(self.Bound) do pcall(function() game:GetService("RunService"):UnbindFromRenderStep(name) end) end
@@ -63,6 +81,7 @@ function Scope:Destroy()
     for object in pairs(self.Drawings) do pcall(function() if object.Remove then object:Remove() elseif object.Destroy then object:Destroy() end end) end
     for object in pairs(table.clone(self.Objects)) do pcall(function() object:Destroy() end) end
     for i=#self.Hooks,1,-1 do pcall(self.Hooks[i]) end
+    self:ReleaseGuis()
     table.clear(self.Threads);table.clear(self.ThreadByRef);table.clear(self.Connections);table.clear(self.Objects);table.clear(self.Drawings);table.clear(self.Hooks);table.clear(self.Bound);table.clear(self.Tweens)
 end
 return Scope

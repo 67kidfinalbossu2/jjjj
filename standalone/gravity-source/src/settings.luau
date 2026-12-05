@@ -7,7 +7,7 @@ return {
     GravityRecovery = 4, FailedGravityRetry = 1.5, FlightStopInterval = 0.2,
     GravityTimeout = 15, CooldownTimeout = 30,
     ArrivalTolerance = 120, ArrivalTimeout = 2,
-    WaterMinY = 8, TargetOffset = 3.2,
+    WaterMinY = 18, TargetOffset = 3.2,
     SkillHold = 0.1, SkillInterval = 0.25, M1Interval = 0.2,
     MinLevel = 0, MinBounty = 2500000, TeamCheck = true,
     ScanInterval = 0.15, SkipDuration = 60, MaxTargetTime = 90, NoDamageSeconds = 12,
@@ -16,7 +16,7 @@ return {
     HopMinPlayers = 1, HopMaxPlayers = 12, HopMaxAttempts = 10,
     IdleMinHeight = 650, IdleRiseDistance = 100, HopAscentSpeed = 200,
     Aimbot = true, CameraAim = true, Prediction = 0.08,
-    Team = 'Pirates', AutoKen = true, AutoBuso = true, AutoPvP = true, AutoV4 = true,
+    Team = 'Pirates', AutoKen = true, AutoBuso = true, AutoPvP = true, AutoV3 = true, AutoV4 = true,
     Categories = {Sword = true, Gun = true, Melee = true, Fruit = true},
     Skills = {Sword = {'Z', 'X'}, Gun = {'Z', 'X'}, Melee = {'Z', 'X', 'C'}, Fruit = {'Z', 'X', 'C'}},
 }
