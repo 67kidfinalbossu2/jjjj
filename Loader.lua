@@ -20,7 +20,7 @@ end
 session.WinterSoulBooting=true
 local booted,result=pcall(function()
 -- Winter Soul — by Darling. Runtime sources are pinned to one reviewed release.
-local release = "aec65fedf1bb510ee767225e9fc04ed81b644fb9"
+local release = "d2feee048d6af926f5284846a46334740b408b21"
 local base = "https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/" .. release .. "/"
 local config = (getgenv and getgenv().WinterSoulConfig) or {}
 assert(type(loadstring) == "function", "Winter Soul requires loadstring support.")
