@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "d6da259cb90b9dcccf33836b9ec896376c7d32c148834a59745e79bfbc2d2fce"
+    "moduleSha256": "6a74c68c819f77d9caf00239601151acac62541c7e2c552c85592307343bb65f"
   },
   "fruit_storage": {
     "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
@@ -153,7 +153,7 @@
     "proofs": "tests/intro-proofs.json"
   },
   "gravity_bounty": {
-    "moduleSha256": "ab1c2a0b4263bb1dd353b724ad9403a152314b1684d0ab246fec4877290c350d",
+    "moduleSha256": "122a8f8f817959001ea3c9436fc27ecb63d7bc0246193df525e6d92c90f4991e",
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4. Saved Auto Ken and team preference; team-first, cancellable character/tool readiness startup with coalesced requests and a 20-second bound.",
     "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb",

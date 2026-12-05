@@ -56,7 +56,7 @@ function Scope:UnbindFromRenderStep(name)
     self.Bound[name]=nil;game:GetService("RunService"):UnbindFromRenderStep(name)
 end
 function Scope:HideGui(gui)
-    if self.Destroyed or gui:GetAttribute('WinterSoulOwned')then return end
+    if self.Destroyed or gui.Name=='WinterSoul'or gui:GetAttribute('WinterSoulOwned')then return end
     local record=hiddenGuis[gui]
     if not record then record={Enabled=gui.Enabled,Owners={}};hiddenGuis[gui]=record end
     record.Owners[self]=true;self.HiddenGuis=self.HiddenGuis or {};self.HiddenGuis[gui]=true

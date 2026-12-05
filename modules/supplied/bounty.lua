@@ -875,8 +875,8 @@ local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('
 if not hum or hum.Health<=0 or hum.Sit then return false end
 local transformed=char:FindFirstChild('RaceTransformed');local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
 if(transformed and transformed.Value)or char:GetAttribute('V3Active')or char:GetAttribute('AbilityActive')or char:GetAttribute('Busy')or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then return false end
-if tick()<(v3Gate.NextAt or 0)or not CommE then return false end
-v3Gate.NextAt=tick()+1.5
+if os.clock()<(v3Gate.NextAt or 0)or not CommE then return false end
+v3Gate.NextAt=os.clock()+1.5
 return pcall(function()CommE:FireServer('ActivateAbility')end)
 end
 local function refreshSkillKeepers()

@@ -56,7 +56,7 @@ local vim=e.game:GetService('VirtualInputManager')
 vim.SendKeyEvent=function(_,down,key)table.insert(input,{Down=down,Key=key,At=e.os.clock(),InFlight=inFlight.Value})end
 world.CurrentCamera.CFrame=e.CFrame.new(0,45,20)
 
-e.tick=e.os.clock
+e.tick=function()return 1700000000+e.os.clock()end
 local queued={};e.queue_on_teleport=function(source)queued[#queued+1]=source end
 local Soul=rt:Run(fs.readFile('WinterSoul.lua'));local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'))
 local sources={}
