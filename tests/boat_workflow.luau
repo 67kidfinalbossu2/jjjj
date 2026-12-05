@@ -3,7 +3,7 @@ local rt=Runtime.new();local e=rt.Env;local S=rt.Services;local me=S.Players.Loc
 local function obj(class,name,parent)local o=e.Instance.new(class,parent);o.Name=name;return o end
 local function character(player,x)
  local c=obj('Model',player.Name,S.Workspace);player.Character=c
- local h=obj('Humanoid','Humanoid',c);h.Health=100;local r=obj('Part','HumanoidRootPart',c);r.CFrame=e.CFrame.new(x,20,0);return c,h,r
+ local h=obj('Humanoid','Humanoid',c);h.Health=100;local r=obj('Part','HumanoidRootPart',c);r.CFrame=e.CFrame.new(x,20,0);r.CanCollide=true;return c,h,r
 end
 local _,hum,root=character(me,0);local npcs=obj('Folder','NPCs',S.Workspace)
 local vendor=obj('Model','Boat Dealer',npcs);local vendorRoot=obj('Part','HumanoidRootPart',vendor);vendorRoot.CFrame=e.CFrame.new(5,20,0)
@@ -20,7 +20,7 @@ comm.InvokeServer=function(_,command,kind)
  assert(command=='BuyBoat'and kind=='Dinghy');purchases+=1
  ship=obj('Model','Dinghy',boats);ship:SetAttribute('Owner',me.UserId)
  hull=obj('Part','Hull',ship);hull.CFrame=e.CFrame.new(10,20,0);hull.CanCollide=true;hull.AssemblyLinearVelocity=e.Vector3.zero;hull.AssemblyAngularVelocity=e.Vector3.zero;ship.PrimaryPart=hull
- driver=obj('VehicleSeat','Driver',ship);driver.CFrame=hull.CFrame
+ driver=obj('VehicleSeat','Driver',ship);driver.CFrame=hull.CFrame;driver.CanCollide=true;driver.CanTouch=true
  passenger=obj('Seat','Passenger',ship);passenger.CFrame=hull.CFrame*e.CFrame.new(0,0,-6);passenger.CanCollide=true;passenger.CanTouch=true;passenger.CollisionGroup='Boats'
  buoyancy=obj('BodyPosition','Buoyancy',hull);buoyancy.MaxForce=e.Vector3.new(0,100000,0)
  driver.Sit=function(_,h)driver.Occupant=h;h.SeatPart=driver;h.Sit=true end
@@ -37,12 +37,17 @@ local scope=rt:Run(fs.readFile('Scope.lua')).new();local env=table.clone(e);env.
 local api=luau.load(fs.readFile('modules/pvp/boat_workflow.lua'),{environment=env})()
 local function step(n)for _=1,n do e.advance(.1);S.RunService.Heartbeat:Fire(.1)end end
 assert(api.CanStart());api.Start();step(6);assert(purchases==1 and hum.SeatPart==driver)
+assert(not hull.CanCollide and not driver.CanCollide and not passenger.CanCollide and not root.CanCollide,'Travel must include the driver, passenger seat and driver character in noclip')
+local detail=obj('MeshPart','LateHull',ship);detail.CFrame=hull.CFrame;detail.CanCollide=false;ship.DescendantAdded:Fire(detail)
+hull.CanCollide=true;detail.CanCollide=true;S.RunService.Stepped:Fire();assert(not hull.CanCollide and not detail.CanCollide,'Noclip must survive native collision resets and new boat parts')
 step(30);assert(api.Active and api.Status:find('Alpha',1,true),'The populated zone must win over the nearer sparse zone: '..api.Status)
+assert(passenger.CanCollide and passenger.CanTouch and not driver.CanCollide,'Only the active capture seat may enable contact while boarding')
 assert(api.Completed==0 and targetRoot.Position==e.Vector3.new(500,20,0),'No zone exit may be claimed without a passenger handshake')
 targetHum.SeatPart=passenger;passenger.Occupant=targetHum
 step(40);assert(not api.Active and api.Completed==1,api.Status..' target='..tostring(targetRoot.Position)..' seat='..tostring(passenger.Position))
 assert((targetRoot.Position-crowded.Position).Magnitude>50 and buoyancy.MaxForce==e.Vector3.new(0,100000,0)and hull.CanCollide)
 assert(purchases==1 and passenger.CollisionGroup=='Boats')
+assert(root.CanCollide and targetRoot.CanCollide and driver.CanCollide and driver.CanTouch and not detail.CanCollide,'Stop must restore each original collision value, including originally noncollidable hull details')
 api.Start();api.Stop();local before=hull.CFrame;step(3);assert(hull.CFrame==before and not api.Active)
 targetHum.SeatPart=nil;targetHum.Sit=true;passenger.Occupant=nil;targetRoot.CFrame=e.CFrame.new(500,20,0)
 api.Start();step(200)

@@ -363,7 +363,10 @@ end
 -- ========================================================================
 local flyPart,flyHumanoid,flyOriginalStand,flyBoat,flyVelocity,flyAngular
 local flyNative={}
+local flyCollision,flyCollisionLinks={},{}
 local function releaseFlyTarget()
+    for _,connection in ipairs(flyCollisionLinks)do connection:Disconnect()end;table.clear(flyCollisionLinks)
+    for part,record in pairs(flyCollision)do if part.Parent then part.CanCollide=record.Before end end;table.clear(flyCollision)
     if MovementEngine.FlyBodyVelocity then MovementEngine.FlyBodyVelocity:Destroy();MovementEngine.FlyBodyVelocity=nil end
     if MovementEngine.FlyBodyGyro then MovementEngine.FlyBodyGyro:Destroy();MovementEngine.FlyBodyGyro=nil end
     if flyHumanoid and flyHumanoid.Parent then flyHumanoid.PlatformStand=flyOriginalStand end
@@ -394,6 +397,15 @@ local function syncFlyTarget()
             elseif object:IsA('LinearVelocity')then key,value='MaxForce',0 end
             if key then flyNative[object]={Key=key,Value=object[key]};object[key]=value end
         end end
+        if boatModel then
+            local function track(part)
+                if part:IsA('BasePart')and not flyCollision[part]then flyCollision[part]={Before=part.CanCollide};part.CanCollide=false end
+            end
+            for _,model in ipairs({boatModel,char})do
+                for _,part in ipairs(model:GetDescendants())do track(part)end
+                flyCollisionLinks[#flyCollisionLinks+1]=Scope:Connect(model.DescendantAdded,track)
+            end
+        end
         local mass=math.max(1,part.AssemblyMass or 1);local force=math.clamp(mass*200000,1e6,1e12)
         local bv=Scope:New('BodyVelocity');bv.Name='DarlingFlyVelocity';bv.MaxForce=Vector3.new(force,force,force);bv.Velocity=Vector3.zero;bv.Parent=part;MovementEngine.FlyBodyVelocity=bv
         local bg=Scope:New('BodyGyro');bg.Name='DarlingFlyGyro';bg.MaxTorque=Vector3.new(force,force,force);bg.P=10000*mass;bg.Parent=part;MovementEngine.FlyBodyGyro=bg
@@ -405,6 +417,7 @@ local function updateFlyMovement()
     if not MovementEngine.FlyEnabled then return end
     local char, hum, hrp = getCharacter()
     if not syncFlyTarget()then return end
+    for part in pairs(flyCollision)do if part.Parent then part.CanCollide=false else flyCollision[part]=nil end end
     if not MovementEngine.FlyBodyVelocity or not MovementEngine.FlyBodyGyro then return end
 
     local cam = Workspace.CurrentCamera
