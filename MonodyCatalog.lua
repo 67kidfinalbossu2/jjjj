@@ -12,7 +12,7 @@ local function slider(n,f,k,d,min,max,step)return item('Slider',n,f,k,d,{Min=min
 local function choice(n,f,k,values,index)return item('Dropdown',n,f,k,nil,{Options=values,DefaultIndex=index or 1})end
 local function input(n,f,k,d)return item('Input',n,f,k,d or '',{Placeholder='Enter a value'})end
 local op={Id='OpStuff',Name='Op Stuff',Controls={
- toggle('Dragon pose','dragon_pose','enabled'),
+ toggle('Dragon pose','dragon_pose','enabled'),slider('Dragon pose size','dragon_pose','size',45,10,500,1),slider('Dragon pose speed','dragon_pose','speed',1.5,0,5,.1),
  toggle('Dragon target','dragon','panel'),item('Input','Dragon selected player','dragon','target','None',{Hidden=true}),toggle('Straight dragon','dragon','enabled'),toggle('Dragon stealth','dragon','stealth'),button('Dragon M1','dragon','m1'),button('Dragon Z','dragon','z'),slider('Dragon Z hold','dragon','hold',1.5,.1,5,.1),
  choice('Gravity destination','gravity','mode',{'Automatic','Player','Island'}),
  item('Dropdown','Gravity player','gravity','player',nil,{Options={'None'},LivePlayers=true}),
@@ -62,7 +62,7 @@ for i,tab in ipairs(catalog)do if tab.Id=='Aimbot'then table.insert(catalog,i,op
 for i,tab in ipairs(catalog)do if tab.Id=='PvP'then table.insert(catalog,i+1,bounty);break end end
 catalog[#catalog+1]=tiki
 catalog[#catalog+1]={Id='Fruits',Name='Fruits',Icon='star',Controls={
- button('Fruit storage editor','fruit_original','storage'),button('Gacha simulator','fruit_original','gacha'),
+ toggle('Remember fake fruits','fruit_original','remember',true),button('Fruit storage editor','fruit_original','storage'),button('Gacha simulator','fruit_original','gacha'),
 }}
 -- Reorganize without changing the original callback owners or parameter values.
 local tabs={};for _,tab in ipairs(catalog)do tabs[tab.Id]=tab end
@@ -138,7 +138,33 @@ for _,tab in pairs(tabs)do
  end;tab.Controls=keep
 end
 local plainFOV={};for _,entry in ipairs(tabs.Aimbot.Controls)do if entry.Name~='FOV Color'then if entry.Name=='FOV Thickness'then entry.Default=1 end;plainFOV[#plainFOV+1]=entry end end;tabs.Aimbot.Controls=plainFOV
-local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','AutoBountyGravity','Macro','Players','Streaming','TikiKaitun','Dungeon','Teleport','FFlags','Skins','Fruits','Shop','Visuals','WaifuAI','ScriptHub','Keybinds','HUD','Music','Config','Themes'}
+-- Presentation cleanup: preserve callback names/flags while grouping their UI.
+local removed={['Silent Aim Lock']=true,['Silent Aim Lock Floating Widget']=true,['Lock Current Target']=true,['Saishi Sword One Shot']=true}
+for _,id in ipairs({'Aimbot','PvP'})do
+ local keep={};for _,entry in ipairs(tabs[id].Controls)do if not removed[entry.Name]then keep[#keep+1]=entry end end;tabs[id].Controls=keep
+end
+local soruSections={['Flashstep']='Flashstep',['Flashstep button']='Flashstep',['Flashstep status']='Flashstep',['Infinite Soru [Ban Risk]']='Flashstep',['Soru Aimbot']='Targeting',['Soru Target Mode']='Targeting',['Target Player Selection']='Targeting',['Max Soru Range']='Targeting',['Auto Skill on Soru']='Skill follow-up',['Combo Weapon']='Skill follow-up',['Combo Key']='Skill follow-up',['Skill Delay']='Skill follow-up'}
+for _,entry in ipairs(tabs.Soru.Controls)do entry.Section=soruSections[entry.Name]or'Flashstep'end
+local pvpSections={['NPC Magnet']='NPCs',['Pulse tracker']='Tracking',['Tracker pulse interval']='Tracking',['Combat Tracker']='Tracking',['Fast Attack']='Attacks',['Fruit Fast Attack']='Attacks',['Fruit Fast Attack Floating Widget']='Attacks',['Dragon Gun M1 [Ban Risk]']='Attacks',['Auto Buso Haki']='Passives',['Auto Race V3']='Passives',['Camlock']='Camera',['Camlock Keybind']='Camera',['Camera FOV']='Camera',['Static Camera']='Camera',['Sanguine Boost']='Movement skills',['Sanguine Keybind']='Movement skills',['Hitbox Expander']='Hitboxes',['Hitbox Size']='Hitboxes',['Hitbox Visual Forcefield']='Hitboxes'}
+for _,entry in ipairs(tabs.PvP.Controls)do entry.Section=pvpSections[entry.Name]or'Movement'end
+local boatControls={item('Dropdown','Boat target','boat_push','target','None',{Options={'None'},LivePlayers=true}),slider('Boat push power','boat_push','power',180,50,350,10),button('Boat push','boat_push','run'),button('Stop boat push','boat_push','stop')}
+for _,entry in ipairs(boatControls)do entry.Section='Boat contact';tabs.PvP.Controls[#tabs.PvP.Controls+1]=entry end
+local sectionOrder={NPCs=1,Tracking=2,Attacks=3,Passives=4,Camera=5,['Movement skills']=6,Hitboxes=7,Movement=8,['Boat contact']=9}
+local indexed={};for i,entry in ipairs(tabs.PvP.Controls)do indexed[entry]=i end
+table.sort(tabs.PvP.Controls,function(a,b)local x,y=sectionOrder[a.Section]or 9,sectionOrder[b.Section]or 9;return x==y and indexed[a]<indexed[b]or x<y end)
+-- Compact player ESP with useful defaults; retain independent world markers.
+local espKeep={enabled=true,Style=true,Names=true,Health=true,Distance=true,Tool=true,Fruit=true,Bounty=true,Chams=true,Tracers=true,MaxDistance=true,IgnoreTeam=true,TeamColors=true,TextSize=true,status=true}
+local espNames={enabled='Player ESP',Style='Overlay style',Names='Names',Health='Health',Distance='Distance',Tool='Equipped weapon',Fruit='Fruit',Bounty='Bounty / honor',Chams='Highlights',Tracers='Tracers',MaxDistance='Player range',IgnoreTeam='Ignore teammates',TeamColors='Team colors',TextSize='Text size',status='Coverage status'}
+local esp={};for _,entry in ipairs(tabs.Esp.Controls)do
+ if entry.Feature=='world_esp'or espKeep[entry.Key]then
+  if entry.Feature=='esp_options'then entry.DisplayName=espNames[entry.Key]or entry.Name;entry.Section=(entry.Key=='Chams'or entry.Key=='Tracers'or entry.Key=='TeamColors'or entry.Key=='TextSize')and'Style'or'Players'end
+  esp[#esp+1]=entry
+ end
+end;tabs.Esp.Controls=esp
+local eo={Players=1,Style=2,['World markers']=3};local ei={};for i,e in ipairs(esp)do ei[e]=i end
+table.sort(esp,function(a,b)local x,y=eo[a.Section]or 4,eo[b.Section]or 4;return x==y and ei[a]<ei[b]or x<y end)
+tabs.Developers={Id='Developers',Name='Developers',Icon='code',Controls={button('Copy UI Tool','developers','Copy UI Tool'),button('Dex','developers','Dex'),button('Cobalt','developers','Cobalt'),button('Infinite Yield','developers','Infinite Yield')}}
+local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','AutoBountyGravity','Macro','Players','Streaming','TikiKaitun','Dungeon','Teleport','FFlags','Skins','Fruits','Shop','Visuals','WaifuAI','ScriptHub','Developers','Keybinds','HUD','Music','Config','Themes'}
 local ordered={};local seen={}
 for _,id in ipairs(order)do if tabs[id]then ordered[#ordered+1]=tabs[id];seen[id]=true end end
 for _,tab in ipairs(catalog)do if not seen[tab.Id]then ordered[#ordered+1]=tab end end

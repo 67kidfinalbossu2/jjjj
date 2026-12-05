@@ -47,9 +47,17 @@ local palettes = {
     Dark = { shell=C(105,107,99), shade=C(29,31,28), card=C(103,105,96), field=C(139,142,129), text=C(250,249,245), muted=C(204,205,194), line=C(226,227,215), ink=C(36,38,34), accent=C(233,235,218), toggle=C(212,220,193), switchOff=C(139,142,129), white=C(250,249,245) },
     Light = { shell=C(217,218,206), shade=C(191,195,183), card=C(240,239,230), field=C(255,254,248), text=C(39,43,36), muted=C(91,98,83), line=C(107,117,97), ink=C(33,38,29), accent=C(62,76,54), toggle=C(72,91,59), switchOff=C(142,150,132), white=C(250,249,245) },
 }
-local themeOrder={'Dark','Light','Obsidian','Midnight','Rose','Frost','Latte'}
-local lightThemes={Light=true,Frost=true,Latte=true}
+local themeOrder={'Dark','Light','Obsidian','Midnight','Rose','Frost','Latte','Snow','Sakura','Forest','Ocean','Amethyst','Graphite','Sand','Cherry'}
+local lightThemes={Light=true,Frost=true,Latte=true,Snow=true,Sakura=true,Sand=true}
 local variations={
+ Snow={base='Light',shell=C(231,234,239),shade=C(204,212,223),card=C(250,251,254),field=C(255,255,255),text=C(30,38,52),muted=C(86,100,121),accent=C(61,88,120),toggle=C(71,106,145)},
+ Sakura={base='Light',shell=C(235,217,225),shade=C(208,183,196),card=C(253,239,246),field=C(255,247,252),text=C(66,40,56),muted=C(126,90,112),accent=C(147,76,117),toggle=C(168,91,130)},
+ Forest={base='Dark',shell=C(39,62,50),shade=C(19,35,28),card=C(51,78,62),field=C(70,101,79),accent=C(203,225,187),toggle=C(174,209,154),muted=C(172,197,177)},
+ Ocean={base='Dark',shell=C(25,57,70),shade=C(13,30,40),card=C(35,76,91),field=C(47,101,118),accent=C(178,230,234),toggle=C(132,208,216),muted=C(164,201,212)},
+ Amethyst={base='Dark',shell=C(55,43,76),shade=C(29,22,43),card=C(72,56,98),field=C(99,79,128),accent=C(225,209,249),toggle=C(199,168,232),muted=C(196,181,216)},
+ Graphite={base='Dark',shell=C(34,35,37),shade=C(15,16,18),card=C(48,49,52),field=C(68,70,74),accent=C(236,236,239),toggle=C(213,215,220),muted=C(184,186,191)},
+ Sand={base='Light',shell=C(229,220,200),shade=C(201,187,157),card=C(248,242,225),field=C(255,250,236),text=C(60,51,34),muted=C(119,105,75),accent=C(124,101,50),toggle=C(148,122,67)},
+ Cherry={base='Dark',shell=C(70,34,44),shade=C(37,17,24),card=C(92,44,56),field=C(124,63,76),accent=C(251,210,214),toggle=C(233,169,181),muted=C(218,178,187)},
  Obsidian={base='Dark',shell=C(35,36,40),shade=C(17,18,22),card=C(48,49,55),field=C(69,71,80),accent=C(222,223,232),toggle=C(200,203,219),muted=C(178,181,194)},
  Midnight={base='Dark',shell=C(41,54,70),shade=C(21,30,43),card=C(57,73,91),field=C(79,101,123),accent=C(192,214,231),toggle=C(169,198,219),muted=C(184,203,218)},
  Rose={base='Dark',shell=C(71,53,63),shade=C(37,27,34),card=C(91,68,81),field=C(120,91,106),accent=C(235,207,216),toggle=C(223,185,202),muted=C(213,189,202)},
@@ -195,6 +203,17 @@ function Window:_finishEntrance()
     self.MainScale.Scale=self.LayoutScale or 1
     self.Intro.Visible=false
     if self.Blur then self:_tween(self.Blur,{Size=self.Minimized and 0 or(self.Options.BackgroundBlur or 8)},.3)end
+end
+function Window:SetDimensions(width,height)
+    local function dimension(value,min,max)
+        local n=tonumber(value);return n and n==n and math.clamp(n,min,max)or nil
+    end
+    self.PreferredWidth=dimension(width,320,1400)
+    self.PreferredHeight=dimension(height,320,1100)
+    self.Main.Position=UDim2.fromScale(.5,.5);self:_layout()
+    if self.FlagMap.WindowWidth then self.FlagMap.WindowWidth:Set(self.PreferredWidth or self.Width,true)end
+    if self.FlagMap.WindowHeight then self.FlagMap.WindowHeight:Set(self.PreferredHeight or self.Height,true)end
+    self:_queueConfigSave()
 end
 function Window:SetStartupAnimation(enabled)
     self.StartupAnimationEnabled=enabled==true
@@ -471,11 +490,11 @@ function Window:CreateFloatingList(options)
     local id=options.Id or options.Name
     if self.FloatingLists[id]then return self.FloatingLists[id]end
     local panel={Window=self,Rows={},Selected=options.Current}
-    local root=self:_surface(self.Gui,'FloatingList_'..id,0,0,250,400,26,'shade',.08);root.ZIndex=35;root.Active=true;self:_border(root,.5);panel.Root=root
-    local header=new('Frame',root,{Name='ListHeader',Size=UDim2.new(1,0,0,52),Active=true})
-    self:_text(header,'ListTitle',options.Name or 'Choose',18,0,170,52,16,medium)
-    self:_circle(header,'Close list','x',204,9,34,function()panel:SetVisible(false);safe(options.OnClose)end)
-    local scroll=new('ScrollingFrame',root,{Name='ListChoices',Position=U(10,54),Size=UDim2.new(1,-20,1,-66),CanvasSize=U(0,#options.Items*40),ScrollingDirection=Enum.ScrollingDirection.Y,ScrollingEnabled=true,Active=true,ScrollBarThickness=3,ClipsDescendants=true})
+    local root=self:_surface(self.Gui,'FloatingList_'..id,0,0,250,340,14,'shade',.02);root.ZIndex=35;root.Active=true;self:_border(root,.5);panel.Root=root
+    local header=new('Frame',root,{Name='ListHeader',Size=UDim2.new(1,0,0,44),Active=true})
+    self:_text(header,'ListTitle',options.Name or 'Choose',14,0,170,44,14,medium)
+    self:_circle(header,'Close list','x',184,7,30,function()panel:SetVisible(false);safe(options.OnClose)end)
+    local scroll=new('ScrollingFrame',root,{Name='ListChoices',Position=U(10,46),Size=UDim2.new(1,-20,1,-58),CanvasSize=U(0,#options.Items*36),ScrollingDirection=Enum.ScrollingDirection.Y,ScrollingEnabled=true,Active=true,ScrollBarThickness=3,ClipsDescendants=true})
     function panel:Select(value)
         self.Selected=value
         for _,row in ipairs(self.Rows)do row.Button.BackgroundTransparency=row.Value==value and .12 or .68 end
@@ -485,30 +504,64 @@ function Window:CreateFloatingList(options)
             local row=self.Rows[i]
             if not row then
                 row={};self.Rows[i]=row
-                row.Button=self.Window:_button(scroll,'Choice',0,(i-1)*40,224,36,function()
+                row.Button=self.Window:_button(scroll,'Choice',0,(i-1)*36,224,32,function()
                     safe(options.Callback,row.Value);panel:Select(row.Value)
                 end)
-                row.Button.Size=UDim2.new(1,-6,0,36);row.Button:SetAttribute('KeepOpacity',true)
-                row.Text=self.Window:_text(row.Button,'Choice','',14,0,196,36,14,medium);row.Text.Size=UDim2.new(1,-28,1,0)
+                row.Button.Size=UDim2.new(1,-6,0,32);row.Button:SetAttribute('KeepOpacity',true)
+                row.Text=self.Window:_text(row.Button,'Choice','',12,0,196,32,13,medium);row.Text.Size=UDim2.new(1,-28,1,0)
             end
             row.Value=value;row.Text.Text=tostring(value);row.Button.Name='Choose_'..tostring(value);row.Button.Visible=true
         end
         for i=#values+1,#self.Rows do self.Rows[i].Button.Visible=false end
-        scroll.CanvasSize=U(0,#values*40)
-        local maximum=math.max(0,#values*40-math.max(1,root.Size.Y.Offset-66))
+        scroll.CanvasSize=U(0,#values*36)
+        local maximum=math.max(0,#values*36-math.max(1,root.Size.Y.Offset-58-#(options.Sliders or{})*44))
         scroll.CanvasPosition=V(0,clamp(scroll.CanvasPosition.Y,0,maximum))
         self:Select(current)
     end
+    local sliderRows={};local footerHeight=#(options.Sliders or{})*44
+    local footer=new('Frame',root,{Name='ListSettings',Position=UDim2.new(0,10,1,-footerHeight-8),Size=UDim2.new(1,-20,0,footerHeight),BackgroundTransparency=1})
+    for i,spec in ipairs(options.Sliders or{})do
+        local spec=spec
+        local row=new('Frame',footer,{Name=spec.Name,Position=U(0,(i-1)*44),Size=UDim2.new(1,0,0,42),BackgroundTransparency=1})
+        self:_text(row,'Caption',spec.Name,2,0,140,19,12,medium)
+        local value=self:_text(row,'Value','',0,0,48,19,12,medium);value.Position=UDim2.new(1,-50,0,0);value.TextXAlignment=Enum.TextXAlignment.Right
+        local track=self:_surface(row,'Track',4,29,100,6,3,'field',.15);track.Size=UDim2.new(1,-8,0,6)
+        local fill=self:_surface(track,'Fill',0,0,0,6,3,'accent')
+        local thumb=self:_surface(track,'Thumb',0,-4,14,14,7,'white');thumb.AnchorPoint=V(.5,0)
+        local hit=self:_button(row,'Adjust_'..spec.Name,0,18,100,24,nil,'clear');hit.Size=UDim2.new(1,0,0,24)
+        local item={Spec=spec,Track=track,Value=value,Fill=fill,Thumb=thumb};sliderRows[#sliderRows+1]=item
+        local function move(position)
+            local ratio=clamp((position.X-track.AbsolutePosition.X)/math.max(1,track.AbsoluteSize.X),0,1)
+            local step=spec.Step or 1;local n=spec.Min+math.floor(((spec.Max-spec.Min)*ratio)/step+.5)*step
+            safe(spec.Set,clamp(n,spec.Min,spec.Max));panel:RefreshSliders()
+        end
+        self:_connect(hit.InputBegan,function(input)
+            if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+                self.SliderDrag={Input=input,Move=move,Touch=input.UserInputType==Enum.UserInputType.Touch,Panel=panel};move(input.Position)
+            end
+        end)
+    end
+    panel.Sliders=sliderRows
+    function panel:RefreshSliders()
+        for _,item in ipairs(sliderRows)do
+            local n=item.Spec.Get();local ratio=clamp((n-item.Spec.Min)/(item.Spec.Max-item.Spec.Min),0,1)
+            item.Value.Text=item.Spec.Step and item.Spec.Step<1 and string.format('%.1f',n)or tostring(n)
+            item.Fill.Size=UDim2.new(ratio,0,1,0);item.Thumb.Position=UDim2.new(ratio,0,0,-4)
+        end
+    end
+    panel:RefreshSliders()
     panel:SetItems(options.Items,options.Current)
     function panel:Layout()
         local viewport=Workspace.CurrentCamera.ViewportSize
         local topInset=game:GetService('GuiService'):GetGuiInset();local top=math.max(12,topInset.Y+8)
         local touch=UIS.TouchEnabled
-        local width=math.min(touch and 204 or 224,viewport.X-24)
-        local height=math.max(120,math.min(touch and(viewport.Y<520 and 220 or 320)or 440,viewport.Y-top-20))
+        local width=math.min(options.Width or(touch and 204 or 224),viewport.X-24)
+        local height=math.max(120,math.min(touch and(viewport.Y<520 and 220 or 320)or(options.Height or 340),viewport.Y-top-20))
         root.Size=U(width,height)
-        header:FindFirstChild('Close list').Position=U(width-46,9)
-        header:FindFirstChild('ListTitle').Size=U(width-74,52)
+        header:FindFirstChild('Close list').Position=U(width-40,7)
+        header:FindFirstChild('ListTitle').Size=U(width-60,44)
+        scroll.Size=UDim2.new(1,-20,0,math.max(42,height-58-footerHeight))
+        footer.Position=UDim2.new(0,10,1,-footerHeight-8)
         local position=root.Position
         local x=self.Placed and position.X.Offset or viewport.X-width-12;local y=self.Placed and position.Y.Offset or math.max(top,48)
         root.Position=U(clamp(x,8,math.max(8,viewport.X-width-8)),clamp(y,top,math.max(top,viewport.Y-height-8)));self.Placed=true
@@ -518,7 +571,7 @@ function Window:CreateFloatingList(options)
         local start,origin=input.Position,root.Position
         self.WidgetDrag={Widget=panel,Input=input,Touch=input.UserInputType==Enum.UserInputType.Touch,Move=function(position)local delta=position-start;root.Position=U(origin.X.Offset+delta.X,origin.Y.Offset+delta.Y);panel:Layout()end}
     end)
-    function panel:SetVisible(value)root.Visible=value==true;if value then self:Layout()end end
+    function panel:SetVisible(value)root.Visible=value==true;if value then self:Layout();self:RefreshSliders()elseif self.Window.SliderDrag and self.Window.SliderDrag.Panel==self then self.Window:_endSliderDrag()end end
     function panel:Destroy()root:Destroy();self.Window.FloatingLists[id]=nil end
     panel:Select(options.Current);panel:Layout();self.FloatingLists[id]=panel;return panel
 end
@@ -564,12 +617,12 @@ function Window:SaveConfig()
     for flag,control in pairs(self.FlagMap)do
         local value=control.Get and control:Get()
         if type(value)=='boolean'or type(value)=='string'or(type(value)=='number'and value==value and math.abs(value)<1e15)then
-            flags[flag]=value;owners[flag]=control.Page.Name
+            if not((flag=='WindowWidth'and not self.PreferredWidth)or(flag=='WindowHeight'and not self.PreferredHeight))then flags[flag]=value;owners[flag]=control.Page.Name end
         end
     end
     local ok,err=pcall(function()
         if type(isfolder)~='function'or not isfolder('WinterSoul')then makefolder('WinterSoul')end
-        local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,EffectsVersion=1,SnowEnabled=self.SnowEnabled~=false,ReducedMotion=self.ReducedMotion,StartupAnimationEnabled=self.StartupAnimationEnabled~=false,Blur=self.Options.BackgroundBlur or 8}
+        local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,EffectsVersion=1,SnowEnabled=self.SnowEnabled~=false,ReducedMotion=self.ReducedMotion,StartupAnimationEnabled=self.StartupAnimationEnabled~=false,WindowWidth=self.PreferredWidth,WindowHeight=self.PreferredHeight,Blur=self.Options.BackgroundBlur or 8}
         local encoded=game:GetService('HttpService'):JSONEncode(data)
         writefile(configPath(self),encoded)
         if type(readfile)=='function'then assert(readfile(configPath(self))==encoded,'The saved file could not be read back.')end
@@ -613,6 +666,7 @@ function Window:LoadConfig()
             if success and control:Get()==value then applied+=1 else skipped+=1 end
         end
     end end
+    if type(saved.WindowWidth)=='number'or type(saved.WindowHeight)=='number'then self:SetDimensions(saved.WindowWidth,saved.WindowHeight)end
     if type(saved.StartupAnimationEnabled)=='boolean'then self:SetStartupAnimation(saved.StartupAnimationEnabled)end
     if type(saved.SnowEnabled)=='boolean'then self:SetSnowflakes(saved.SnowEnabled)end
     if palettes[saved.Theme]then self:SetTheme(saved.Theme)end
@@ -1282,6 +1336,13 @@ function Window:_layout()
         width,height=920,640
         scale=math.min((viewport.X-(UIS.TouchEnabled and 40 or 24))/width,(viewport.Y-safeTop-12)/height,1)
     end
+    if self.PreferredWidth or self.PreferredHeight then
+        local inset=game:GetService('GuiService'):GetGuiInset();safeTop=math.max(UIS.TouchEnabled and 40 or 12,inset.Y+8)
+        width=math.max(240,math.min(self.PreferredWidth or width,viewport.X-24))
+        height=math.max(200,math.min(self.PreferredHeight or height,viewport.Y-safeTop-12))
+        scale=1;mobile=width<680;fitted=false
+        if self.Main.Position.X.Scale~=0 then self.Main.Position=U(viewport.X/2,safeTop+(viewport.Y-safeTop-12)/2)end
+    end
     self.LayoutScale=scale;self.FittedLandscape=fitted
     if self.MainScale then self.MainScale.Scale=scale end
     if self.TweenGoals[self.MainScale]then self.TweenGoals[self.MainScale].Scale=scale end
@@ -1295,7 +1356,10 @@ function Window:_layout()
     end
     local inset=mobile and 16 or 28
     local navY=mobile and 142 or 96
-    if viewport.Y<520 and not mobile and not fitted then navY=78;height=viewport.Y-24;self.Height=height;self.Main.Size=U(width,height) end
+    if viewport.Y<520 and not mobile and not fitted then
+        navY=78
+        if not self.PreferredHeight then height=viewport.Y-24;self.Height=height;self.Main.Size=U(width,height)end
+    end
     local top=navY+58
     rect(self.Header,0,0,width,mobile and 138 or 78)
     rect(self.Brand, inset,22,mobile and 166 or 184,44)
@@ -1443,11 +1507,14 @@ function WinterSoul:CreateWindow(options)
     local player=Players.LocalPlayer
     w.StartupAnimationEnabled=options.StartupAnimationEnabled~=false
     -- Read this preference before either entrance can start, including at the team menu.
-    if options.StartupAnimationEnabled==nil and type(readfile)=='function'then pcall(function()
+    if type(readfile)=='function'then pcall(function()
         local text=readfile(configPath(w));if #text>524288 then return end
         local saved=game:GetService('HttpService'):JSONDecode(text)
-        if type(saved)=='table'and saved.Version==1 and saved.UserId==player.UserId and saved.GameId==game.GameId
-            and type(saved.StartupAnimationEnabled)=='boolean'then w.StartupAnimationEnabled=saved.StartupAnimationEnabled end
+        if type(saved)=='table'and saved.Version==1 and saved.UserId==player.UserId and saved.GameId==game.GameId then
+            if options.StartupAnimationEnabled==nil and type(saved.StartupAnimationEnabled)=='boolean'then w.StartupAnimationEnabled=saved.StartupAnimationEnabled end
+            if type(saved.WindowWidth)=='number'and saved.WindowWidth==saved.WindowWidth then w.PreferredWidth=math.clamp(saved.WindowWidth,320,1400)end
+            if type(saved.WindowHeight)=='number'and saved.WindowHeight==saved.WindowHeight then w.PreferredHeight=math.clamp(saved.WindowHeight,320,1100)end
+        end
     end)end
     local parent=options.Parent or (player and player:WaitForChild("PlayerGui"))
     assert(parent,"Pass a PlayerGui parent to Winter Soul")

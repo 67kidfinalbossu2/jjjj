@@ -2282,6 +2282,11 @@ end
 function Controller:Start()
     if self.Hopping then self.Adapter:CancelHop();self.Hopping,self.HopNeedsStart=nil,nil;self.Adapter:EndIdle()end
     if self.Running then return end
+    -- A new run must not inherit an old target's timeout or retreat state.
+    self.TargetId,self.TargetToken,self.TargetAt,self.OwnToken=nil,nil,nil,nil
+    self.ProgressAt,self.ProgressHealth,self.WasInRange=nil,nil,nil
+    self.Skill,self.Retreating,self.NoTargetSince,self.LastCombatAt=nil,nil,nil,nil
+    self.NextAttack,self.NextScan,self.ToolCursor=0,0,0
     local ok, reason = self:ReleaseAll()
     if not ok then self:Fault('Cannot restart until input releases: ' .. reason); return end
     -- A previously interrupted flight must be recovered before movement/combat.
@@ -2416,7 +2421,14 @@ function Controller:GravityStep(s)
     end
     if pending > 0 then a.QuietSince = nil; self.Status = 'Waiting for native Gravity request completion'; return end
     if s.Flight == 'Unknown' then self.Status = 'Waiting for native InFlight feedback'; return end
-    if s.Flight == 'Active' or s.Busy or s.Stunned then a.QuietSince = nil; return end
+    if s.Flight == 'Active' or s.Busy or s.Stunned then
+        a.QuietSince=nil
+        if s.Flight~='Active'then
+            self.Status=s.Stunned and'Flight ended; waiting for stun to clear'or'Flight ended; waiting for the current action to finish'
+            if now>=a.Deadline then self:Fault('Gravity exited but busy/stun did not clear. Stop the active action before restarting.')end
+        end
+        return
+    end
     if not a.SawFlight and now - (a.StartedAt or now) < 0.3 then return end
     local near = a.Destination and self.Adapter:Near(a.Destination, c.ArrivalTolerance)
     if not a.Recovering and (not a.SawFlight or not near) then a.Missed = true end
@@ -2488,7 +2500,8 @@ function Controller:CombatStep(s)
         end
         return
     end
-    if now < self.NextAttack or s.Busy or s.Stunned then return end
+    if s.Busy or s.Stunned then self:SetPhase('WaitingAction',s.Stunned and'Waiting for stun to clear'or'Waiting for the current action to finish');return end
+    if now<self.NextAttack then return end
     local tools = self.Adapter:CombatTools(c.Categories)
     if #tools == 0 then self.Status = 'No enabled combat tools found'; return end
     self.ToolCursor = self.ToolCursor % #tools + 1
@@ -3772,7 +3785,7 @@ return function(app,services)
         end
         return false
     end
-    driver.Tick=function(state)
+    local function tickDriver(state)
         engine.Now=os.clock()
         if not state.Running then
             if pendingHop then
@@ -3821,6 +3834,10 @@ return function(app,services)
         end
         engine:Step(os.clock(),.05)
         if not engine.Running then kit.Stop()end
+    end
+    driver.Tick=function(state)
+        local ok,why=xpcall(function()tickDriver(state)end,debug.traceback)
+        if not ok then engine:Fault('Gravity lifecycle: '..tostring(why));if kit then kit.Stop()end end
     end
     kit=createKitBounty(driver)
     local function sync()

@@ -65,6 +65,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
     local function add(page,tab,item)
         local flag=tab.Id..'/'..item.Name
         local current=featureValues[item.Name];if runtime and runtime.Values[item.Name]~=nil then current=runtime.Values[item.Name] end;if current==nil then current=item.Default end
+        if item.Feature=='fruit_original'and item.Key=='remember'and runtime and runtime.FruitPreferences then current=runtime:FruitPreferences().Data.Remember end
         local control
         local base={Name=item.DisplayName or item.Name,Flag=flag,Description='',FeatureOwner=item.Feature,FeatureKey=item.Key}
         base.Callback=function(value) invoke(tab,item,value,control) end
@@ -136,6 +137,10 @@ return function(Soul,images,catalog,runtimeFactory,options)
                 end
                 if tab.Id=='Config'then
                     page:CreateToggle({Name='Startup animation',AppearancePreference=true,CurrentValue=w.StartupAnimationEnabled~=false,Flag='StartupAnimation',Callback=function(v)w:SetStartupAnimation(v)end})
+                    page:CreateSlider({Name='UI width',Min=320,Max=1400,Increment=10,CurrentValue=w.PreferredWidth or w.Width or 800,Flag='WindowWidth',Callback=function(v)w:SetDimensions(v,w.PreferredHeight)end})
+                    page:CreateSlider({Name='UI height',Min=320,Max=1100,Increment=10,CurrentValue=w.PreferredHeight or w.Height or 720,Flag='WindowHeight',Callback=function(v)w:SetDimensions(w.PreferredWidth,v)end})
+                    page:CreateButton({Name='Reset UI size',Icon='rotate-ccw',Callback=function()w:SetDimensions(nil,nil)end})
+                    page:CreateButton({Name='Close Winter Soul',Icon='x',Callback=function()w:Destroy()end})
                     page:CreateButton({Name='Reset configuration',Icon='rotate-ccw',Callback=function()w:ResetConfiguration()end})
                     page:CreateSection({Name='Configuration'})
                     page:CreateParagraph({Name='Build',Content=w.Release or Soul.Version})
@@ -230,7 +235,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
                             if record then
                                 local s=record.Value.GetStatus()
                                 local target=s.Target and s.Target.Name or'None'
-                                local message=string.format('%s · %s\nTarget: %s · Earned: %s · Lost: %s\nTransfers: %d · Attack requests: %d',s.Phase,s.Hop or s.Status,target,tostring(s.Earned),tostring(s.Lost),s.Transfers,s.Requests)
+                                local message=string.format('%s · %s\nTarget: %s · Earned: %s · Lost: %s\nTransfers: %d · Attack requests: %d',s.Phase,s.Status..(s.Hop and(' · '..s.Hop)or''),target,tostring(s.Earned),tostring(s.Lost),s.Transfers,s.Requests)
                                 if message~=lastText then lastText=message;stats:Set(message)end
                             end
                         end

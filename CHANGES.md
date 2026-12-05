@@ -262,3 +262,16 @@ The subsequent requested exceptions are explicit adapters: Kit's melee interval 
 - Auto PvP can run independently of a delayed Buso RPC, with one pending request per support action. V4 readiness checks no longer clear attacks while merely waiting on busy/stun. All-Off combat categories give a clear activation message.
 
 40 Luau suites and all 97 production Lua files pass local checks. The full Loader test covers saved Kit and Gravity modes from a characterless team menu through selection, spawn and resumed combat. Live server acceptance remains to be checked in Roblox.
+
+## Compact controls and Gravity recovery — 2026-12-05
+
+- Dragon pose retains every original shape and now exposes the original Size (10–500) and Spin speed (0–5) ranges in Op Stuff and a compact 268×448 desktop panel, constrained to smaller phone viewports. Closing the pose list disables it.
+- Fruit storage and gacha use 320px desktop / at most 288px phone panels with compact rows, headers and independent touch dragging. Original quantity/replication/gacha bodies remain protected; no equip/eat behavior was added. Destroying panels removes their theme bindings and active tweens.
+- Remember fake fruits saves per-user visual overrides and panel visibility with a 0.4-second debounce, flushes on unload, rereads real quantities through the original tool, and reopens panels after the intro. Its toggle prevents automatic restoration; Reset Config clears the stored overrides. Missing executor file APIs prevent cross-session persistence.
+- Soru, PvP and ESP are grouped by purpose. Silent Aim Lock, its widget and Saishi Sword are removed from the interface, including old saved-control restoration. Remaining aim features are unchanged.
+- Config adds UI width/height, Reset UI size and Close Winter Soul. Dimensions restore before initial layout and clamp to available viewport space. Eight new palettes bring Themes to 15.
+- Developers adds explicit launchers for the unmodified supplied XAVI Copy UI Tool, Dex, Cobalt and Infinite Yield. Cobalt uses the current GitLab release rather than its unavailable former GitHub URL. Tool authors retain their credits; external tools own their lifecycle.
+- Boat contact requires the local player to pilot a boat and a selected living target within 300 studs. The contact attempt lasts at most 0.55 seconds, restores the owned boat on stop/unload and never directly writes the target's position. Whether server physics move another player remains unverified.
+- Gravity Start clears expired target/progress timers, fixing the reproduced immediate-skip-after-restart stall. Action/flight blockers now report status, and an expired flight-exit recovery faults visibly. Driver errors stop with diagnostics. Native transport, cooldown gates and attack sequences are preserved. Kit files and behavior are unchanged.
+
+Local verification: 43 Luau suites, all 101 production Lua files compiled, nine protected supplied blocks, original Kit comparison/build, native Gravity transport, complete original fruit bodies and packed intro media checks. The localhost browser preview could not be restarted because this session blocks socket creation; responsive geometry was checked by the native mock, not visually in a live Roblox session.

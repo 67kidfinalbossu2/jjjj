@@ -172,6 +172,7 @@ return function(window,config)
             end end end
         end
         self.Modules[path]={Value=result,Scope=scope}
+        if path=='modules/supplied/fruit_storage.lua'or path=='modules/supplied/fruit_gacha.lua'then self:FruitPreferences().Attach(path:find('storage',1,true)and'storage'or'gacha',result)end
         if path:match('^modules/special/')then
             scope.OnError=function(message)
                 for _,name in ipairs({'Stop','stop','Cancel','cancel'})do if type(result[name])=='function'then pcall(result[name]);break end end
@@ -259,6 +260,30 @@ return function(window,config)
         for _,entry in ipairs(self:Load('modules/ui/keybinds_system.lua').List) do rows[#rows+1]=entry.target..' · '..entry.key..' · '..entry.mode end
         return #rows>0 and table.concat(rows,'\n') or 'None'
     end
+    function runtime:RunDeveloper(name)
+        if not self.DeveloperTools then self.DeveloperTools=compile(read(folder..'/DeveloperTools.lua'),'WinterSoulDeveloperTools',base)()end
+        local entry;for _,tool in ipairs(self.DeveloperTools)do if tool.Name==name then entry=tool;break end end
+        assert(entry,'Unknown developer tool')
+        self.StartingDevelopers=self.StartingDevelopers or{};assert(not self.StartingDevelopers[name],'This tool is already starting')
+        self.StartingDevelopers[name]=true
+        local ok,result=pcall(function()
+            local source=entry.Path and read(folder..'/'..entry.Path)or game:HttpGet(entry.Url)
+            assert(type(source)=='string'and #source>0,'The developer tool returned an empty response')
+            return compile(source,name,base)()
+        end)
+        self.StartingDevelopers[name]=nil
+        if not ok then error(result,0)end
+        return result
+    end
+    function runtime:FruitPreferences()
+        if not self.FruitPrefs then
+            local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
+            local factory=config.FruitFactory or compile(read(folder..'/FruitPreferences.lua'),'WinterSoulFruitPreferences',self:Environment(scope))()
+            self.FruitPrefs=factory(scope,window,{Players=game:GetService('Players'),HttpService=game:GetService('HttpService')},base,function(kind)return self:Load('modules/supplied/fruit_'..kind..'.lua')end)
+        end
+        return self.FruitPrefs
+    end
+    function runtime:RestoreFruitPreferences()return self:FruitPreferences().Restore()end
     function runtime:GetScriptCatalog()
         if not self.ScriptCatalog then self.ScriptCatalog=compile(read(folder..'/ScriptCatalog.lua'),'WinterSoulScripts',base)()end
         return self.ScriptCatalog
@@ -485,6 +510,7 @@ return function(window,config)
         return self.Values[item.Name]~=nil
     end
     function runtime:ResetEffects()
+        if self.FruitPrefs then self.FruitPrefs.Reset()end
         local world=self.Modules['modules/esp/world_esp.lua'];if world then world.Value.Destroy()end
         for _,path in ipairs({'modules/esp/esp_pvp.lua','modules/combat/fov.lua','modules/combat/tracers.lua'})do
             local record=self.Modules[path];if record and record.Value.disable then record.Value.disable()end
@@ -509,6 +535,7 @@ return function(window,config)
                 if control.Kind=='Toggle' and self.Values[name]==true and page.Handlers[name] then pcall(page.Handlers[name],false) end
             end
         end
+        if self.FruitPrefs then self.FruitPrefs.Flush()end
         self.Destroyed=true
         if self.RejoinController then self.RejoinController.Destroy()end
         for _,record in pairs(self.Modules) do

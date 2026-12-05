@@ -19,6 +19,7 @@ e.getconnections=function()return {{Function=function(data)payload=data end}}end
 e.setthreadidentity=function(value)assert(value==2)end
 local w=rt:Run(fs.readFile('WinterSoul.lua')):CreateWindow({Images={}})
 local bridge=rt:Run(fs.readFile('MonodyRuntime.lua'))(w,{Folder='.',Read=fs.readFile,BaseEnvironment=e,Scope=rt:Run(fs.readFile('Scope.lua')),Capture=rt:Run(fs.readFile('Capture.lua')),ModuleInfo=rt:Run(fs.readFile('ModuleInfo.lua')),Compile=function(source,name,env)local merged=table.clone(e);for k,v in pairs(env)do merged[k]=v end;return luau.load(source,{debugName=name,environment=merged})end})
+local baselineBindings=#w.Bindings
 local storage=bridge:Load('modules/supplied/fruit_storage.lua')
 assert(not storage.Equip and not storage.Eat)
 local initial=rt.Services.Players.LocalPlayer:FindFirstChildOfClass('PlayerGui'):FindFirstChild('FruitStorageVisual')
@@ -27,6 +28,8 @@ storage.Open();assert(initial.Enabled and initial:FindFirstChild('WinterSoulFrui
 bridge.Globals.FruitStorageSet('Kitsune',5);assert(qty==5)
 qty=3;e.advance(1.1);assert(qty==5,'Original quantity maintenance must remain unchanged')
 bridge.Globals.FruitStorageReset();assert(qty==3)
+storage.Restore({['1']=8});assert(qty==8 and storage.Snapshot()['1']==8)
+bridge.Globals.FruitStorageReset();assert(qty==3,'A restored override must still reset to the freshly observed real quantity')
 local pg=rt.Services.Players.LocalPlayer:FindFirstChild('PlayerGui');local gui=pg:FindFirstChild('FruitStorageVisual')
 for _,item in ipairs(gui:GetDescendants())do if item:IsA('TextButton')and item.Text=='X'then item.MouseButton1Click:Fire();break end end
 assert(not gui.Enabled);storage.Open();assert(gui.Enabled)
@@ -59,12 +62,13 @@ for _,panel in ipairs({storageSkin,gachaSkin})do
  assert(main.Position.Y.Offset<oldY,'Fruit panels must drag upward on touch')
  assert(main.Size.Y.Offset<=420 and main.Size.X.Offset<=340,'Phone fruit panels must be compact')
 end
-storageSkin.Ref.Minimize.MouseButton1Click:Fire();assert(not storageSkin.Ref.Body.Visible and storageSkin.Ref.Main.Size.Y.Offset==56)
+storageSkin.Ref.Minimize.MouseButton1Click:Fire();assert(not storageSkin.Ref.Body.Visible and storageSkin.Ref.Main.Size.Y.Offset==44)
 storageSkin.Ref.Minimize.MouseButton1Click:Fire();assert(storageSkin.Ref.Body.Visible and storageSkin.Ref.Main.Size.Y.Offset>56)
 local beforeQty=qty;storageSkin.Rows[1].Plus.MouseButton1Click:Fire();assert(qty==beforeQty+1,'The redesigned plus button must retain its original callback')
 w:SetTheme('Rose');assert(gui:FindFirstChild('WinterSoulFruitWindow').BackgroundColor3==w.Palette.shade)
 print('PASS redesigned original fruit windows: responsive bounds, centered quantities, footer clearance, minimize and themes')
 for _,instance in ipairs(rt.Instances)do assert(instance.ClassName~='Tool','Original fruit tools must never add equip/eat props')end
+bridge:ResetEffects();assert(#w.Bindings<=baselineBindings,'Destroyed fruit windows must release their theme bindings')
 bridge:Destroy();w:Destroy();e.advance(35);assert(rt:CountInputListeners()==0)
 assert(not pg:FindFirstChild('FruitStorageVisual')and not pg:FindFirstChild('GachaVisual'))
 print('PASS original fruit storage, replication/reset, close/reopen, native gacha payload, supplied reveal, no equip props and teardown')

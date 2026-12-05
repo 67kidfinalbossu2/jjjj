@@ -39,7 +39,7 @@ return function(app,services)
         end
         return false
     end
-    driver.Tick=function(state)
+    local function tickDriver(state)
         engine.Now=os.clock()
         if not state.Running then
             if pendingHop then
@@ -88,6 +88,10 @@ return function(app,services)
         end
         engine:Step(os.clock(),.05)
         if not engine.Running then kit.Stop()end
+    end
+    driver.Tick=function(state)
+        local ok,why=xpcall(function()tickDriver(state)end,debug.traceback)
+        if not ok then engine:Fault('Gravity lifecycle: '..tostring(why));if kit then kit.Stop()end end
     end
     kit=createKitBounty(driver)
     local function sync()

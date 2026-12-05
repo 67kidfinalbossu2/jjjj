@@ -502,4 +502,17 @@ end))
 
 log("GUI loaded")
 local names={} for _,p in ipairs(Poses)do names[#names+1]=p.name end
-return {Names=names,SetEnabled=setEnabled,Select=function(name) for i,p in ipairs(Poses)do if p.name==name then selectPose(i);return end end end,SetSize=function(v)scale=v end,SetSpeed=function(v)speed=v end,Destroy=cleanup,IsEnabled=function()return enabled end}
+local api={Names=names}
+function api.SetEnabled(value)
+ setEnabled(value==true)
+ assert(not value or enabled,'Dragon poses require the Eastern Dragon module to be available.')
+end
+function api.Select(name)
+ for i,p in ipairs(Poses)do if p.name==name then selectPose(i);return end end
+ error('Unknown dragon pose: '..tostring(name),0)
+end
+function api.SetSize(value)scale=math.clamp(tonumber(value)or 45,10,500)end
+function api.SetSpeed(value)speed=math.clamp(tonumber(value)or 1.5,0,5)end
+function api.GetState()return {Pose=Poses[poseIdx].name,Size=scale,Speed=speed,Enabled=enabled}end
+api.Destroy=cleanup;api.IsEnabled=function()return enabled end
+return api

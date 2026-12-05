@@ -1,8 +1,8 @@
-# Winter Soul validation — 2026-12-04
+# Winter Soul validation — 2026-12-05
 
 ## Current local checks
 
-- 40 Luau suites pass. All 97 production Lua sources compile.
+- 43 Luau suites pass. All 101 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
 - `cinematic_intro.luau`: supplied 638-slot/60fps clip timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
@@ -53,3 +53,23 @@ The Kit comparison fixture uses the requested 0.25s melee interval in both runs.
 - `cinematic_intro.luau` now asserts that Winter's ScreenGui and Main remain hidden during preparation, team selection and playback, then reveal on finish/Skip. It covers the replacement 265-frame/29fps clip and all prior cleanup paths. `intro_source_parity.py` checks every generated full-resolution sheet/audio chunk and the complete MOV frame map.
 
 The old 638-slot/88-sheet byte-preservation checks described earlier belong to the superseded clip. The current manifest records the supplied MOV digest and the new encoded media chunks. The replacement requires executor JPEG/audio asset support; playback still needs live-device verification.
+
+## Compact controls and Gravity recovery — 2026-12-05
+
+- Dragon pose retains every original shape and now exposes the original Size (10–500) and Spin speed (0–5) ranges in Op Stuff and a compact 268×448 desktop panel, constrained to smaller phone viewports. Closing the pose list disables it.
+- Fruit storage and gacha use 320px desktop / at most 288px phone panels with compact rows, headers and independent touch dragging. Original quantity/replication/gacha bodies remain protected; no equip/eat behavior was added. Destroying panels removes their theme bindings and active tweens.
+- Remember fake fruits saves per-user visual overrides and panel visibility with a 0.4-second debounce, flushes on unload, rereads real quantities through the original tool, and reopens panels after the intro. Its toggle prevents automatic restoration; Reset Config clears the stored overrides. Missing executor file APIs prevent cross-session persistence.
+- Soru, PvP and ESP are grouped by purpose. Silent Aim Lock, its widget and Saishi Sword are removed from the interface, including old saved-control restoration. Remaining aim features are unchanged.
+- Config adds UI width/height, Reset UI size and Close Winter Soul. Dimensions restore before initial layout and clamp to available viewport space. Eight new palettes bring Themes to 15.
+- Developers adds explicit launchers for the unmodified supplied XAVI Copy UI Tool, Dex, Cobalt and Infinite Yield. Cobalt uses the current GitLab release rather than its unavailable former GitHub URL. Tool authors retain their credits; external tools own their lifecycle.
+- Boat contact requires the local player to pilot a boat and a selected living target within 300 studs. The contact attempt lasts at most 0.55 seconds, restores the owned boat on stop/unload and never directly writes the target's position. Whether server physics move another player remains unverified.
+- Gravity Start clears expired target/progress timers, fixing the reproduced immediate-skip-after-restart stall. Action/flight blockers now report status, and an expired flight-exit recovery faults visibly. Driver errors stop with diagnostics. Native transport, cooldown gates and attack sequences are preserved. Kit files and behavior are unchanged.
+
+Local verification: 43 Luau suites, all 101 production Lua files compiled, nine protected supplied blocks, original Kit comparison/build, native Gravity transport, complete original fruit bodies and packed intro media checks. The localhost browser preview could not be restarted because this session blocks socket creation; responsive geometry was checked by the native mock, not visually in a live Roblox session.
+
+Additional regression coverage:
+
+- `compact_refinement.luau`: original pose size and frozen/running spin, compact slider input, removed catalog controls, 27 tabs, early saved dimensions/reset/viewport limits, explicit-only developer launches.
+- `fruit_preferences.luau`: coalesced writes, per-user restoration, intro ordering, Remember Off and reset. `original_fruits.luau` also validates restored overrides reset to the fresh real baseline and destroyed panels release theme bindings.
+- `boat_contact.luau`: valid driver/boat ownership, unavailable target/seat rejection, bounded impulse and lifetime, target isolation, restore on timeout/unload.
+- `gravity_attack_gates.luau`: stop, 95-second delay and restart retain the target instead of immediately expiring its old timer.

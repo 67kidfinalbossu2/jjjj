@@ -8,7 +8,7 @@
         "bytes": 11028
       }
     ],
-    "moduleSha256": "d409e1c9d37cccdab55de03d7a19356af2f476d025c24fbd7895b040b7bc989b"
+    "moduleSha256": "a40b3a32f2e861914e6011b3b618f385b2b2e328da6882e58ab49835f67b4f49"
   },
   "gravity": {
     "sha256": "2b8547647423ca2b9b89103c4e43da3a8475b3085e3e006f407a657cd8f6c10f",
@@ -103,14 +103,14 @@
   "fruit_storage": {
     "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
     "bytes": 13429,
-    "moduleSha256": "450cfa538fdebeae1ad551b6cb3336447b7043a11238acf7aa60112cc0fe1faf",
-    "preservation": "Complete original body; only resource ownership and close/reopen adaptation. See tests/fruit_source_parity.py."
+    "moduleSha256": "6f9f7c07a046face986bf8c3dad44d98b515275e358968ba5dd721b11c1e2b0b",
+    "preservation": "Complete original body; resource ownership, close/reopen and visual preference API appended after the core. See tests/fruit_source_parity.py."
   },
   "fruit_gacha": {
     "sha256": "1b86bd839384bedb671eee982b184621c8022e115f03ed476887c16f2281cec1",
     "bytes": 22698,
-    "moduleSha256": "c700d7433b4738ae9e9af48bcc2ee93887389becf973e842ce0fcbffa5bb530e",
-    "preservation": "Complete original body; only resource ownership and close/reopen adaptation. See tests/fruit_source_parity.py."
+    "moduleSha256": "a0f8bd8aece1d1c7ee9128f8d6d552dc3f23c0cb5e7f929be59667c2f5cef72f",
+    "preservation": "Complete original body; resource ownership, close/reopen and visual preference API appended after the core. See tests/fruit_source_parity.py."
   },
   "streaming_self": {
     "sha256": "33c7552f9fba44e50fa07d2c97a2561bcfaa2f56e301521b961f1c7dd5c0255d",
@@ -162,7 +162,7 @@
     "integration": "Transcoded every source video frame into full-resolution two-row JPEG sheets and soundtrack to MP3 for executor asset registration. Supplied Winter Soul / by Darling branding retained; white Skip; no loading UI; all Winter controls hidden until completion/skip."
   },
   "gravity_bounty": {
-    "moduleSha256": "6cf59960c1aba81448bb88ce6ece5eaecf795800248dc06e090b03e321906df9",
+    "moduleSha256": "d2cfe83f398cc08c62f0b104fec63c75f4f16060a3656647164be7381f3c404b",
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4. Saved Auto Ken and team preference; team-first, cancellable character/tool readiness startup with coalesced requests and a 20-second bound.",
     "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb",
@@ -183,5 +183,13 @@
     "frameHeight": 480,
     "sheets": 133,
     "integration": "Transcoded every source video frame into full-resolution two-row JPEG sheets and soundtrack to MP3 for executor asset registration. Supplied Winter Soul / by Darling branding retained; white Skip; no loading UI; all Winter controls hidden until completion/skip."
+  },
+  "copy_ui_tool": {
+    "source": "User-supplied Xavi_gui_Copier.txt",
+    "author": "XAVI GUI COPIER credits retained in source",
+    "sha256": "65a0c07156c0fb90f6e6fd9609156ef9a329129d7437cfc54ad6a8d20dde8718",
+    "bytes": 109757,
+    "path": "tools/CopyUITool.lua",
+    "preservation": "Unmodified supplied file. Explicit launch only."
   }
 }

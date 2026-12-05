@@ -68,6 +68,8 @@ assert(m.Engine.Running and m.Engine.TargetId==enemy.UserId and not m.Engine.Ski
 assert(m.Engine.Requests==0,'Protected local player must not issue combat attacks')
 me:SetAttribute('SafeZone',false);advance(2)
 assert(m.Engine.Running and m.Engine.TargetId==enemy.UserId and m.Engine.Requests>0,'Combat must resume automatically after local protection clears')
+m.Stop();advance(95);m.Start();advance(1)
+assert(m.Engine.TargetId==enemy.UserId and not m.Engine.Skipped[enemy.UserId],'Restart must not reuse an expired pursuit clock and skip the same target')
 m.Stop()
 local origin=obj('Folder','_WorldOrigin',world);local zones=obj('Folder','SafeZones',origin)
 local zone=obj('Part','Zone',zones);zone.Position=er.Position;zone.Size=e.Vector3.new(100,100,100)

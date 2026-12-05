@@ -123,6 +123,15 @@ return function(runtime,window,config)
    end
    return
   end
+  if f=='boat_push'then
+   if key=='target'or key=='power'then return end
+   local m=runtime:Load('modules/pvp/boat_push.lua')
+   if key=='stop'then m.Stop();return end
+   local name=window:ResolveControl('Boat target'):Get();local ok,why=m.CanRun(name);assert(ok,why)
+   if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement()end
+   window:Notify('Boat contact',m.Run(name,window:ResolveControl('Boat push power'):Get()));return
+  end
+  if f=='developers'then return runtime:RunDeveloper(key)end
   if f=='widget_style'then window:SetWidgetStyle(key,value);return end
   if f=='gravity_bounty'then
    local m=get(f)
@@ -198,6 +207,7 @@ return function(runtime,window,config)
   if f=='world_esp'then runtime:Load('modules/esp/world_esp.lua').Set(key,value);return end
   if f=='shop'then window:Notify('Shop',runtime:Load('modules/utility/shop.lua').Run(key));return end
   if f=='fruit_original'then
+   if key=='remember'then runtime:FruitPreferences().SetRemember(value);return end
    assert(key=='storage'or key=='gacha','Unknown fruit tool')
    return runtime:Load('modules/supplied/fruit_'..key..'.lua').Open()
   end
@@ -263,7 +273,10 @@ return function(runtime,window,config)
    if f=='dragon_pose'then
     if value and not self.DragonList then
      local m=get('dragon_pose')
-     self.DragonList=window:CreateFloatingList({Id='DragonPoses',Name='Dragon poses',Items=m.Names,Current=m.Names[1],Callback=m.Select,OnClose=function()
+     self.DragonList=window:CreateFloatingList({Id='DragonPoses',Name='Dragon poses',Width=268,Height=448,Items=m.Names,Current=m.GetState().Pose,Callback=m.Select,Sliders={
+      {Name='Size',Min=10,Max=500,Step=1,Get=function()return window:ResolveControl('Dragon pose size'):Get()end,Set=function(n)window:ResolveControl('Dragon pose size'):Set(n)end},
+      {Name='Spin speed',Min=0,Max=5,Step=.1,Get=function()return window:ResolveControl('Dragon pose speed'):Get()end,Set=function(n)window:ResolveControl('Dragon pose speed'):Set(n)end},
+     },OnClose=function()
       local control=window:ResolveControl('Dragon pose');if control then control:Set(false)end
      end})
     end
@@ -272,7 +285,7 @@ return function(runtime,window,config)
    return
   end
   local m=get(f)
-  if f=='dragon_pose'then if key=='pose'then m.Select(value)elseif key=='size'then m.SetSize(value)elseif key=='speed'then m.SetSpeed(value)end
+  if f=='dragon_pose'then if key=='pose'then m.Select(value)elseif key=='size'then m.SetSize(value)elseif key=='speed'then m.SetSpeed(value)end;if self.DragonList and self.DragonList.RefreshSliders then self.DragonList:RefreshSliders()end
   elseif f=='dragon'then if key=='target'then m.Select(value)elseif key=='m1'then m.FireM1()elseif key=='z'then m.FireZ()elseif key=='stealth'then m.SetStealth(value)elseif key=='hold'then m.SetHold(value)end
   elseif f=='gravity'then assert(type(m.Config[key])==type(value),'Invalid Gravity setting');m.Config[key]=value
   elseif f=='pain'then m[key]=value

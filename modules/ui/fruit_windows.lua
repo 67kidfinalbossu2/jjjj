@@ -24,22 +24,22 @@ function api.Attach(ref)
   round(o,r);o.BorderSizePixel=0;bind(o,'BackgroundColor3',key or 'field');o.BackgroundTransparency=alpha or .3
  end
  local function button(o)
-  surface(o,18,'field',.4);text(o,13);o.AutoButtonColor=false
+  surface(o,9,'field',.22);text(o,13);o.AutoButtonColor=false
   o.TextXAlignment=Enum.TextXAlignment.Center;o.TextYAlignment=Enum.TextYAlignment.Center
   connect(o.MouseEnter,function()window:_tween(o,{BackgroundTransparency=.18},.15)end)
   connect(o.MouseLeave,function()window:_tween(o,{BackgroundTransparency=.4},.18)end)
  end
  local function field(o)
-  surface(o,18,'field',.44);text(o,14);o.TextXAlignment=Enum.TextXAlignment.Center;o.TextYAlignment=Enum.TextYAlignment.Center
+  surface(o,9,'field',.22);text(o,14);o.TextXAlignment=Enum.TextXAlignment.Center;o.TextYAlignment=Enum.TextYAlignment.Center
   o.ClipsDescendants=true;bind(o,'PlaceholderColor3','muted')
   if not o:FindFirstChildOfClass('UIPadding')then local p=Instance.new('UIPadding',o);p.PaddingLeft=UDim.new(0,12);p.PaddingRight=UDim.new(0,12)end
  end
  main.Name='WinterSoulFruitWindow';main.Active=true;main.Draggable=false;main.ClipsDescendants=true;main.AnchorPoint=Vector2.zero
- surface(main,28,'shade',.07)
+ surface(main,14,'shade',.02)
  local line=main:FindFirstChildOfClass('UIStroke')or Instance.new('UIStroke',main)
  bind(line,'Color','line');line.Transparency=.64;line.Thickness=1
- ref.Title.Text=ref.Kind=='storage'and 'Fruit storage'or 'Gacha simulator';text(ref.Title,20);ref.Title.FontFace=medium;ref.Title.TextTruncate=Enum.TextTruncate.AtEnd
- local snow=window:_icon(main,'snowflake',20,22,28)
+ ref.Title.Text=ref.Kind=='storage'and 'Fruit storage'or 'Gacha simulator';text(ref.Title,15);ref.Title.FontFace=medium;ref.Title.TextTruncate=Enum.TextTruncate.AtEnd
+ local snow=window:_icon(main,'snowflake',14,14,20)
  local subtitle=window:_text(main,'FruitSubtitle',ref.Kind=='storage'and 'Visual inventory'or 'Fruit previews',64,42,220,18,11,nil,'muted')
  ref.Close.Name='CloseFruitWindow';ref.Minimize.Name='MinimizeFruitWindow'
  button(ref.Close);button(ref.Minimize);ref.Close.TextTransparency=1;ref.Minimize.TextTransparency=1
@@ -83,7 +83,7 @@ function api.Attach(ref)
      if child.Text=='-'then row.Minus=child elseif child.Text=='+'then row.Plus=child elseif child.Text=='R'then row.Reset=child end
     end
    end
-   surface(row.Root,20,'card',.25);field(row.Quantity);text(row.Name,15);row.Name.FontFace=medium;text(row.Info,11,'muted')
+   surface(row.Root,10,'card',.12);field(row.Quantity);text(row.Name,15);row.Name.FontFace=medium;text(row.Info,11,'muted')
    button(row.Minus);button(row.Plus);button(row.Reset);row.Reset.Text='Reset';row.Minus.Text='−'
    local border=row.Root:FindFirstChildOfClass('UIStroke');if border then border.Thickness=1;border.Transparency=.72 end
    local painting=false
@@ -104,7 +104,7 @@ function api.Attach(ref)
      if child.Name=='Badge3D'then card.Badge=child elseif child.Text==fruit.Short then card.Name=child else card.Rarity=child end
     end
    end
-   button(root);surface(root,22,'card',.22)
+   button(root);surface(root,10,'card',.12)
    local border=root:FindFirstChildOfClass('UIStroke');if border then border.Thickness=1;border.Transparency=.7 end
    text(card.Name,14);card.Name.FontFace=medium;card.Name.TextTruncate=Enum.TextTruncate.AtEnd
    text(card.Rarity,11,'muted');card.Rarity.TextColor3=ref.RarityColors[fruit.Rarity]
@@ -120,9 +120,9 @@ function api.Attach(ref)
   local inset=game:GetService('GuiService'):GetGuiInset()
   local top=math.max(12,inset.Y+8,(game:GetService('UserInputService').TouchEnabled and viewport.Y<520)and 48 or 0)
   local touch=game:GetService('UserInputService').TouchEnabled
-  local width=math.max(240,math.min(touch and math.min(300,viewport.X*.76)or(ref.Kind=='storage'and 490 or 520),viewport.X-24))
-  local height=math.max(220,math.min(touch and(viewport.Y<520 and 280 or math.min(420,viewport.Y*.62))or 620,viewport.Y-top-20))
-  local headerHeight=touch and 56 or 72
+  local width=math.max(240,math.min(touch and math.min(288,viewport.X*.84)or 320,viewport.X-24))
+  local height=math.max(220,math.min(touch and(viewport.Y<520 and 280 or math.min(380,viewport.Y*.62))or 430,viewport.Y-top-20))
+  local headerHeight=44
   local minimized=not body.Visible;local h=minimized and headerHeight or height
   if touch and self.Viewport~=viewport then self.Placed=false end;self.Viewport=viewport
   local x=self.Placed and(main.Position.X.Scale*viewport.X+main.Position.X.Offset)or(viewport.X-width)/2
@@ -131,9 +131,9 @@ function api.Attach(ref)
   self.Placed=true;self.Width=width;self.Height=h
   if self.LastWidth==width and self.LastHeight==height and self.LastMinimized==minimized then layingOut=false;return end
   self.LastWidth=width;self.LastHeight=height;self.LastMinimized=minimized
-  rect(handle,0,0,width-108,headerHeight)
-  rect(ref.Title,60,4,width-166,headerHeight-10);subtitle.Visible=false;ref.Title.Active=true
-  rect(ref.Close,width-56,touch and 10 or 20,36,36);rect(ref.Minimize,width-100,touch and 10 or 20,36,36)
+  rect(handle,0,0,width-82,headerHeight)
+  rect(ref.Title,42,4,width-134,headerHeight-8);subtitle.Visible=false;ref.Title.Active=true
+  rect(ref.Close,width-40,6,30,30);rect(ref.Minimize,width-76,6,30,30)
   minusIcon.Visible=not minimized;plusIcon.Visible=minimized
   rect(body,0,headerHeight+2,width,height-headerHeight-2)
   local narrow=width<460
@@ -154,11 +154,11 @@ function api.Attach(ref)
    end
    local cardWidth=width-44
    for _,row in ipairs(rows)do
-    row.Root.Size=UDim2.new(1,-4,0,narrow and(touch and 92 or 108)or 72)
+    row.Root.Size=UDim2.new(1,-4,0,narrow and 90 or 72)
     rect(row.Icon,14,12,44,44)
     rect(row.Name,72,9,narrow and cardWidth-90 or cardWidth-294,24)
     rect(row.Info,72,34,narrow and cardWidth-90 or cardWidth-294,18)
-    local x=narrow and 14 or cardWidth-212;local y=narrow and(touch and 54 or 64)or 18
+    local x=narrow and 14 or cardWidth-212;local y=narrow and 54 or 18
     if narrow and cardWidth<220 then
      local available=cardWidth-28;local gap=6;local buttonWidth=32;local quantityWidth=42
      rect(row.Minus,x,y,buttonWidth,34);rect(row.Quantity,x+buttonWidth+gap,y,quantityWidth,34)
@@ -171,10 +171,10 @@ function api.Attach(ref)
   else
    rect(ref.Random,width-122,10,102,40)
    local available=width-40;local columns=math.max(2,math.floor((available+12)/132));local cell=(available-12*(columns-1))/columns
-   ref.Grid.CellSize=U(cell,touch and 132 or 156)
+   ref.Grid.CellSize=U(cell,132)
    for _,card in ipairs(rows)do
-    local iconSize=touch and 60 or 80
-    rect(card.Icon,(cell-iconSize)/2,12,iconSize,iconSize);rect(card.Name,10,touch and 80 or 101,cell-20,22);rect(card.Rarity,10,touch and 105 or 126,cell-20,18)
+    local iconSize=60
+    rect(card.Icon,(cell-iconSize)/2,12,iconSize,iconSize);rect(card.Name,10,80,cell-20,22);rect(card.Rarity,10,105,cell-20,18)
     rect(card.Badge,cell-38,10,28,18)
    end
   end
@@ -191,7 +191,17 @@ function api.Attach(ref)
  connect(main:GetPropertyChangedSignal('Position'),function()self:Layout()end)
  connect(body:GetPropertyChangedSignal('Visible'),function()self:Layout()end)
  connect(workspace.CurrentCamera:GetPropertyChangedSignal('ViewportSize'),function()self:Layout()end)
- connect(gui.Destroying,function()for _,c in ipairs(self.Connections)do c:Disconnect()end;panels[gui]=nil end)
+ connect(gui.Destroying,function()
+  for _,c in ipairs(self.Connections)do c:Disconnect()end
+  for i=#window.Bindings,1,-1 do
+   local binding=window.Bindings[i];local object=binding.o
+   if not object.Parent or object:IsDescendantOf(gui)then
+    local tween=window.Tweens[object];if tween then tween:Cancel();window.Tweens[object]=nil;window.TweenGoals[object]=nil end
+    table.remove(window.Bindings,i)
+   end
+  end
+  panels[gui]=nil
+ end)
  self:Show();return self
 end
 function api.Destroy()for _,panel in pairs(panels)do for _,c in ipairs(panel.Connections)do c:Disconnect()end end;table.clear(panels)end

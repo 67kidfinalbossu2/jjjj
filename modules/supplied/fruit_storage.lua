@@ -448,7 +448,24 @@ end
 print("[FruitStorageVisual] Loaded, fruits: " .. #FRUITS)
 local api = {}
 local skin=RequireModule('modules/ui/fruit_windows.lua').Attach({Kind='storage',Gui=gui,Main=main,Body=body,Title=title,Close=closeBtn,Minimize=minBtn,Search=search,Status=status,Scroll=scroll,Filter=filterBtn,Amount=bulkAmt,Missing=addMissingBtn,All=addAllBtn,Reset=resetBtn,Help=helpLbl,List=list,Rows=rows})
+function api.Snapshot()
+ local values={};for id,n in pairs(OVR)do values[tostring(id)]=n end;return values
+end
+function api.Restore(values)
+ if type(values)~='table'then return end
+ api.Restoring=true
+ for _,fruit in ipairs(FRUITS)do
+  local n=values[tostring(fruit.Id)]or values[fruit.Id]
+  if type(n)=='number'and n==n and n>=0 and n<=1000000 then setFake(fruit.Id,n)end
+ end
+ refreshAll();api.Restoring=false
+end
+local function changed()if not api.Closing and not api.Restoring and api.OnChanged then api.OnChanged(api.Snapshot())end end
+local originalSetFake,originalResetOne=setFake,resetOne
+setFake=function(id,n)originalSetFake(id,n);changed()end
+resetOne=function(id)originalResetOne(id);changed()end
+Scope:Connect(gui:GetPropertyChangedSignal('Enabled'),function()if not api.Closing and api.OnVisibilityChanged then api.OnVisibilityChanged(gui.Enabled)end end)
 function api.Open() gui.Enabled = true;skin:Show() end
-function api.Destroy() STATE.LoopId = STATE.LoopId + 1; resetAll(); gui:Destroy() end
+function api.Destroy() api.Closing=true;STATE.LoopId = STATE.LoopId + 1; resetAll(); gui:Destroy() end
 Scope.Hooks[#Scope.Hooks+1] = api.Destroy
 return api

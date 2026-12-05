@@ -18,7 +18,7 @@ rt.Env.game.HttpGet = function(_, url)
 end
 local w = rt:Run(source)
 print("Startup UI instances:", w:GetDiagnostics().Instances)
-assert(#w.Pages == 26 and w:GetDiagnostics().BuiltPages == 1)
+assert(#w.Pages == 27 and w:GetDiagnostics().BuiltPages == 1)
 assert(w.PageMap.Home.Body:FindFirstChild('HomePortrait',true).Image==w.Images.HomePortrait)
 assert(w.Images.HomePortrait~=w.Images.Rain,'The new portrait must only replace the lower-right card')
 assert(w.Cinematic and not w.Intro.Visible,'The supplied clip must be the default entrance')
@@ -40,7 +40,7 @@ local writefile=rt.Env.writefile
 rt.Env.writefile = nil
 rt.Env._G.WinterSoulConfig = {Images = {Rain = 'rbxassetid://1', Room = 'rbxassetid://2', Night = 'rbxassetid://3'}}
 w = rt:Run(source)
-assert(#w.Pages == 26)
+assert(#w.Pages == 27)
 rt.Env.writefile=writefile
 w:Destroy()
 w=rt:Run(source)
