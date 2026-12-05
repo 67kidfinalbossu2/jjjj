@@ -17,3 +17,5 @@ Current downloaded reference SHA-256: `f541c0759eeab2f593966b7637cc7c6f629b1e79c
 Gravity now also adapts RJR's current-engagement exception when crossing a safe-zone boundary: both character identities must remain unchanged, local combat must be active, and nearby target combat or observed health loss must confirm the engagement. A visible HUD alone does not acquire protected players. PvP-disabled players, spawn protection and bound friendly PvP arena sessions remain excluded. Target disappearance/TempSafeZone is a temporary state, not proof of death; the hunt retains it for a bounded grace period before scanning again.
 
 The existing live safe-zone geometry remains authoritative; the upstream hardcoded sphere list is not imported. Kit has its own original target checks and a separate transient-state wrapper, rather than the RJR chase/attack code.
+
+Darling subsequently requested replacing Gravity's RJR orbit/stride chase with the existing pulse tracker at 0.3 seconds. That replacement is now active; RJR-derived native F protocol and engagement/protection policies remain. Kit tracking is unchanged.

@@ -280,7 +280,7 @@ function Adapter:Read(targetId)
         local engaged=self:Engaged(target.Player)
         if localProtection=='SafeZone'and engaged then localProtection=nil end
     end
-    return {OwnToken = char, Alive = hum ~= nil and hum.Health > 0 and root ~= nil,
+    return {OwnToken = char, OwnPosition=root and root.Position, Alive = hum ~= nil and hum.Health > 0 and root ~= nil,
         HealthFraction = hum and hum.Health / math.max(1, hum.MaxHealth) or 0,
         Gravity = gravity, Equipped = equipped, FCooldown = self:Cooldown(gravity, 'F'),
         Busy = busy == true, Stunned = stun ~= nil and (tonumber(stun.Value) or 0) > 0,
@@ -351,6 +351,7 @@ function Adapter:PrepareMovement(noclip)
 end
 
 function Adapter:RestoreMovement()
+    self.RetreatGoal=nil
     if self.NativeCleanup then self.NativeCleanup()end
     self:EndIdle()
     if self.SavedHumanoid then
@@ -487,7 +488,6 @@ function Adapter:Aim(target, kind)
 end
 
 function Adapter:ClearAim()
-    self.RetreatGoal = nil
     if self.Bridge then self.Bridge:Set(nil, nil) end
 end
 

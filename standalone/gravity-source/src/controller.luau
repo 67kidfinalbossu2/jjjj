@@ -70,6 +70,7 @@ function Controller:Start()
     self.TargetId,self.TargetToken,self.TargetAt,self.OwnToken=nil,nil,nil,nil
     self.ProgressAt,self.ProgressHealth,self.WasInRange=nil,nil,nil
     self.Skill,self.Retreating,self.NoTargetSince,self.LastCombatAt=nil,nil,nil,nil
+    self.ReengagePending,self.V4Reserved=nil,nil
     self.NextAttack,self.NextScan,self.ToolCursor=0,0,0
     local ok, reason = self:ReleaseAll()
     if not ok then self:Fault('Cannot restart until input releases: ' .. reason); return end
@@ -93,6 +94,7 @@ function Controller:Stop()
     self.Adapter:ClearAim()
     self.Adapter:RestoreMovement()
     self.Skill = nil
+    self.ReengagePending,self.V4Reserved=nil,nil
     if self.Transfer then self.Transfer.Recovering = true end
     self:SetPhase('Paused', ok and 'Paused' or ('Input release failed: ' .. why))
     self:Log(self.Status)
@@ -351,10 +353,16 @@ function Controller:Tick(now, dt)
         self.WasInRange,self.ProgressHealth=true,s.Target.Health
         if now-(self.ProgressAt or now)>=c.NoDamageSeconds then self:Skip('No damage progress; selecting another player');return end
     else self.WasInRange=false;self.ProgressAt=nil end
-    if s.HealthFraction <= c.RetreatAt then self.Retreating = true end
+    if s.HealthFraction<=c.RetreatAt then
+        if not self.Retreating then self.Adapter:RestoreMovement()end
+        self.Retreating=true
+    end
     if self.Retreating then
         self:ClearInputs(); self.Skill = nil; self.Adapter:ClearAim()
-        if s.HealthFraction >= c.ReturnAt then self.Retreating = false
+        if s.HealthFraction >= c.ReturnAt then
+            self.Retreating=false;self.ReengagePending=true
+            self.ProgressAt,self.ProgressHealth,self.WasInRange=nil,nil,nil
+            self.Adapter:RestoreMovement();self:Log('Health recovered; checking height before re-engaging')
         else self:SetPhase('Retreating', 'Recovering health'); self.Adapter:Retreat(dt); return end
     end
     if s.Flight == 'Active' then
@@ -365,7 +373,9 @@ function Controller:Tick(now, dt)
         self.Adapter:Equip(s.Gravity)
         self:SetPhase('RecoverFlight', 'Recovering existing flight before combat'); return
     end
-    if s.Target.Distance >= c.TweenDistance and s.Gravity then
+    local highReturn=self.ReengagePending and s.OwnPosition and s.Target.Position
+        and(s.OwnPosition.Y-s.Target.Position.Y)>=(c.ReturnTeleportHeight or 150)
+    if(s.Target.Distance>=c.TweenDistance or highReturn)and s.Gravity then
         if s.Busy or s.Stunned or now-(self.LastCombatAt or -math.huge)<0.5 then
             self:ClearInputs();self.Skill=nil
             self.Status='Waiting for the combat action to finish before equipping Gravity'
@@ -375,8 +385,10 @@ function Controller:Tick(now, dt)
         self.Transfer = {OwnToken = s.OwnToken, TargetId = s.Target.Id, TargetToken = s.Target.Token,
             Tool = s.Gravity, EquipAt = now + c.EquipDelay, Deadline = now + c.CooldownTimeout}
         self.Adapter:Equip(s.Gravity)
-        self:SetPhase('EquipGravity', 'Equipping Gravity for long-distance travel'); return
+        self.ReengagePending=nil
+        self:SetPhase('EquipGravity',highReturn and'Health recovered; returning to the enemy with Gravity'or'Equipping Gravity for long-distance travel');return
     end
+    if s.Target.Distance<=c.AttackRange then self.ReengagePending=nil end
     self.Adapter:Chase(s.Target.Position, dt)
     if s.Target.Distance > c.AttackRange then
         self:ClearInputs(); self.Skill = nil

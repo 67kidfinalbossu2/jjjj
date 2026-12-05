@@ -839,34 +839,45 @@ recordLog('Haki',ok and'Ken activation sent through the native E input.'or('Ken 
 return ok
 end
 local previousV4Activation=tryActivateV4
+local function resetV4Priority()
+v4AwaitingUntil=0;STATE.V4Pending=false;STATE.V4PriorityUntil=0;STATE.V4AwaitingUntil=0;STATE.V4BackoffUntil=nil
+end
 tryActivateV4=function()
-if not STATE.Running or not Settings.AutoV4 then STATE.V4Status='Off';return false end
-if driver and driver.BlockSkills and driver.BlockSkills()then STATE.V4Status='Waiting for Gravity flight exit';return false end
+if not STATE.Running or not Settings.AutoV4 then resetV4Priority();STATE.V4Status='Off';return false end
 local char=LocalPlayer.Character
 local hum=char and char:FindFirstChildOfClass('Humanoid')
 local energy=char and char:FindFirstChild('RaceEnergy')
 local transformed=char and char:FindFirstChild('RaceTransformed')
-if not hum or hum.Health<=0 then STATE.V4Status='Waiting for character';return false end
-if not energy or(tonumber(energy.Value)or 0)<1 then STATE.V4Status='Waiting for full charge';return false end
-if transformed and transformed.Value==true then v4AwaitingUntil=0;STATE.V4Status='V4 active';return false end
-if char~=v4Character then v4Character=char;v4AwaitingUntil=0;v4Last=-math.huge end
-if tick()<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
-if tick()-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
+if char~=v4Character then v4Character=char;resetV4Priority();v4Last=-math.huge end
+if not hum or hum.Health<=0 then resetV4Priority();STATE.V4Status='Waiting for character';return false end
+if transformed and transformed.Value==true then resetV4Priority();STATE.V4Status='V4 active';return false end
+if not energy or(tonumber(energy.Value)or 0)<1 then resetV4Priority();STATE.V4Status='Waiting for full charge';return false end
+local now=tick()
+if now<(STATE.V4BackoffUntil or 0)then STATE.V4Pending=false;STATE.V4Status='V4 not confirmed; combat continues before retry';return false end
+if v4AwaitingUntil>0 and now>=v4AwaitingUntil then
+v4AwaitingUntil=0;STATE.V4AwaitingUntil=0;STATE.V4Pending=false;STATE.V4PriorityUntil=0;STATE.V4BackoffUntil=now+2
+STATE.V4Status='V4 not confirmed; combat continues before retry';recordLog('V4',STATE.V4Status);return false
+end
+STATE.V4Pending=true;STATE.V4PriorityUntil=math.max(now+.25,v4AwaitingUntil)
+if driver and driver.PrepareV4 then driver.PrepareV4()end
+if driver and driver.BlockSkills and driver.BlockSkills()then STATE.V4Status='Waiting for Gravity flight exit';return false end
+if now<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
+if now-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
 if driver and driver.BeforeV4 and not driver.BeforeV4()then STATE.V4Status='Waiting for current action to release';return false end
 local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
 if char:GetAttribute('Busy')==true or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then STATE.V4Status='Waiting for current action to release';return false end
-STATE.V4PriorityUntil=tick()+.25
-local events=ReplicatedStorage:FindFirstChild('Events')
-local activation=events and events:FindFirstChild('ActivateRaceV4')
+local events=ReplicatedStorage:FindFirstChild('Events');local activation=events and events:FindFirstChild('ActivateRaceV4')
+local ok,reason
 if activation and activation:IsA('BindableEvent')then
-v4Last=tick();v4AwaitingUntil=tick()+6
-local ok,reason=pcall(function()activation:Fire()end)
-STATE.V4Status=ok and'Request sent'or'Activation failed'
+v4Last=now;v4AwaitingUntil=now+6;STATE.V4AwaitingUntil=v4AwaitingUntil;STATE.V4PriorityUntil=v4AwaitingUntil
+ok,reason=pcall(function()activation:Fire()end)
 recordLog('V4',ok and'Native V4 activation requested.'or('V4 activation failed: '..tostring(reason)))
-return ok
+else
+ok=previousV4Activation()
+if ok then v4AwaitingUntil=now+6;STATE.V4AwaitingUntil=v4AwaitingUntil;STATE.V4PriorityUntil=v4AwaitingUntil end
 end
-local ok=previousV4Activation()
-if ok then v4AwaitingUntil=tick()+6 end
+if transformed and transformed.Value==true then resetV4Priority();STATE.V4Status='V4 active'
+else STATE.V4Status=ok and'Waiting for transformation confirmation'or'Activation failed'end
 return ok
 end
 local v3Gate=WinterSoulV3Gate or{NextAt=0}
@@ -882,6 +893,7 @@ v3Gate.NextAt=os.clock()+1.5
 return pcall(function()CommE:FireServer('ActivateAbility')end)
 end
 local function refreshSkillKeepers()
+if not STATE.Running or not Settings.AutoV4 then resetV4Priority()end
 if skillKeeper then skillKeeper:Disconnect();skillKeeper=nil end
 if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV3 and not Settings.AutoV4)then return end
 local elapsed=0

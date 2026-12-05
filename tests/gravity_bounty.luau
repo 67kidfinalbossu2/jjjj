@@ -57,7 +57,7 @@ vim.SendKeyEvent=function(_,down,key)table.insert(input,{Down=down,Key=key,At=e.
 world.CurrentCamera.CFrame=e.CFrame.new(0,45,20)
 
 e.tick=function()return 1700000000+e.os.clock()end
-local queued={};e.queue_on_teleport=function(source)queued[#queued+1]=source end
+local queued={};e.queueonteleport=function(source)queued[#queued+1]=source end
 local Soul=rt:Run(fs.readFile('WinterSoul.lua'));local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'))
 local sources={}
 for _,path in ipairs({'FeatureRuntime.lua','modules/supplied/gravity_bounty.lua','modules/supplied/bounty.lua'})do sources[path]=fs.readFile(path)end
@@ -86,7 +86,7 @@ local function advance(t)for _=1,math.ceil(t/.05)do e.advance(.05);rt.Services.R
 advance(2.5);assert(m.Engine.Transfers==1 and #input>0,m.Engine.Status)
 for _,event in ipairs(input)do assert(not event.InFlight)end
 assert(#w:GetAutomationLogs('gravity_bounty')>0)
-assert(m.KitLifecycle and m.Tracker.Steps>0,'Gravity must use its RJR tracker: '..m.Tracker.Steps..' / '..m.Engine.Phase..' / '..m.Engine.Status)
+assert(m.KitLifecycle and m.Tracker.Steps>0 and m.Tracker.Interval==.3,'Gravity must use its 0.3-second pulse tracker: '..m.Tracker.Steps..' / '..m.Engine.Phase..' / '..m.Engine.Status)
 local priorFrame,priorPosition=root.CFrame,root.Position
 local enemyPos=er.Position;local enemyFrame=er.CFrame;er.Position=e.Vector3.new(root.Position.X,-12,root.Position.Z);er.CFrame=e.CFrame.new(er.Position)
 m.Adapter:Chase(er.Position,.05);rt.Services.RunService.Stepped:Fire(0,.05)

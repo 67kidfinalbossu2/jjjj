@@ -6,6 +6,9 @@ return function(app,services)
     local kit,pendingHop,suspended
     local startVersion=0
     local driver={Scope=scope,Globals={}}
+    local v4Hold
+    local function releaseV4Hold()if v4Hold then v4Hold:Destroy();v4Hold=nil end;engine.V4Reserved=nil end
+    scope.Hooks[#scope.Hooks+1]=releaseV4Hold
     driver.Validate=function(who,maxDistance)
         local t=adapter:Target(who)
         if not t then return false end
@@ -19,10 +22,24 @@ return function(app,services)
         local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
         return flight~=nil and flight.Value==true
     end
+    driver.PrepareV4=function()
+        local _,root=adapter:Character();if v4Hold and v4Hold.Parent~=root then releaseV4Hold()end
+        engine:ClearInputs();engine.Skill=nil;adapter:ClearAim();engine.NextAttack=os.clock()+.25
+        local sample=adapter:Read(engine.TargetId)
+        -- A transfer which has not sent F may yield to V4 without starting a flight.
+        if engine.Transfer and not engine.Transfer.Started then
+            if sample.Flight=='Inactive'then engine.Transfer=nil;adapter:RestoreMovement()end
+        end
+        if not engine.Transfer and sample.Flight=='Inactive'and not engine.V4Reserved then
+            if adapter.NativeCleanup then adapter.NativeCleanup()end
+            engine.V4Reserved=true
+            local _,root=adapter:Character()
+            if root then v4Hold=scope:New('BodyVelocity',root);v4Hold.Name='WinterGravityV4Hold';v4Hold.MaxForce=Vector3.new(1e8,1e8,1e8);v4Hold.Velocity=Vector3.zero end
+        end
+    end
     driver.BeforeV4=function()
         local sample=adapter:Read(engine.TargetId)
         if sample.Busy or sample.Stunned then return false end
-        engine:ClearInputs();engine.Skill=nil;engine.NextAttack=os.clock()+.25
         return true
     end
     driver.QueueResume=function()if engine.Running then adapter.QueueResume()end;return true end
@@ -39,9 +56,20 @@ return function(app,services)
         end
         return false
     end
+    local function prioritizeV4(state)
+        if not state.V4Pending or not c.AutoV4 then releaseV4Hold();return false end
+        if engine.Transfer then return false end
+        local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
+        if flight and flight.Value==true then return false end
+        driver.PrepareV4()
+        engine.Snapshot=adapter:Read(engine.TargetId)
+        engine.ProgressAt,engine.ProgressHealth,engine.WasInRange=nil,nil,nil
+        engine:SetPhase('V4',state.V4Status or'Prioritizing race transformation');return true
+    end
     local function tickDriver(state)
         engine.Now=os.clock()
         if not state.Running then
+            releaseV4Hold()
             if pendingHop then
                 if drain()then return end
                 pendingHop=nil;kit.Hop();return
@@ -54,7 +82,7 @@ return function(app,services)
             if engine.Transfer then engine:Step(os.clock(),.05)end
             return
         end
-        if not engine.Running then kit.Stop();return end
+        if not engine.Running then releaseV4Hold();kit.Stop();return end
         if pendingHop then
             if drain()then return end
             pendingHop=nil;kit.Hop();return
@@ -65,12 +93,14 @@ return function(app,services)
         end
         if state.TargetSuspended then
             suspended=true
+            if prioritizeV4(state)then return end
             if not drain()then adapter:IdleRise('Search')end
             engine.ProgressAt,engine.ProgressHealth,engine.WasInRange=nil,nil,nil
             engine:SetPhase('WaitingTarget','Waiting for target to reappear');return
         end
         local target=state.Target and adapter:Target(state.Target)
         if not target then
+            if prioritizeV4(state)then return end
             if not drain()then adapter:IdleRise('Search')end
             engine.TargetId,engine.TargetToken=nil,nil
             if os.clock()>=(adapter.NextDiagnosticScan or 0)then
@@ -83,9 +113,7 @@ return function(app,services)
             engine:ClearInputs();engine.Skill=nil
             engine:Select(target);suspended=nil
         end
-        if(state.V4PriorityUntil or 0)>(tick or os.clock)()and not engine.Transfer then
-            engine:ClearInputs();engine.Skill=nil;engine:SetPhase('V4','Prioritizing race transformation');return
-        end
+        if prioritizeV4(state)then return end
         engine:Step(os.clock(),.05)
         if not engine.Running then kit.Stop()end
     end
@@ -155,7 +183,7 @@ return function(app,services)
     end
     engine.Stop=function(self)
         startVersion+=1;self.StartPending=nil
-        pendingHop=nil;kit.Stop();original.Stop(self)
+        pendingHop=nil;releaseV4Hold();kit.Stop();original.Stop(self)
     end
     engine.Skip=function(self,reason)
         kit.Skip();original.Skip(self,reason)

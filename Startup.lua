@@ -7,7 +7,16 @@ return function(scope,window,services,session,env)
   local ok,data=pcall(function()local raw=env.readfile(path);assert(#raw<=524288);return services.HttpService:JSONDecode(raw)end)
   return ok and type(data)=='table'and data or nil
  end
- local saved=read('WinterSoul/config-'..player.UserId..'-'..tostring(game.GameId or 0)..'.json')
+ local saved
+ if window.ReadSavedConfig then saved=window:ReadSavedConfig()else
+  for _,path in ipairs({'WinterSoul/config-'..player.UserId..'-'..tostring(game.GameId or 0)..'.json','WinterSoul-config-'..player.UserId..'-'..tostring(game.GameId or 0)..'.json'})do
+   local data=read(path)
+   if data and data.Version==1 and data.UserId==player.UserId and data.GameId==game.GameId then
+    local at,revision=tonumber(data.SavedAt)or 0,tonumber(data.SavedRevision)or 0
+    if not saved or at>(tonumber(saved.SavedAt)or 0)or(at==(tonumber(saved.SavedAt)or 0)and revision>(tonumber(saved.SavedRevision)or 0))then saved=data end
+   end
+  end
+ end
  if saved and(saved.Version~=1 or saved.UserId~=player.UserId or saved.GameId~=game.GameId)then saved=nil end
  local flags=saved and type(saved.Flags)=='table'and saved.Flags or{}
  if session.WinterSoulResumeGravityBounty then api.Mode='Gravity'

@@ -151,7 +151,9 @@ return function(runtime,window,config)
    end
    if key=='type'then m.BoatType=value
    elseif key=='mode'then m.Mode=value
-   elseif key=='start'then
+   elseif key=='start'or key=='auto'or key=='levi_test'then
+    if key~='start'then window:ResolveControl('Boat route'):Set('Most populated safe zone');m.Mode='Most populated safe zone'end
+    if key=='levi_test'then window:ResolveControl('Boat model'):Set('Beast Hunter');m.BoatType='Beast Hunter'end
     m.Target=window:ResolveControl('Boat target'):Get()
     local ok,why=m.CanStart();assert(ok,why)
     if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement()end

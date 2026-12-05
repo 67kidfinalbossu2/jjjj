@@ -13,6 +13,7 @@ local empty=obj('Part','Less populated',zones);empty.CFrame=e.CFrame.new(100,20,
 local target=obj('Player','Alpha',S.Players);local _,targetHum,targetRoot=character(target,500)
 local beta=obj('Player','Beta',S.Players);local _,betaHum,betaRoot=character(beta,510)
 local near=obj('Player','Nearby',S.Players);character(near,100)
+near:SetAttribute('PvpDisabled',true);beta:SetAttribute('PvpDisabled',true)
 S.Players.GetPlayers=function()return {me,near,target,beta}end
 local ship,hull,driver,passenger,buoyancy;local purchases=0
 local remotes=obj('Folder','Remotes',S.ReplicatedStorage);local comm=obj('RemoteFunction','CommF_',remotes)
@@ -52,16 +53,28 @@ api.Start();api.Stop();local before=hull.CFrame;step(3);assert(hull.CFrame==befo
 targetHum.SeatPart=nil;targetHum.Sit=true;passenger.Occupant=nil;targetRoot.CFrame=e.CFrame.new(500,20,0)
 api.Start();step(200)
 assert(api.Completed==0 and targetRoot.Position==e.Vector3.new(500,20,0),'Sit alone is not a boat attachment; failed captures must never report success or move the target')
-api.Stop();targetHum.Sit=false
-local second=obj('Seat','Passenger2',ship);second.CFrame=passenger.CFrame*e.CFrame.new(0,0,-6);second.CanCollide=true;second.CanTouch=true;second.CollisionGroup='Boats'
+api.Stop();targetHum.Sit=false;beta:SetAttribute('PvpDisabled',false)
+local second=obj('Seat','Passenger2',ship);second.CFrame=passenger.CFrame*e.CFrame.new(120,0,0);second.CanCollide=true;second.CanTouch=true;second.CollisionGroup='Boats'
 api.Start();step(35);targetHum.SeatPart=passenger;passenger.Occupant=targetHum
-step(6);assert(api.Status:find('Beta',1,true),api.Status)
+step(20);assert(api.Status:find('Beta',1,true),api.Status)
 betaHum.SeatPart=second;second.Occupant=betaHum
-step(40);assert(not api.Active and api.Completed==2,api.Status)
+step(6);assert(api.Active,api.Status)
+local pausedAt=hull.CFrame;second.Occupant=nil
+step(2);assert(api.Active and hull.CFrame==pausedAt and api.Status=='Waiting for passenger-seat replication','Transient seat loss must pause the whole boat without dropping the group')
+second.Occupant=betaHum
+step(60);assert(not api.Active and api.Completed==2,api.Status)
+assert((targetRoot.Position-crowded.Position).Magnitude>50 and(betaRoot.Position-crowded.Position).Magnitude>50,'Every confirmed passenger must clear the zone, including widely separated seats')
 api.Stop();ship.Parent=nil;hum.SeatPart=nil;root.CFrame=vendorRoot.CFrame
 targetHum.SeatPart=nil;targetRoot.CFrame=e.CFrame.new(500,20,0)
 comm.InvokeServer=function()purchases+=1;e.task.wait(2);return true end
 api.Start();step(2);local ready,why=api.CanStart();assert(not ready and why:find('pending',1,true))
 api.Stop();step(30);assert(not api.Active and purchases==2,'Cancelled delayed purchases must not resume movement or repeat the purchase')
+-- Experimental selection must reuse the owned Beast Hunter rather than a nearer Dinghy.
+ship.Parent=boats;ship.Name='Beast Hunter';hum.SeatPart=driver;driver.Occupant=hum
+local decoy=obj('Model','Dinghy',boats);decoy:SetAttribute('Owner',me.UserId);local decoySeat=obj('VehicleSeat','Driver',decoy);decoySeat.CFrame=root.CFrame
+api.BoatType='Beast Hunter';api.Mode='Most populated safe zone'
+api.Start();assert(api.Status=='Boarding Beast Hunter'and purchases==2);api.Stop()
+api.Mode='Selected player';api.Target=near.Name;api.Start();step(4)
+assert(not api.Active and api.Completed==0,'A selected PvP-disabled player must never be captured as a fallback')
 scope:Destroy();assert(not api.Active)
 print('PASS nearest dealer, exactly-once purchase, driver boarding, densest safe zone, seat handshake, observed zone exit, restore and cancellation; no bounty activation')

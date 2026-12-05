@@ -166,14 +166,14 @@
     "integration": "Transcoded every source video frame into full-resolution two-row JPEG sheets and soundtrack to MP3 for executor asset registration. Supplied Winter Soul / by Darling branding retained; white Skip; no loading UI; all Winter controls hidden until completion/skip."
   },
   "gravity_bounty": {
-    "moduleSha256": "ed8e498ac982b3ab4b2aa718a6787ea10650211231da0130d3874d309c30d464",
+    "moduleSha256": "ea0931b49fd6b10a4012ebbea242efcb16ca665ca7907cdaaa171f84c0183cb3",
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4. Saved Auto Ken and team preference; team-first, cancellable character/tool readiness startup with coalesced requests and a 20-second bound.",
     "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb",
-    "tracking": "Gravity-only RJR sampled predictive orbit; shared Kit hunting/scan/hop retained. Kit tracking unchanged.",
-    "trackerSha256": "8a6535a31664b1d09cbab79a6fe4dca1a2f7545720e6ecfc51fb1785280488be",
+    "tracking": "Darling pulse-tracker adaptation: direct following for 0.3 seconds, release for 0.3 seconds; water floor, selected target and V4/flight/retreat guards.",
+    "trackerSha256": "707d96211e072985d6e22073dcb06b35f65b16db2225dd971bd888e81499804c",
     "huntCore": "standalone/gravity-source/gravity_hunt_core.luau",
-    "huntCoreSha256": "bdf3b26a6b433739a16efad182367fdb2efd5b433ef03df978e651fdb6d7983e"
+    "huntCoreSha256": "33cdb8a184833c2823b8f24fe14c3e010d37f6199f649dab52fd69de5a6827e3"
   },
   "intro": {
     "source": "Winter Soul copy.mov",
@@ -199,7 +199,7 @@
   "boat_workflow": {
     "reference": "User-supplied Downloads/message.txt",
     "referenceSHA256": "8e43af8424b945e00fd6211d3772206aa66ac934fef83267f48f1618ed0d6cf3",
-    "moduleSha256": "055e16651b94e97f609ee70b2e6cb4687ca689e8feb166774e9cb60771a678fa",
+    "moduleSha256": "8e9e51807b5ed94647fa76b36ec5d9ccf82e23fd24a9cb14ca577e13d8af8c57",
     "adaptation": "Native BuyBoat command IDs, piloted boat selection, passenger-seat alignment and confirmed attachment; finite zone exit and observed movement, cancellation/restoration. Original external UI, void coordinates and direct target writes excluded.",
     "dockReference": {
       "url": "https://github.com/black73634/BLACK-HUB/blob/main/README.md",

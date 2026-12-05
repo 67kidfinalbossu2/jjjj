@@ -4,6 +4,8 @@ local ids={};local byId={};for _,tab in ipairs(catalog)do ids[#ids+1]=tab.Id;byI
 assert(table.concat(ids,',')=='Home,OpStuff,Aimbot,Soru,Esp,PvP,AutoBounty,AutoBountyGravity,Macro,Players,Streaming,TikiKaitun,Dungeon,Teleport,FFlags,Skins,Fruits,Shop,Visuals,WaifuAI,ScriptHub,Developers,Keybinds,HUD,Music,Config,Themes')
 assert(byId.Players.Name=='Player List'and byId.Dungeon.Name=='Dungeons')
 assert(#byId.Fruits.Controls==3 and byId.Fruits.Controls[1].Feature=='fruit_original')
+local boatActions={};for _,c in ipairs(byId.PvP.Controls)do boatActions[c.Name]=true end
+assert(boatActions['Find and extract players']and boatActions['Leviathan boat test'])
 for _,tab in ipairs(catalog)do for _,control in ipairs(tab.Controls)do
  assert(control.Feature~='fruit_visuals'and control.Key~='equip'and control.Key~='eat')
  if control.Name=='Custom Sky'or control.Name=='Sky Preset'or control.Name=='Buddha rainbow'or control.Name=='Delete Ghost Ship'then assert(tab.Id=='Visuals')end

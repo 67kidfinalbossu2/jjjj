@@ -92,7 +92,7 @@ Config → **Startup animation** enables or disables the entrance independently 
 
 ### Current reliability update
 
-Gravity alone uses the RJR-derived sampled prediction/orbit tracker. Kit tracking and attack sequences are unchanged. Both bounty modes expose Auto V3, gated by confirmed combat rather than nearby players. Gravity V4 reacts to charge changes, waits for flight/action release and coalesces transformation requests. Kit uses the supplied original two-second/native-event/desktop-fallback V4 path, with owned charge watchers.
+Gravity alone uses Darling's direct follow/release tracker at a 0.3-second interval. Kit tracking and attack sequences are unchanged. Both bounty modes expose Auto V3, gated by confirmed combat rather than nearby players. Gravity V4 reacts to charge changes, waits for flight/action release and coalesces transformation requests. Kit uses the supplied original two-second/native-event/desktop-fallback V4 path, with owned charge watchers.
 
 Hop snapshots refresh at the actual hop and restore Gravity settings, team, categories and session counters before enabling. Rejoin pauses owned automation, coalesces requests, attempts one fallback and restores the previous switches if it fails. The intro waits for a living, spawned character and completed team selection. HUD → Restore game HUD recovers the native HUD; overlapping optional cinematics now share restoration ownership.
 
@@ -123,3 +123,9 @@ Gravity pauses its no-damage watchdog while local protection blocks attacks and 
 - Dragon pose and target pickers can be closed independently of the running effect or selected username. **Show pose picker** reopens pose selection; **Dragon target** reopens the live player list.
 
 Boat noclip runs automatically during boat travel, including seats and seated character parts. Only the active capture seat enables contact for boarding. It also applies while flying a piloted boat; Stop/Off restores the original settings.
+
+Gravity V4 now reserves attacks/tracking until transformation confirmation, with a bounded retry window if the game does not confirm. After healing, it uses native F to return when at least 150 studs above the target; cooldown/flight gates remain.
+
+Bounty active state and team changes save immediately. If PC nested file writes fail, Winter uses `WinterSoul-config-<UserId>-<GameId>.json` and restores the newer valid profile automatically. Files are local to the executor/device; this is not cross-device synchronization.
+
+Boat actions: **Find and extract players** selects PvP-enabled candidates automatically. **Leviathan boat test** selects Beast Hunter and automatic search; the ship must be available/unlocked and real passenger seats limit capacity. Group movement uses stable headings and lower speed; completion requires all confirmed passengers outside the zone. Both buttons keep bounty activation manual.

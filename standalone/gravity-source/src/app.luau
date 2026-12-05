@@ -47,7 +47,7 @@ adapter.ClearResumeIntent=function()
 end
 adapter.QueueResume=function()
     if not settings.ResumeAfterHop then return end
-    local queue=queue_on_teleport or(syn and syn.queue_on_teleport)
+    local queue=queue_on_teleport or queueonteleport or(syn and syn.queue_on_teleport)or(fluxus and fluxus.queue_on_teleport)
     if type(queue)~='function'or type(readfile)~='function'or type(writefile)~='function'then
         engine:Log('Automatic reload unavailable; hop continues without resuming.');return
     end

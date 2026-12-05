@@ -610,9 +610,25 @@ local function configPath(self)
     local player=Players.LocalPlayer
     return 'WinterSoul/config-'..tostring(player and player.UserId or 0)..'-'..tostring(game.GameId or 0)..'.json'
 end
+local function savedNumber(value)local n=tonumber(value);return n and n==n and math.abs(n)<1e15 and n or 0 end
+local criticalBountyFlags={['AutoBounty/Auto bounty']=true,['AutoBounty/Join team']=true,['AutoBountyGravity/Gravity bounty']=true,['AutoBountyGravity/Gravity join team']=true}
+local function readSavedConfig(self)
+    if type(readfile)~='function'then return end
+    local best,chosen
+    for _,path in ipairs({configPath(self),(configPath(self):gsub('WinterSoul/','WinterSoul-'))})do
+        local ok,data=pcall(function()local raw=readfile(path);assert(#raw<=524288);return game:GetService('HttpService'):JSONDecode(raw)end)
+        if ok and type(data)=='table'and data.Version==1 and data.UserId==Players.LocalPlayer.UserId and data.GameId==game.GameId then
+            local at,revision=savedNumber(data.SavedAt),savedNumber(data.SavedRevision)
+            if not best or at>savedNumber(best.SavedAt)or(at==savedNumber(best.SavedAt)and revision>savedNumber(best.SavedRevision))then best,chosen=data,path end
+        end
+    end
+    if best then self.ConfigStoragePath=chosen;self.ConfigRevision=savedNumber(best.SavedRevision)end
+    return best
+end
+function Window:ReadSavedConfig()return readSavedConfig(self)end
 function Window:SaveConfig()
     if self.TeleportPending then return false,'Rejoin is pending.'end
-    if type(writefile)~='function'or type(makefolder)~='function'then return false,'This runtime cannot save files.'end
+    if type(writefile)~='function'then return false,'This runtime cannot save files.'end
     local flags,owners={},{}
     for flag,control in pairs(self.FlagMap)do
         local value=control.Get and control:Get()
@@ -620,23 +636,25 @@ function Window:SaveConfig()
             if not((flag=='WindowWidth'and not self.PreferredWidth)or(flag=='WindowHeight'and not self.PreferredHeight))then flags[flag]=value;owners[flag]=control.Page.Name end
         end
     end
-    local ok,err=pcall(function()
-        if type(isfolder)~='function'or not isfolder('WinterSoul')then makefolder('WinterSoul')end
-        local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,EffectsVersion=1,SnowEnabled=self.SnowEnabled~=false,ReducedMotion=self.ReducedMotion,StartupAnimationEnabled=self.StartupAnimationEnabled~=false,WindowWidth=self.PreferredWidth,WindowHeight=self.PreferredHeight,Blur=self.Options.BackgroundBlur or 8}
-        local encoded=game:GetService('HttpService'):JSONEncode(data)
-        writefile(configPath(self),encoded)
-        if type(readfile)=='function'then assert(readfile(configPath(self))==encoded,'The saved file could not be read back.')end
-    end)
-    if not ok then return false,'Could not save settings: '..tostring(err)end
-    return true,'Settings saved on this device.'
+    if type(makefolder)=='function'then pcall(makefolder,'WinterSoul')end
+    local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,EffectsVersion=1,SnowEnabled=self.SnowEnabled~=false,ReducedMotion=self.ReducedMotion,StartupAnimationEnabled=self.StartupAnimationEnabled~=false,WindowWidth=self.PreferredWidth,WindowHeight=self.PreferredHeight,Blur=self.Options.BackgroundBlur or 8,SavedAt=os.time(),SavedRevision=(self.ConfigRevision or 0)+1}
+    local encoded=game:GetService('HttpService'):JSONEncode(data)
+    local lastError;local attempted={}
+    for _,path in ipairs({self.ConfigStoragePath or configPath(self),configPath(self),(configPath(self):gsub('WinterSoul/','WinterSoul-'))})do
+        if attempted[path]then continue end;attempted[path]=true
+        local ok,err=pcall(function()
+            writefile(path,encoded)
+            if type(readfile)=='function'then assert(readfile(path)==encoded,'The saved file could not be read back.')end
+        end)
+        if ok then self.ConfigStoragePath=path;self.ConfigRevision=data.SavedRevision;return true,'Settings saved on this device.'end
+        lastError=err
+    end
+    return false,'Could not save settings: '..tostring(lastError)
 end
 function Window:LoadConfig()
     if type(readfile)~='function'then return false,'This runtime cannot read saved files.'end
-    local ok,saved=pcall(function()
-        local text=readfile(configPath(self));assert(#text<=524288,'Saved configuration is too large.')
-        return game:GetService('HttpService'):JSONDecode(text)
-    end)
-    if not ok then return false,'No readable saved configuration was found.'end
+    local saved=readSavedConfig(self)
+    if not saved then return false,'No readable saved configuration was found.'end
     if type(saved)~='table'or saved.Version~=1 or saved.UserId~=Players.LocalPlayer.UserId or saved.GameId~=game.GameId or type(saved.Flags)~='table'then return false,'This configuration does not match your account and game.'end
     if self.Options.MigrateConfig then local migrated,err=pcall(self.Options.MigrateConfig,saved);if not migrated then return false,'Saved settings could not be migrated.'end end
     self.ConfigLoading=true
@@ -693,9 +711,8 @@ end
 function Window:EnableAutoConfig(onReady)
     if self.AutoConfig then return end
     self.AutoConfig=true;self.ConfigReady=false
-    local found=false
-    if type(isfile)=='function'then local ok,result=pcall(isfile,configPath(self));found=ok and result
-    elseif type(readfile)=='function'then found=pcall(readfile,configPath(self))end
+    -- Some PC executors report a stale false from isfile even when readfile works.
+    local found=readSavedConfig(self)~=nil
     if not found and not self.Options.ConfigReadyToRestore then self.ConfigReady=true;safe(onReady,self);self:_queueConfigSave();return end
     local attempts=0
     local function restore()
@@ -845,6 +862,10 @@ local function register(page,options,kind,row,initial)
             end
         end
         for _,widget in pairs(w.Widgets or {})do if widget.Control==self then widget:Refresh()end end
+        if criticalBountyFlags[options.Flag]and w.AutoConfig and w.ConfigReady and not w.ConfigLoading and not w.Destroyed then
+            local ok,message=w:SaveConfig();w.ConfigError=not ok and message or nil
+            if not ok then w:Notify('Configuration',message)end
+        end
         w:_queueConfigSave()
     end
     function control:Get() return self.Value end
@@ -1508,8 +1529,7 @@ function WinterSoul:CreateWindow(options)
     w.StartupAnimationEnabled=options.StartupAnimationEnabled~=false
     -- Read this preference before either entrance can start, including at the team menu.
     if type(readfile)=='function'then pcall(function()
-        local text=readfile(configPath(w));if #text>524288 then return end
-        local saved=game:GetService('HttpService'):JSONDecode(text)
+        local saved=readSavedConfig(w)
         if type(saved)=='table'and saved.Version==1 and saved.UserId==player.UserId and saved.GameId==game.GameId then
             if options.StartupAnimationEnabled==nil and type(saved.StartupAnimationEnabled)=='boolean'then w.StartupAnimationEnabled=saved.StartupAnimationEnabled end
             if type(saved.WindowWidth)=='number'and saved.WindowWidth==saved.WindowWidth then w.PreferredWidth=math.clamp(saved.WindowWidth,320,1400)end

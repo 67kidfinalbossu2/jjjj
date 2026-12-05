@@ -943,34 +943,45 @@ recordLog('Haki',ok and'Ken activation sent through the native E input.'or('Ken 
 return ok
 end
 local previousV4Activation=tryActivateV4
+local function resetV4Priority()
+v4AwaitingUntil=0;STATE.V4Pending=false;STATE.V4PriorityUntil=0;STATE.V4AwaitingUntil=0;STATE.V4BackoffUntil=nil
+end
 tryActivateV4=function()
-if not STATE.Running or not Settings.AutoV4 then STATE.V4Status='Off';return false end
-if driver and driver.BlockSkills and driver.BlockSkills()then STATE.V4Status='Waiting for Gravity flight exit';return false end
+if not STATE.Running or not Settings.AutoV4 then resetV4Priority();STATE.V4Status='Off';return false end
 local char=LocalPlayer.Character
 local hum=char and char:FindFirstChildOfClass('Humanoid')
 local energy=char and char:FindFirstChild('RaceEnergy')
 local transformed=char and char:FindFirstChild('RaceTransformed')
-if not hum or hum.Health<=0 then STATE.V4Status='Waiting for character';return false end
-if not energy or(tonumber(energy.Value)or 0)<1 then STATE.V4Status='Waiting for full charge';return false end
-if transformed and transformed.Value==true then v4AwaitingUntil=0;STATE.V4Status='V4 active';return false end
-if char~=v4Character then v4Character=char;v4AwaitingUntil=0;v4Last=-math.huge end
-if tick()<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
-if tick()-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
+if char~=v4Character then v4Character=char;resetV4Priority();v4Last=-math.huge end
+if not hum or hum.Health<=0 then resetV4Priority();STATE.V4Status='Waiting for character';return false end
+if transformed and transformed.Value==true then resetV4Priority();STATE.V4Status='V4 active';return false end
+if not energy or(tonumber(energy.Value)or 0)<1 then resetV4Priority();STATE.V4Status='Waiting for full charge';return false end
+local now=tick()
+if now<(STATE.V4BackoffUntil or 0)then STATE.V4Pending=false;STATE.V4Status='V4 not confirmed; combat continues before retry';return false end
+if v4AwaitingUntil>0 and now>=v4AwaitingUntil then
+v4AwaitingUntil=0;STATE.V4AwaitingUntil=0;STATE.V4Pending=false;STATE.V4PriorityUntil=0;STATE.V4BackoffUntil=now+2
+STATE.V4Status='V4 not confirmed; combat continues before retry';recordLog('V4',STATE.V4Status);return false
+end
+STATE.V4Pending=true;STATE.V4PriorityUntil=math.max(now+.25,v4AwaitingUntil)
+if driver and driver.PrepareV4 then driver.PrepareV4()end
+if driver and driver.BlockSkills and driver.BlockSkills()then STATE.V4Status='Waiting for Gravity flight exit';return false end
+if now<v4AwaitingUntil then STATE.V4Status='Waiting for transformation confirmation';return false end
+if now-v4Last<.75 then STATE.V4Status='Waiting for retry';return false end
 if driver and driver.BeforeV4 and not driver.BeforeV4()then STATE.V4Status='Waiting for current action to release';return false end
 local busy=char:FindFirstChild('Busy');local stun=char:FindFirstChild('Stun')
 if char:GetAttribute('Busy')==true or(busy and busy:IsA('BoolValue')and busy.Value)or(stun and(tonumber(stun.Value)or 0)>0)then STATE.V4Status='Waiting for current action to release';return false end
-STATE.V4PriorityUntil=tick()+.25
-local events=ReplicatedStorage:FindFirstChild('Events')
-local activation=events and events:FindFirstChild('ActivateRaceV4')
+local events=ReplicatedStorage:FindFirstChild('Events');local activation=events and events:FindFirstChild('ActivateRaceV4')
+local ok,reason
 if activation and activation:IsA('BindableEvent')then
-v4Last=tick();v4AwaitingUntil=tick()+6
-local ok,reason=pcall(function()activation:Fire()end)
-STATE.V4Status=ok and'Request sent'or'Activation failed'
+v4Last=now;v4AwaitingUntil=now+6;STATE.V4AwaitingUntil=v4AwaitingUntil;STATE.V4PriorityUntil=v4AwaitingUntil
+ok,reason=pcall(function()activation:Fire()end)
 recordLog('V4',ok and'Native V4 activation requested.'or('V4 activation failed: '..tostring(reason)))
-return ok
+else
+ok=previousV4Activation()
+if ok then v4AwaitingUntil=now+6;STATE.V4AwaitingUntil=v4AwaitingUntil;STATE.V4PriorityUntil=v4AwaitingUntil end
 end
-local ok=previousV4Activation()
-if ok then v4AwaitingUntil=tick()+6 end
+if transformed and transformed.Value==true then resetV4Priority();STATE.V4Status='V4 active'
+else STATE.V4Status=ok and'Waiting for transformation confirmation'or'Activation failed'end
 return ok
 end
 local v3Gate=WinterSoulV3Gate or{NextAt=0}
@@ -986,6 +997,7 @@ v3Gate.NextAt=os.clock()+1.5
 return pcall(function()CommE:FireServer('ActivateAbility')end)
 end
 local function refreshSkillKeepers()
+if not STATE.Running or not Settings.AutoV4 then resetV4Priority()end
 if skillKeeper then skillKeeper:Disconnect();skillKeeper=nil end
 if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV3 and not Settings.AutoV4)then return end
 local elapsed=0
@@ -2288,6 +2300,7 @@ function Controller:Start()
     self.TargetId,self.TargetToken,self.TargetAt,self.OwnToken=nil,nil,nil,nil
     self.ProgressAt,self.ProgressHealth,self.WasInRange=nil,nil,nil
     self.Skill,self.Retreating,self.NoTargetSince,self.LastCombatAt=nil,nil,nil,nil
+    self.ReengagePending,self.V4Reserved=nil,nil
     self.NextAttack,self.NextScan,self.ToolCursor=0,0,0
     local ok, reason = self:ReleaseAll()
     if not ok then self:Fault('Cannot restart until input releases: ' .. reason); return end
@@ -2311,6 +2324,7 @@ function Controller:Stop()
     self.Adapter:ClearAim()
     self.Adapter:RestoreMovement()
     self.Skill = nil
+    self.ReengagePending,self.V4Reserved=nil,nil
     if self.Transfer then self.Transfer.Recovering = true end
     self:SetPhase('Paused', ok and 'Paused' or ('Input release failed: ' .. why))
     self:Log(self.Status)
@@ -2569,10 +2583,16 @@ function Controller:Tick(now, dt)
         self.WasInRange,self.ProgressHealth=true,s.Target.Health
         if now-(self.ProgressAt or now)>=c.NoDamageSeconds then self:Skip('No damage progress; selecting another player');return end
     else self.WasInRange=false;self.ProgressAt=nil end
-    if s.HealthFraction <= c.RetreatAt then self.Retreating = true end
+    if s.HealthFraction<=c.RetreatAt then
+        if not self.Retreating then self.Adapter:RestoreMovement()end
+        self.Retreating=true
+    end
     if self.Retreating then
         self:ClearInputs(); self.Skill = nil; self.Adapter:ClearAim()
-        if s.HealthFraction >= c.ReturnAt then self.Retreating = false
+        if s.HealthFraction >= c.ReturnAt then
+            self.Retreating=false;self.ReengagePending=true
+            self.ProgressAt,self.ProgressHealth,self.WasInRange=nil,nil,nil
+            self.Adapter:RestoreMovement();self:Log('Health recovered; checking height before re-engaging')
         else self:SetPhase('Retreating', 'Recovering health'); self.Adapter:Retreat(dt); return end
     end
     if s.Flight == 'Active' then
@@ -2583,7 +2603,9 @@ function Controller:Tick(now, dt)
         self.Adapter:Equip(s.Gravity)
         self:SetPhase('RecoverFlight', 'Recovering existing flight before combat'); return
     end
-    if s.Target.Distance >= c.TweenDistance and s.Gravity then
+    local highReturn=self.ReengagePending and s.OwnPosition and s.Target.Position
+        and(s.OwnPosition.Y-s.Target.Position.Y)>=(c.ReturnTeleportHeight or 150)
+    if(s.Target.Distance>=c.TweenDistance or highReturn)and s.Gravity then
         if s.Busy or s.Stunned or now-(self.LastCombatAt or -math.huge)<0.5 then
             self:ClearInputs();self.Skill=nil
             self.Status='Waiting for the combat action to finish before equipping Gravity'
@@ -2593,8 +2615,10 @@ function Controller:Tick(now, dt)
         self.Transfer = {OwnToken = s.OwnToken, TargetId = s.Target.Id, TargetToken = s.Target.Token,
             Tool = s.Gravity, EquipAt = now + c.EquipDelay, Deadline = now + c.CooldownTimeout}
         self.Adapter:Equip(s.Gravity)
-        self:SetPhase('EquipGravity', 'Equipping Gravity for long-distance travel'); return
+        self.ReengagePending=nil
+        self:SetPhase('EquipGravity',highReturn and'Health recovered; returning to the enemy with Gravity'or'Equipping Gravity for long-distance travel');return
     end
+    if s.Target.Distance<=c.AttackRange then self.ReengagePending=nil end
     self.Adapter:Chase(s.Target.Position, dt)
     if s.Target.Distance > c.AttackRange then
         self:ClearInputs(); self.Skill = nil
@@ -3204,7 +3228,7 @@ function Adapter:Read(targetId)
         local engaged=self:Engaged(target.Player)
         if localProtection=='SafeZone'and engaged then localProtection=nil end
     end
-    return {OwnToken = char, Alive = hum ~= nil and hum.Health > 0 and root ~= nil,
+    return {OwnToken = char, OwnPosition=root and root.Position, Alive = hum ~= nil and hum.Health > 0 and root ~= nil,
         HealthFraction = hum and hum.Health / math.max(1, hum.MaxHealth) or 0,
         Gravity = gravity, Equipped = equipped, FCooldown = self:Cooldown(gravity, 'F'),
         Busy = busy == true, Stunned = stun ~= nil and (tonumber(stun.Value) or 0) > 0,
@@ -3275,6 +3299,7 @@ function Adapter:PrepareMovement(noclip)
 end
 
 function Adapter:RestoreMovement()
+    self.RetreatGoal=nil
     if self.NativeCleanup then self.NativeCleanup()end
     self:EndIdle()
     if self.SavedHumanoid then
@@ -3411,7 +3436,6 @@ function Adapter:Aim(target, kind)
 end
 
 function Adapter:ClearAim()
-    self.RetreatGoal = nil
     if self.Bridge then self.Bridge:Set(nil, nil) end
 end
 
@@ -3708,61 +3732,44 @@ end
 end)()
 
 local createGravityTracker=(function()
--- Gravity-only chase adapted from RJRHub/AutoBounty (realkismile).
--- Preserve its sampled prediction, orbit and pullback correction; own the connection
--- and reuse a CFrame cursor instead of allocating a hidden Part for every chase.
+-- Gravity-only version of Darling's follow/release pulse tracker.
+-- One owned physics connection; no tween, orbit, timer tasks or nearest-target rescan.
 return function(adapter,engine,services)
     local c=adapter.Settings
-    local tracker={Steps=0}
-    local accessorySpeeds={PilotHelmet=320,HunterCapeBlack=300}
-    local link,token,sample,cursor,lastSet,angle,nextOffset
+    local tracker={Steps=0,Following=false,Interval=.3}
+    local link,token,started
     local function stop()
         if link then link:Disconnect();link=nil end
-        token,sample,cursor,lastSet,angle,nextOffset=nil,nil,nil,nil,nil,nil
+        token,started=nil,nil;tracker.Following=false
     end
-    local function step(dt)
-        local char,root,hum=adapter:Character()
+    local function step()
+        local _,root,hum=adapter:Character()
         local target=engine.Snapshot and engine.Snapshot.Target
         local targetHum=target and target.Token and target.Token:FindFirstChildOfClass('Humanoid')
         local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
-        if not engine.Running or engine.Transfer or engine.Retreating or engine.Hopping
+        if not engine.Running or engine.Transfer or engine.Retreating or engine.Hopping or engine.V4Reserved
             or not root or not hum or hum.Health<=0 or not target or target.Token~=token
             or not targetHum or targetHum.Health<=0 or not target.Root.Parent
             or(flight and flight.Value)then stop();return end
-        local position=target.Root.Position;local now=os.clock();local velocity=Vector3.zero
-        if sample then
-            local interval=now-sample.At;local delta=position-sample.Position
-            if interval>0 and interval<1 and delta.Magnitude<=300 then velocity=delta/interval end
-        end
-        if not sample or now-sample.At>=.08 then sample={At=now,Position=position}end
-        if not nextOffset or now>=nextOffset then angle=math.random()*math.pi*2;nextOffset=now+.7 end
-        local goal=target.Root.CFrame+velocity*.162+Vector3.new(math.cos(angle)*10,0,math.sin(angle)*10)
+        tracker.Following=math.floor((os.clock()-started+1e-6)/tracker.Interval)%2==0
+        if not tracker.Following then return end
+        local goal=target.Root.CFrame*CFrame.new(0,0,3.5)
         local floor=c.WaterMinY
         local map=services.Workspace:FindFirstChild('Map');local water=map and map:FindFirstChild('WaterBase-Plane')
         if water and water:IsA('BasePart')then floor=math.max(floor,water.Position.Y+water.Size.Y*.5+12)end
-        goal=goal.Rotation+Vector3.new(goal.Position.X,math.max(floor,goal.Position.Y),goal.Position.Z)
-        if not cursor or(lastSet and(root.Position-lastSet).Magnitude>10)then cursor=root.CFrame end
-        local transformed=char:FindFirstChild('RaceTransformed')
-        local speed=transformed and transformed.Value and math.max(c.TweenSpeed,250)or c.TweenSpeed
-        for name,value in pairs(accessorySpeeds)do
-            local accessory=char:FindFirstChild(name)
-            if accessory and accessory:IsA('Accessory')then speed=math.max(speed,value)end
-        end
-        local delta=goal.Position-cursor.Position;local distance=delta.Magnitude
-        local stride=math.max(1,speed)*math.clamp(dt or 1/60,0,.1)
-        cursor=distance<=stride and goal or CFrame.new(cursor.Position+delta.Unit*stride)*goal.Rotation
-        root.CFrame=cursor;root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
-        lastSet=cursor.Position;tracker.Steps+=1
+        root.CFrame=goal.Rotation+Vector3.new(goal.Position.X,math.max(floor,goal.Position.Y),goal.Position.Z)
+        root.AssemblyLinearVelocity=target.Root.AssemblyLinearVelocity or Vector3.zero
+        root.AssemblyAngularVelocity=Vector3.zero;tracker.Steps+=1
     end
     function tracker.Chase()
         local target=engine.Snapshot and engine.Snapshot.Target
         if not target then stop();return end
         if token~=target.Token then stop();token=target.Token end
         if not link then
-            local _,root=adapter:Character();cursor=root and root.CFrame
-            link=services.RunService.Stepped:Connect(function(_,dt)
-                local ok,why=pcall(step,dt)
-                if not ok then stop();engine:Fault('Gravity tracker: '..tostring(why))end
+            started=os.clock();tracker.Following=true
+            link=services.RunService.Stepped:Connect(function()
+                local ok,why=pcall(step)
+                if not ok then stop();engine:Fault('Gravity pulse tracker: '..tostring(why))end
             end)
         end
     end
@@ -3781,6 +3788,9 @@ return function(app,services)
     local kit,pendingHop,suspended
     local startVersion=0
     local driver={Scope=scope,Globals={}}
+    local v4Hold
+    local function releaseV4Hold()if v4Hold then v4Hold:Destroy();v4Hold=nil end;engine.V4Reserved=nil end
+    scope.Hooks[#scope.Hooks+1]=releaseV4Hold
     driver.Validate=function(who,maxDistance)
         local t=adapter:Target(who)
         if not t then return false end
@@ -3794,10 +3804,24 @@ return function(app,services)
         local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
         return flight~=nil and flight.Value==true
     end
+    driver.PrepareV4=function()
+        local _,root=adapter:Character();if v4Hold and v4Hold.Parent~=root then releaseV4Hold()end
+        engine:ClearInputs();engine.Skill=nil;adapter:ClearAim();engine.NextAttack=os.clock()+.25
+        local sample=adapter:Read(engine.TargetId)
+        -- A transfer which has not sent F may yield to V4 without starting a flight.
+        if engine.Transfer and not engine.Transfer.Started then
+            if sample.Flight=='Inactive'then engine.Transfer=nil;adapter:RestoreMovement()end
+        end
+        if not engine.Transfer and sample.Flight=='Inactive'and not engine.V4Reserved then
+            if adapter.NativeCleanup then adapter.NativeCleanup()end
+            engine.V4Reserved=true
+            local _,root=adapter:Character()
+            if root then v4Hold=scope:New('BodyVelocity',root);v4Hold.Name='WinterGravityV4Hold';v4Hold.MaxForce=Vector3.new(1e8,1e8,1e8);v4Hold.Velocity=Vector3.zero end
+        end
+    end
     driver.BeforeV4=function()
         local sample=adapter:Read(engine.TargetId)
         if sample.Busy or sample.Stunned then return false end
-        engine:ClearInputs();engine.Skill=nil;engine.NextAttack=os.clock()+.25
         return true
     end
     driver.QueueResume=function()if engine.Running then adapter.QueueResume()end;return true end
@@ -3814,9 +3838,20 @@ return function(app,services)
         end
         return false
     end
+    local function prioritizeV4(state)
+        if not state.V4Pending or not c.AutoV4 then releaseV4Hold();return false end
+        if engine.Transfer then return false end
+        local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
+        if flight and flight.Value==true then return false end
+        driver.PrepareV4()
+        engine.Snapshot=adapter:Read(engine.TargetId)
+        engine.ProgressAt,engine.ProgressHealth,engine.WasInRange=nil,nil,nil
+        engine:SetPhase('V4',state.V4Status or'Prioritizing race transformation');return true
+    end
     local function tickDriver(state)
         engine.Now=os.clock()
         if not state.Running then
+            releaseV4Hold()
             if pendingHop then
                 if drain()then return end
                 pendingHop=nil;kit.Hop();return
@@ -3829,7 +3864,7 @@ return function(app,services)
             if engine.Transfer then engine:Step(os.clock(),.05)end
             return
         end
-        if not engine.Running then kit.Stop();return end
+        if not engine.Running then releaseV4Hold();kit.Stop();return end
         if pendingHop then
             if drain()then return end
             pendingHop=nil;kit.Hop();return
@@ -3840,12 +3875,14 @@ return function(app,services)
         end
         if state.TargetSuspended then
             suspended=true
+            if prioritizeV4(state)then return end
             if not drain()then adapter:IdleRise('Search')end
             engine.ProgressAt,engine.ProgressHealth,engine.WasInRange=nil,nil,nil
             engine:SetPhase('WaitingTarget','Waiting for target to reappear');return
         end
         local target=state.Target and adapter:Target(state.Target)
         if not target then
+            if prioritizeV4(state)then return end
             if not drain()then adapter:IdleRise('Search')end
             engine.TargetId,engine.TargetToken=nil,nil
             if os.clock()>=(adapter.NextDiagnosticScan or 0)then
@@ -3858,9 +3895,7 @@ return function(app,services)
             engine:ClearInputs();engine.Skill=nil
             engine:Select(target);suspended=nil
         end
-        if(state.V4PriorityUntil or 0)>(tick or os.clock)()and not engine.Transfer then
-            engine:ClearInputs();engine.Skill=nil;engine:SetPhase('V4','Prioritizing race transformation');return
-        end
+        if prioritizeV4(state)then return end
         engine:Step(os.clock(),.05)
         if not engine.Running then kit.Stop()end
     end
@@ -3930,7 +3965,7 @@ return function(app,services)
     end
     engine.Stop=function(self)
         startVersion+=1;self.StartPending=nil
-        pendingHop=nil;kit.Stop();original.Stop(self)
+        pendingHop=nil;releaseV4Hold();kit.Stop();original.Stop(self)
     end
     engine.Skip=function(self,reason)
         kit.Skip();original.Skip(self,reason)
@@ -4009,7 +4044,7 @@ adapter.ClearResumeIntent=function()
 end
 adapter.QueueResume=function()
     if not settings.ResumeAfterHop then return end
-    local queue=queue_on_teleport or(syn and syn.queue_on_teleport)
+    local queue=queue_on_teleport or queueonteleport or(syn and syn.queue_on_teleport)or(fluxus and fluxus.queue_on_teleport)
     if type(queue)~='function'or type(readfile)~='function'or type(writefile)~='function'then
         engine:Log('Automatic reload unavailable; hop continues without resuming.');return
     end

@@ -167,7 +167,7 @@ table.insert(op.Controls,2,button('Show pose picker','dragon_pose','panel'))
 local passives=toggle('Auto V4','race_v4','enabled');passives.Section='Passives';tabs.PvP.Controls[#tabs.PvP.Controls+1]=passives
 local fury={toggle('Auto Dragon fury','dragon_fury','enabled'),slider('Fury travel speed','dragon_fury','speed',250,100,300,10),toggle('Fury fruit aura','dragon_fury','aura',true),button('Fury farming status','dragon_fury','status')}
 for _,entry in ipairs(fury)do entry.Section='NPC farming';tabs.PvP.Controls[#tabs.PvP.Controls+1]=entry end
-local boatWorkflow={choice('Boat model','boat_workflow','type',{'Dinghy','Sloop','Brigade','Grand Brigade','Miracle'}),choice('Boat route','boat_workflow','mode',{'Most populated safe zone','Selected player'}),button('Start boat run','boat_workflow','start'),button('Stop boat run','boat_workflow','stop'),button('Boat run status','boat_workflow','status')}
+local boatWorkflow={choice('Boat model','boat_workflow','type',{'Dinghy','Sloop','Brigade','Grand Brigade','Miracle','Beast Hunter'}),choice('Boat route','boat_workflow','mode',{'Most populated safe zone','Selected player'}),button('Find and extract players','boat_workflow','auto'),button('Leviathan boat test','boat_workflow','levi_test'),button('Start boat run','boat_workflow','start'),button('Stop boat run','boat_workflow','stop'),button('Boat run status','boat_workflow','status')}
 for _,entry in ipairs(boatWorkflow)do entry.Section='Boat contact';tabs.PvP.Controls[#tabs.PvP.Controls+1]=entry end
 local boatClean={};for _,entry in ipairs(tabs.PvP.Controls)do if entry.Feature~='boat_push'or entry.Key=='target'then boatClean[#boatClean+1]=entry end end;tabs.PvP.Controls=boatClean
 for _,entry in ipairs(tabs.PvP.Controls)do
