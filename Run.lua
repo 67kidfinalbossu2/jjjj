@@ -23,6 +23,6 @@ local create=loadstring(readfile(folder.."/Monody.lua"),"WinterSoulMonody")()
 local createRuntime=loadstring(readfile(folder.."/MonodyRuntime.lua"),"WinterSoulRuntime")()
 local window=create(Soul,images,catalog,function(w)
     return createRuntime(w,{Folder=folder,Asset=function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end;assert(getAsset,"Supply WinterSoulConfig.Images.Companion or enable local image support.");return getAsset(folder.."/assets/"..file)end})
-end,{Preview=false,IntroFactory=config.CinematicIntro==true and loadstring(readfile(folder.."/modules/ui/entrance.lua"),"WinterSoulIntro")()or nil})
+end,{Preview=false,IntroFactory=config.CinematicIntro~=false and loadstring(readfile(folder.."/modules/ui/entrance.lua"),"WinterSoulIntro")()or nil,IntroPack=function()return readfile(folder.."/assets/intro/winter-intro.bin")end})
 window:EnableAutoConfig(function()if window.MonodyRuntime then window.MonodyRuntime:RestoreKeybinds()end end)
 return window

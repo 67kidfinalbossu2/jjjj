@@ -4,7 +4,7 @@
 
 - 33 Luau suites pass. All 95 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
-- `cinematic_intro.luau`: supplied timeline through completion, no loading caption, transparent white Skip, skip/minimize/reduced-motion/rerun/unload cancellation and zero remaining render/input listeners.
+- `cinematic_intro.luau`: supplied 638-slot/60fps clip timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
 - `gravity_restart.luau` (supersedes the former keyboard-sequence fixture): exact supplied native activation/exit payloads, replicated InFlight exit, ignored-stop retries, outstanding-call coalescing, four-second recovery, manual player/island destinations, late responses after Off, mastery/native-remote preflight, error rollback and cleanup.
 - `gravity_bounty.luau`: adjacent tabs, lazy/no-second-GUI embedding, native transfer-to-combat, equip-created native values/remotes, exact Kit tween usage, disappearance/detachment/reappearance and grace expiration, separate logs, death exclusion, nearby reacquisition, invalid preflight, movement ownership, V4 charge/transformation/off and reset/unload.
@@ -22,7 +22,7 @@ The separate Gravity source package also passes 27 controller scenarios, seven s
 - `source_parity.py` checks ten sensitive supplied spans, including Kitsune/Pain packets, Dragon casts and Tiki attacks.
 - `gravity_source_parity.py` checks the subsequently supplied RJR native payload shapes, InFlight gating, coalescing, recovery interval, widget lifecycle, and removal of synthetic F/position-jump behavior. The old keyboard-loop proof is historical and no longer describes the current module.
 - `fruit_source_parity.py` checks both complete original fruit bodies after ownership/reopen normalization; their UI is handled separately.
-- `intro_source_parity.py` checks supplied geometry, eye cut-in, timeline after authorized loading removal, and the frame update after progress removal/lifecycle normalization. `SOURCE-MAP.json` records source and final module hashes.
+- `intro_source_parity.py` checks SHA-256 and sizes for all 88 supplied JPEG sheets and the soundtrack, the binary pack layout, and the complete original frame map. It also checks loading removal and the transparent white Skip style. `SOURCE-MAP.json` records source, pack and final module hashes.
 
 ## Practical limits
 

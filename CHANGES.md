@@ -210,3 +210,12 @@ Both bounty modes hold temporarily missing/protected targets for ten seconds, th
 Restored bounty-specific Auto V4 toggles and readiness diagnostics. V4 attempts are full-charge, transformation, running-state and retry gated; the hybrid also waits for Gravity flight exit. Existing attack packet spans and the native Gravity transport remain preserved.
 
 Regression coverage includes delayed equip-created remotes, missing/detached/returning targets inside and beyond the grace window, same-core nearby tween calls, kill-to-next-target continuity, namespace isolation and V4 low-charge/active/off behavior. Live Portal X replication, hop acceptance and actual damage still need in-game validation.
+
+
+## Supplied sprite intro — 2026-12-04
+
+Replaced the previous procedural cinematic with the newly supplied 10.63-second sprite clip as the default remote/local entrance. Preserved all 88 JPEG sheets, the soundtrack, 524 unique frames and complete 638-slot/60fps display map. Extracted Base64 offline into a single pinned binary pack, retaining the supplied JPEG/audio nonce format during asset registration.
+
+Removed loading text/progress entirely; preparation remains transparent. Skip is white, medium-weight text without a background or border and has a 44px touch target. Kept a seven-sheet warm window with the current sheet above prefetched sheets, bounded preparation and cleanup for finish, Skip, replay, minimize, reduced motion and unload. The snowflake entrance remains available with CinematicIntro=false.
+
+Updated mock playback/lifecycle and loader tests and added byte-level checks of the packed media. Native executor JPEG/audio registration and actual playback in Roblox still require in-game testing.

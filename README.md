@@ -8,7 +8,7 @@ A native Roblox interface and modular Blox Fruits project. The repository is [67
 loadstring(game:HttpGet("https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua"))()
 ```
 
-Loader.lua pins the production modules and assets to one release. Config → Build shows that runtime revision. Its downloads are cached within the run and retried on transient failure. Feature modules load only when used. The original snowflake entrance is the default; set `WinterSoulConfig.CinematicIntro = true` before loading to use the supplied anime cinematic instead.
+Loader.lua pins the production modules and assets to one release. Config → Build shows that runtime revision. Its downloads are cached within the run and retried on transient failure. Feature modules load only when used. The newly supplied sprite clip is the default entrance. Set `WinterSoulConfig.CinematicIntro = false` before loading to use the snowflake entrance instead.
 
 For a local installation, extract the ZIP so the files are under `WinterSoul/` in the executor workspace, then run:
 
@@ -21,7 +21,7 @@ The executor needs `loadstring`, HTTP support for remote loading, and compatible
 ## Current behavior
 
 - 26 lazy tabs, English text, account avatar/stats, horizontal tab scrolling, saved settings, themes and touch dragging.
-- The original snowflake entrance is restored by default. The optional supplied anime intro keeps its scene, eyes, lightning and reveal. Loading text and progress are removed. Its Skip button is white with no background. The timeline runs about nine seconds plus its outro; skip, minimize, reduced motion, rerun and unload cancel owned work.
+- The supplied 10.63-second clip retains its original frames, soundtrack and timing. Its loading caption and progress bar are removed. Skip is white and transparent with a 44px touch target. Preparation stays transparent; at most seven sheet labels are kept alive. Skip, replay, minimize, reduced motion, unload and bounded preparation failure clean up owned work.
 - Shared inside switches use a compact 52×28 track with a 64×44 hit area. Floating actions and persistent On/Off controls have separate behavior. A failed synchronous callback restores the previous value.
 - Mobile pose/player lists use a smaller floating panel. Fruit storage and gacha have compact header/content layouts and independent touch dragging; their original quantity, replication and gacha logic is preserved.
 - Silent aim can use the game's Mouse module without requiring executor metatable APIs. It preserves native Mouse values when disabled, installs that adapter once, and restores shared module state on unload. Camlock's master switch and its target-acquisition widget are separate.

@@ -1,696 +1,163 @@
--- Supplied cinematic adapted only for branding, loading removal, skip styling and owned lifetime.
+-- Supplied clip: unchanged sprite frames, frame map and soundtrack; no loading UI.
+local PACK_BYTES=4607910
+local CACHE_KEY="bc6820ec28a6"
+local SIZES={4936,11991,31589,49049,61881,67742,68686,71650,60245,50695,66054,87611,89173,93764,59384,53984,88490,95653,95734,95180,93725,79906,35957,15207,11294,21813,37294,56994,67107,58006,49294,46520,42408,34920,32728,31237,30505,18931,23189,53359,63116,65163,67351,67643,66870,66964,68840,65754,67334,67010,63551,59157,54441,59094,68291,57922,59095,72380,83924,71250,42640,8290,16470,35912,39725,37828,32838,27753,22447,22523,34326,51534,63676,68172,69503,72106,51359,42173,55962,57986,45966,34941,13554,8871,6116,4753,4738,4738,171613}
+local FRAME_MAP={1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,311,312,313,314,315,316,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444,445,446,447,448,449,450,451,452,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,468,469,470,471,472,473,474,475,476,477,478,479,480,481,482,483,484,485,486,487,488,489,490,491,492,493,494,495,496,497,498,499,500,501,502,503,504,505,506,507,508,509,510,511,512,513,513,513,513,513,513,513,513,513,513,513,513,514,514,514,514,514,514,514,514,515,515,515,515,515,515,515,515,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,516,517,517,517,517,518,518,518,518,519,519,519,519,520,520,520,520,521,521,521,521,522,522,522,522,523,524,524,524,524,524,524,524,524,524,524,524,524,524,524,524}
+
+local registered
+local FPS,FW,FH,PER_SHEET,PREFETCH=60,440,288,6,6
 return function(window,onFinished)
-local nativeTask=task
-local finished=false
-local timers,activeTweens={},{}
-local task={delay=function(delay,callback)
-    local thread
-    thread=nativeTask.delay(delay,function()
-        timers[thread]=nil
-        if not finished then callback()end
-    end)
-    timers[thread]=true;return thread
-end}
---[[
-    ANIME CINEMATIC INTRO  |  single script, no external assets
-    Client-side visuals only. Change the CONFIG table to customize.
-]]
-
-local CONFIG = {
-    TITLE    = "WINTER SOUL",
-    SUBTITLE = "by Darling",
-    TAGLINE  = "",
-    MAIN     = Color3.fromRGB(150, 80, 255),
-    ACCENT   = Color3.fromRGB(60, 220, 255),
-    HOT      = Color3.fromRGB(255, 70, 170),
-}
-
-local Players          = game:GetService("Players")
-local TweenService     = game:GetService("TweenService")
-local RunService       = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-
-local player = Players.LocalPlayer
-local LOW = UserInputService.TouchEnabled      -- lighter effects on phones/tablets
-local WHITE = Color3.new(1, 1, 1)
-local BLACK = Color3.new(0, 0, 0)
-local rng = Random.new()
-
--- remove a previous run
-local env = {}
-
----------------------------------------------------------------- helpers
-local function new(class, props, parent)
-    local obj = Instance.new(class)
-    for k, v in pairs(props) do obj[k] = v end
-    if obj:IsA("GuiObject")or class=="ScreenGui"then obj.AutoLocalize=false end
-    obj.Parent = parent
-    return obj
-end
-
-local function frame(parent, props)
-    local f = Instance.new("Frame")
-    f.BorderSizePixel = 0
-    f.AnchorPoint = Vector2.new(0.5, 0.5)
-    f.Position = UDim2.fromScale(0.5, 0.5)
-    f.BackgroundColor3 = WHITE
-    for k, v in pairs(props) do f[k] = v end
-    f.Parent = parent
-    return f
-end
-
-local function round(obj)
-    new("UICorner", { CornerRadius = UDim.new(1, 0) }, obj)
-    return obj
-end
-
-local function tween(obj, time, goal, style, dir, delayTime)
-    local t = TweenService:Create(obj, TweenInfo.new(time,
-        style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out,
-        0, false, delayTime or 0), goal)
-    activeTweens[t]=true
-    t.Completed:Once(function()activeTweens[t]=nil end)
-    t:Play()
-    return t
-end
-
-local function fadeEnds()
-    return NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 1),
-        NumberSequenceKeypoint.new(0.5, 0),
-        NumberSequenceKeypoint.new(1, 1),
-    })
-end
-
----------------------------------------------------------------- root gui
-local gui = Instance.new("ScreenGui")
-gui.Name = "WinterSoulCinematic"
-gui.IgnoreGuiInset = true
-gui.ResetOnSpawn = false
-gui.DisplayOrder = window.Gui.DisplayOrder + 50
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-pcall(function() gui.ScreenInsets = Enum.ScreenInsets.None end)
-
-gui.Parent = window.Gui.Parent
-
-local connection
-local function destroyAll()
-    if finished then return end
-    finished = true
-    for thread in pairs(timers)do if thread~=coroutine.running()then pcall(nativeTask.cancel,thread)end end
-    table.clear(timers)
-    for t in pairs(activeTweens)do pcall(function()t:Cancel()end)end
-    table.clear(activeTweens)
-    if connection then connection:Disconnect() connection = nil end
-    if gui then gui:Destroy() end
-    if onFinished then onFinished()end
-end
-env.AnimeIntroStop = destroyAll
-
-local root = frame(gui, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Active = true })
-local scene = frame(root, { Size = UDim2.fromScale(1, 1), ClipsDescendants = true, ZIndex = 1 })
-
-local bgGradient = new("UIGradient", {
-    Rotation = 90,
-    Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 4, 24)),
-        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(42, 14, 86)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(6, 3, 18)),
-    }),
-}, scene)
-
-local function layer(z)
-    return frame(scene, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = z })
-end
-
-local glowLayer     = layer(2)
-local worldLayer    = layer(3)
-local lineLayer     = layer(4)
-local particleLayer = layer(5)
-local boltLayer     = layer(6)
-local cutLayer      = layer(7)
-local textLayer     = layer(8)
-local barLayer      = layer(9)
-
--- fixed 800x450 design canvas, scaled to fit any screen
-local canvas = frame(textLayer, { Size = UDim2.fromOffset(800, 450), BackgroundTransparency = 1 })
-local canvasScale = new("UIScale", {}, canvas)
-
----------------------------------------------------------------- energy glow
-local glows = {}
-for i = 1, 6 do
-    local g = round(frame(glowLayer, {
-        BackgroundColor3 = CONFIG.MAIN:Lerp(CONFIG.ACCENT, i / 6),
-        BackgroundTransparency = 0.95 - i * 0.008,
-        SizeConstraint = Enum.SizeConstraint.RelativeYY,
-    }))
-    glows[i] = { obj = g, size = 1.25 - i * 0.17 }
-end
-
----------------------------------------------------------------- 3D scene (ViewportFrame)
-local viewport = new("ViewportFrame", {
-    Size = UDim2.fromScale(1, 1),
-    BackgroundTransparency = 1,
-    Ambient = Color3.fromRGB(190, 170, 230),
-    LightColor = WHITE,
-    LightDirection = Vector3.new(-1, -2, -1),
-}, worldLayer)
-
-local cam = new("Camera", { FieldOfView = 60 }, viewport)
-viewport.CurrentCamera = cam
-
-local function part(size, color, transparency)
-    return new("Part", {
-        Anchored = true,
-        CanCollide = false,
-        Size = size,
-        Color = color,
-        Transparency = transparency or 0,
-        Material = Enum.Material.Neon,
-    }, viewport)
-end
-
-local core = {
-    part(Vector3.new(2.2, 2.2, 2.2), WHITE),
-    part(Vector3.new(2.9, 2.9, 2.9), CONFIG.ACCENT, 0.55),
-    part(Vector3.new(3.7, 3.7, 3.7), CONFIG.MAIN, 0.75),
-}
-
-local SEGMENTS = LOW and 20 or 32
-local rings = {}
-local ringSetup = {
-    { radius = 4.4, color = CONFIG.ACCENT, tilt = CFrame.Angles(math.rad(72), 0, math.rad(15)), speed = 1.4 },
-    { radius = 5.8, color = CONFIG.MAIN,   tilt = CFrame.Angles(math.rad(105), 0, math.rad(-30)), speed = -1.0 },
-    { radius = 7.2, color = CONFIG.HOT,    tilt = CFrame.Angles(math.rad(88), 0, math.rad(55)), speed = 0.7 },
-}
-for r, info in ipairs(ringSetup) do
-    local length = (2 * math.pi * info.radius / SEGMENTS) * 0.7
-    info.parts = {}
-    for i = 1, SEGMENTS do
-        info.parts[i] = part(Vector3.new(length, 0.12, 0.12), info.color)
-    end
-    rings[r] = info
-end
-
-local shards = {}
-for i = 1, (LOW and 18 or 32) do
-    shards[i] = {
-        obj = part(Vector3.new(0.18, rng:NextNumber(0.6, 1.8), 0.18),
-            (i % 2 == 0) and CONFIG.ACCENT or CONFIG.MAIN, 0.15),
-        angle = rng:NextNumber(0, math.pi * 2),
-        radius = rng:NextNumber(8, 15),
-        height = rng:NextNumber(-7, 7),
-        speed = rng:NextNumber(0.2, 0.8),
-    }
-end
-
----------------------------------------------------------------- speed lines
-local lines = {}
-for i = 1, (LOW and 34 or 60) do
-    local f = frame(lineLayer, { BackgroundTransparency = 1 })
-    new("UIGradient", { Transparency = fadeEnds() }, f)
-    lines[i] = { obj = f, angle = rng:NextNumber(0, math.pi * 2) }
-end
-
----------------------------------------------------------------- particles
-local particles = {}
-for i = 1, (LOW and 35 or 70) do
-    local color = (i % 3 == 0) and CONFIG.HOT or ((i % 2 == 0) and CONFIG.ACCENT or CONFIG.MAIN)
-    local size = rng:NextInteger(3, 7)
-    local dot = round(frame(particleLayer, {
-        Size = UDim2.fromOffset(size, size),
-        BackgroundColor3 = color:Lerp(WHITE, 0.4),
-    }))
-    new("UIStroke", { Color = color, Thickness = size * 0.7, Transparency = 0.7 }, dot)
-    particles[i] = {
-        obj = dot,
-        x = rng:NextNumber(), y = rng:NextNumber(),
-        speed = rng:NextNumber(0.04, 0.2),
-        phase = rng:NextNumber(0, 6.28),
-    }
-end
-
----------------------------------------------------------------- lightning
-local BOLT_SEGMENTS = LOW and 7 or 10
-local bolts, nextBolt = {}, 1
-for b = 1, (LOW and 5 or 8) do
-    local bolt = { life = 0, segments = {} }
-    for s = 1, BOLT_SEGMENTS do
-        local seg = frame(boltLayer, { Visible = false })
-        local stroke = new("UIStroke", { Thickness = 3, Transparency = 0.6 }, seg)
-        bolt.segments[s] = { obj = seg, stroke = stroke }
-    end
-    bolts[b] = bolt
-end
-
-local function strike(from, to, color)
-    local bolt = bolts[nextBolt]
-    nextBolt = nextBolt % #bolts + 1
-    bolt.life = 0.18
-    local delta = to - from
-    if delta.Magnitude < 1 then return end
-    local normal = Vector2.new(-delta.Y, delta.X).Unit
-    local previous = from
-    for s, seg in ipairs(bolt.segments) do
-        local point = from + delta * (s / BOLT_SEGMENTS)
-        if s < BOLT_SEGMENTS then
-            point = point + normal * rng:NextNumber(-0.09, 0.09) * delta.Magnitude
-        end
-        local d = point - previous
-        local mid = (point + previous) / 2
-        seg.obj.Position = UDim2.fromOffset(mid.X, mid.Y)
-        seg.obj.Size = UDim2.fromOffset(d.Magnitude + 2, rng:NextNumber(1.5, 3.5))
-        seg.obj.Rotation = math.deg(math.atan2(d.Y, d.X))
-        seg.stroke.Color = color
-        seg.obj.Visible = true
-        previous = point
-    end
-end
-
-local function burstBolts(count)
-    local size = root.AbsoluteSize
-    local center = size / 2
-    for i = 1, count do
-        local a = rng:NextNumber(0, math.pi * 2)
-        local far = center + Vector2.new(math.cos(a) * size.X * 0.6, math.sin(a) * size.Y * 0.65)
-        strike(center, far, (i % 2 == 0) and CONFIG.ACCENT or CONFIG.MAIN)
-    end
-end
-
----------------------------------------------------------------- shockwaves, flash, slashes
-local function shockwave(color, delayTime)
-    local ring = round(frame(textLayer, {
-        Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, ZIndex = 0,
-    }))
-    local stroke = new("UIStroke", { Color = color, Thickness = 10, Transparency = 1 }, ring)
-    task.delay(delayTime or 0, function()
-        if finished then return end
-        stroke.Transparency = 0
-        local big = math.max(root.AbsoluteSize.X, root.AbsoluteSize.Y) * 1.4
-        tween(ring, 0.8, { Size = UDim2.fromOffset(big, big) })
-        tween(stroke, 0.8, { Transparency = 1, Thickness = 1 }, Enum.EasingStyle.Sine)
-        task.delay(0.85, function() ring:Destroy() end)
-    end)
-end
-
-local flash = frame(root, { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 20 })
-local function doFlash(color, time)
-    flash.BackgroundColor3 = color
-    flash.BackgroundTransparency = 0.05
-    tween(flash, time, { BackgroundTransparency = 1 }, Enum.EasingStyle.Quad)
-end
-
-local function slash(color, angle, y, delayTime)
-    local s = frame(barLayer, {
-        Size = UDim2.new(1.6, 0, 0.09, 0),
-        Position = UDim2.fromScale(-0.9, y),
-        Rotation = angle,
-        BackgroundColor3 = color,
-        ZIndex = 5,
-    })
-    new("UIGradient", { Transparency = fadeEnds() }, s)
-    tween(s, 0.45, { Position = UDim2.fromScale(1.9, y) },
-        Enum.EasingStyle.Quad, Enum.EasingDirection.InOut, delayTime)
-    task.delay(0.5 + (delayTime or 0), function() s:Destroy() end)
-end
-
----------------------------------------------------------------- letterbox bars
-local function bar(anchorY)
-    return frame(barLayer, {
-        AnchorPoint = Vector2.new(0.5, anchorY),
-        Position = UDim2.fromScale(0.5, anchorY),
-        Size = UDim2.fromScale(1, 0),
-        BackgroundColor3 = BLACK,
-    })
-end
-local topBar, bottomBar = bar(0), bar(1)
-
----------------------------------------------------------------- text
-local function label(parent, text, size, y, color, font)
-    local l = new("TextLabel", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(400, y),
-        Size = UDim2.fromOffset(760, size + 12),
-        BackgroundTransparency = 1,
-        Font = font or Enum.Font.GothamBlack,
-        Text = text,
-        TextSize = size,
-        TextColor3 = color,
-        TextTransparency = 1,
-        ZIndex = 3,
-    }, parent)
-    local stroke = new("UIStroke", { Color = CONFIG.MAIN, Thickness = 2, Transparency = 1 }, l)
-    return l, stroke
-end
-
-local function showText(l, stroke, time)
-    tween(l, time, { TextTransparency = 0 })
-    tween(stroke, time, { Transparency = 0.2 })
-end
-
-local function hideText(l, stroke, time)
-    tween(l, time, { TextTransparency = 1 })
-    tween(stroke, time, { Transparency = 1 })
-end
-
-
-
----------------------------------------------------------------- eye cut-in
-local band = frame(cutLayer, {
-    Size = UDim2.new(1.3, 0, 0.34, 0),
-    Position = UDim2.fromScale(1.8, 0.5),
-    Rotation = -6,
-    BackgroundColor3 = Color3.fromRGB(12, 6, 26),
-    Visible = false,
-})
-new("UIStroke", { Color = CONFIG.ACCENT, Thickness = 4 }, band)
-
-local eyes = {}
-for _, side in ipairs({ -1, 1 }) do
-    local holder = frame(band, {
-        Size = UDim2.fromScale(0.62, 0.62),
-        SizeConstraint = Enum.SizeConstraint.RelativeYY,
-        Position = UDim2.new(0.5, 0, 0.52, 0),
-        BackgroundTransparency = 1,
-    })
-    -- spacing depends on band height, so it is set in layout()
-    local white = round(frame(holder, { Size = UDim2.fromScale(1.7, 0.05) }))
-    local iris = round(frame(holder, { Size = UDim2.fromScale(0, 0) }))
-    new("UIGradient", { Rotation = 90, Color = ColorSequence.new(CONFIG.HOT, CONFIG.ACCENT) }, iris)
-    new("UIStroke", { Color = CONFIG.MAIN, Thickness = 3 }, iris)
-    local pupil = round(frame(iris, { Size = UDim2.fromScale(0.28, 0.65), BackgroundColor3 = BLACK }))
-    round(frame(iris, { Size = UDim2.fromScale(0.24, 0.24), Position = UDim2.fromScale(0.7, 0.25), ZIndex = 2 }))
-    frame(holder, {
-        Size = UDim2.fromScale(1.95, 0.12),
-        Position = UDim2.fromScale(0.5, 0.08),
-        Rotation = -side * 12,
-        BackgroundColor3 = CONFIG.MAIN,
-        ZIndex = 3,
-    })
-    eyes[#eyes + 1] = { holder = holder, white = white, iris = iris, pupil = pupil, side = side }
-end
-
----------------------------------------------------------------- logo
-local chars = {}
-local count = math.max(#CONFIG.TITLE, 1)
-local spacing = math.min(104, 720 / count)
-local letterSize = math.min(100, math.floor(spacing * 1.05))
-for i = 1, count do
-    local x = 400 + (i - (count + 1) / 2) * spacing
-    local l, stroke = label(canvas, string.sub(CONFIG.TITLE, i, i), letterSize, 200, WHITE)
-    l.Size = UDim2.fromOffset(spacing + 20, letterSize + 20)
-    l.Position = UDim2.fromOffset(x, 130)
-    stroke.Thickness = 4
-    local gradient = new("UIGradient", {
-        Rotation = 70,
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, WHITE),
-            ColorSequenceKeypoint.new(0.5, CONFIG.ACCENT),
-            ColorSequenceKeypoint.new(1, CONFIG.HOT),
-        }),
-    }, l)
-    local scale = new("UIScale", { Scale = 3 }, l)
-    chars[i] = { obj = l, stroke = stroke, scale = scale, gradient = gradient, x = x }
-end
-
-local underline = frame(canvas, {
-    Size = UDim2.fromOffset(0, 4), Position = UDim2.fromOffset(400, 268), ZIndex = 3,
-})
-new("UIGradient", { Transparency = fadeEnds(), Color = ColorSequence.new(CONFIG.ACCENT, CONFIG.HOT) }, underline)
-
-local sub, subStroke = label(canvas, CONFIG.SUBTITLE, 28, 300, WHITE, Enum.Font.GothamBold)
-local tag, tagStroke = label(canvas, CONFIG.TAGLINE, 16, 338, CONFIG.ACCENT, Enum.Font.Code)
-
----------------------------------------------------------------- skip
-local skip = new("TextButton", {
-    AnchorPoint = Vector2.new(1, 1),
-    Position = UDim2.new(1, -24, 1, -20),
-    Size = UDim2.fromOffset(96, 40),
-    BackgroundColor3 = BLACK,
-    Name = "Skip intro",
-    AutoButtonColor = false,
-    BackgroundTransparency = 1,
-    Font = Enum.Font.GothamMedium,
-    Text = "Skip  ›",
-    TextSize = 14,
-    TextColor3 = WHITE,
-    ZIndex = 15,
-}, root)
-
-
----------------------------------------------------------------- outro
-local ending = false
-local function finish()
-    if ending or finished then return end
-    ending = true
-    skip.Visible = false
-    flash.BackgroundColor3 = WHITE
-    tween(flash, 0.2, { BackgroundTransparency = 0 })
-    task.delay(0.22, function()
-        if finished then return end
-        scene.Visible = false
-        root.Active = false
-        tween(flash, 0.55, { BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
-        task.delay(0.6, destroyAll)
-    end)
-end
-local skipConnection=skip.Activated:Connect(finish)
-gui.Destroying:Once(function()skipConnection:Disconnect()end)
-
----------------------------------------------------------------- timeline
-local shake = 0
-local lineStrength = 0.25
-local boltRate = 0
-
-local events = {
-    { 0.00, function()
-        tween(topBar, 0.6, { Size = UDim2.fromScale(1, 0.1) })
-        tween(bottomBar, 0.6, { Size = UDim2.fromScale(1, 0.1) })
-        shockwave(CONFIG.MAIN)
-    end },
-    { 1.40, function() boltRate = 5 shake = 0.25 end },
-    { 2.20, function() shake = 0.5 end },
-    { 2.45, function()
-        slash(WHITE, -18, 0.3)
-        slash(CONFIG.HOT, -18, 0.55, 0.07)
-        slash(CONFIG.ACCENT, -18, 0.75, 0.14)
-    end },
-    { 2.75, function()
-        doFlash(WHITE, 0.3)
-        band.Visible = true
-        viewport.Visible = false
-        lineStrength = 1
-        boltRate = 2
-        tween(band, 0.35, { Position = UDim2.fromScale(0.5, 0.5) })
-    end },
-    { 3.35, function()
-        for _, e in ipairs(eyes) do
-            tween(e.white, 0.18, { Size = UDim2.fromScale(1.7, 0.72) }, Enum.EasingStyle.Back)
-            tween(e.iris, 0.22, { Size = UDim2.fromScale(0.68, 0.68) }, Enum.EasingStyle.Back)
-        end
-        shake = 0.7
-        burstBolts(4)
-        doFlash(CONFIG.ACCENT, 0.35)
-    end },
-    { 4.10, function()
-        for _, e in ipairs(eyes) do tween(e.pupil, 0.2, { Size = UDim2.fromScale(0.1, 0.8) }) end
-    end },
-    { 4.45, function()
-        tween(band, 0.25, { Position = UDim2.fromScale(-0.9, 0.5) },
-            Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-    end },
-    { 4.75, function()
-        band.Visible = false
-        viewport.Visible = true
-        doFlash(WHITE, 0.6)
-        shake = 1.4
-        lineStrength = 0.6
-        boltRate = 3
-        burstBolts(8)
-        shockwave(WHITE)
-        shockwave(CONFIG.ACCENT, 0.12)
-        shockwave(CONFIG.HOT, 0.26)
-        for i, c in ipairs(chars) do
-            local d = (i - 1) * 0.09
-            tween(c.obj, 0.4, { TextTransparency = 0, Position = UDim2.fromOffset(c.x, 200) },
-                Enum.EasingStyle.Back, Enum.EasingDirection.Out, d)
-            tween(c.stroke, 0.4, { Transparency = 0 }, nil, nil, d)
-            tween(c.scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back, nil, d)
-        end
-    end },
-    { 5.60, function()
-        shake = 0.8
-        burstBolts(3)
-        tween(underline, 0.6, { Size = UDim2.fromOffset(640, 4) })
-        showText(sub, subStroke, 0.5)
-        tag.Text = CONFIG.TAGLINE
-        tag.MaxVisibleGraphemes = 0
-        showText(tag, tagStroke, 0.2)
-        tween(tag, 0.9, { MaxVisibleGraphemes = #CONFIG.TAGLINE }, Enum.EasingStyle.Linear)
-    end },
-    { 7.00, function() lineStrength = 0.3 boltRate = 1.5 shockwave(CONFIG.MAIN) end },
-    { 8.40, function()
-        shake = 1
-        burstBolts(8)
-        slash(WHITE, 20, 0.5)
-        for _, c in ipairs(chars) do tween(c.scale, 0.6, { Scale = 1.25 }) end
-    end },
-    { 9.00, finish },
-}
-local DURATION = 9
-
----------------------------------------------------------------- main loop (one connection)
-local lastSize = Vector2.new(0, 0)
-local function layout(size)
-    lastSize = size
-    canvasScale.Scale = math.min(size.X / 820, size.Y / 470)
-    local bandHeight = size.Y * 0.34
-    local gap = math.min(bandHeight * 0.95, size.X * 0.24)
-    for _, e in ipairs(eyes) do
-        local h = math.min(bandHeight * 0.62, size.X * 0.2)
-        e.holder.SizeConstraint = Enum.SizeConstraint.RelativeXY
-        e.holder.Size = UDim2.fromOffset(h, h)
-        e.holder.Position = UDim2.new(0.5, e.side * gap, 0.52, 0)
-    end
-end
-
-local startTime = os.clock()
-local nextEvent = 1
-local boltTimer, lineTimer = 0, 0
-
-local function update(dt)
-    local t = os.clock() - startTime
-    local size = root.AbsoluteSize
-    if size.X < 1 then return end
-    if size ~= lastSize then layout(size) end
-
-    while events[nextEvent] and t >= events[nextEvent][1] do
-        events[nextEvent][2]()
-        nextEvent = nextEvent + 1
-    end
-    if finished or ending then return end
-
-    bgGradient.Offset = Vector2.new(0, math.sin(t * 1.3) * 0.12)
-
-    -- glow pulse
-    for i, g in ipairs(glows) do
-        local s = g.size * (1 + math.sin(t * 4 + i) * 0.06)
-        g.obj.Size = UDim2.fromScale(s, s)
-    end
-
-    -- camera: dolly in, whip around on the reveal, then a slow orbit
-    shake = shake * math.exp(-dt * 4)
-    local reveal = math.clamp((t - 4.75) / 1.6, 0, 1)
-    local eased = 1 - (1 - reveal) ^ 3
-    local orbit, distance, height
-    if t < 4.75 then
-        local p = math.min(t / 2.75, 1)
-        p = p * p * (3 - 2 * p)
-        orbit, distance, height = -0.9 + p * 0.9, 30 - p * 17, 7 - p * 5
-    else
-        orbit = 2.4 * (1 - eased) + math.sin((t - 4.75) * 0.6) * 0.3
-        distance = 9 + eased * 12
-        height = -3 + eased * 5
-    end
-    if size.X < size.Y then distance = distance * 1.4 end
-    local jitter = Vector3.new(rng:NextNumber(-1, 1), rng:NextNumber(-1, 1), 0) * shake * 0.35
-    local position = Vector3.new(math.sin(orbit) * distance, height, math.cos(orbit) * distance)
-    cam.CFrame = CFrame.lookAt(position + jitter, jitter * 0.5)
-    canvas.Position = UDim2.new(0.5, jitter.X * 14, 0.5, jitter.Y * 14)
-
-    -- 3D objects
-    if viewport.Visible then
-        local pulse = 1 + math.sin(t * 7) * 0.06
-        for i, p in ipairs(core) do
-            local base = 1.5 + i * 0.7
-            if t > 4.75 then      -- dim the core so the title stays readable
-                base = base * 0.65
-                p.Transparency = 0.45 + i * 0.15
-            end
-            p.Size = Vector3.new(base, base, base) * pulse
-            p.CFrame = CFrame.Angles(t * 0.9 * i, t * 1.3, t * 0.5 * i)
-        end
-        local assemble = 1 - (1 - math.clamp(t / 2, 0, 1)) ^ 4
-        for _, ring in ipairs(rings) do
-            local radius = ring.radius * (3 - 2 * assemble)
-            for i, p in ipairs(ring.parts) do
-                local a = (i / SEGMENTS) * math.pi * 2 + t * ring.speed
-                p.CFrame = ring.tilt
-                    * CFrame.new(math.cos(a) * radius, math.sin(a) * radius, 0)
-                    * CFrame.Angles(0, 0, a + math.pi / 2)
-            end
-        end
-        for _, s in ipairs(shards) do
-            local a = s.angle + t * s.speed
-            local y = s.height + math.sin(t * 2 + s.angle) * 0.6
-            s.obj.CFrame = CFrame.new(math.cos(a) * s.radius, y, math.sin(a) * s.radius)
-                * CFrame.Angles(a, t * 2, 0.5)
-        end
-    end
-
-    -- particles
-    for _, p in ipairs(particles) do
-        p.y = p.y - p.speed * dt * (1 + lineStrength)
-        if p.y < -0.05 then p.y = 1.05 p.x = rng:NextNumber() end
-        p.obj.Position = UDim2.fromScale(p.x + math.sin(t * 2 + p.phase) * 0.012, p.y)
-        p.obj.BackgroundTransparency = 0.15 + (math.sin(t * 6 + p.phase) + 1) * 0.25
-    end
-
-    -- anime speed lines (refreshed 20 times a second)
-    lineTimer = lineTimer + dt
-    if lineTimer >= 0.05 then
-        lineTimer = 0
-        local center = size / 2
-        local diagonal = size.Magnitude / 2
-        for _, l in ipairs(lines) do
-            l.angle = l.angle + rng:NextNumber(-0.15, 0.15)
-            local r = diagonal * rng:NextNumber(0.55, 1)
-            local pos = center + Vector2.new(math.cos(l.angle), math.sin(l.angle)) * r
-            l.obj.Position = UDim2.fromOffset(pos.X, pos.Y)
-            l.obj.Size = UDim2.fromOffset(diagonal * rng:NextNumber(0.2, 0.55), rng:NextNumber(1, 3.5))
-            l.obj.Rotation = math.deg(l.angle)
-            l.obj.BackgroundTransparency = 1 - lineStrength * rng:NextNumber(0.3, 0.9)
-        end
-    end
-
-    -- lightning
-    if boltRate > 0 then
-        boltTimer = boltTimer + dt
-        if boltTimer >= 1 / boltRate then
-            boltTimer = 0
-            burstBolts(2)
-        end
-    end
-    for _, bolt in ipairs(bolts) do
-        if bolt.life > 0 then
-            bolt.life = bolt.life - dt
-            local alpha = 1 - math.clamp(bolt.life / 0.18, 0, 1)
-            for _, seg in ipairs(bolt.segments) do
-                seg.obj.BackgroundTransparency = alpha
-                seg.stroke.Transparency = 0.55 + alpha * 0.45
-                seg.obj.Visible = bolt.life > 0
-            end
-        end
-    end
-
-    -- logo shimmer and float
-    if t > 5.8 then
-        for i, c in ipairs(chars) do
-            c.gradient.Offset = Vector2.new(0, math.sin(t * 3 - i * 0.6) * 0.35)
-            c.obj.Position = UDim2.fromOffset(c.x, 200 + math.sin(t * 2.5 - i * 0.5) * 4)
-        end
-    end
-end
-
-connection = RunService.RenderStepped:Connect(function(dt)
-    local ok, err = pcall(update, math.min(dt, 0.1))
-    if not ok then
-        warn("[AnimeIntro] " .. tostring(err))
-        destroyAll()   -- never leave the screen blocked
-    end
-end)
-
--- safety net
-task.delay(DURATION + 3, destroyAll)
-return {Gui=gui,Skip=skip,Duration=DURATION,Stop=destroyAll,IsFinished=function()return finished end}
+ local RS,TS,CP=game:GetService('RunService'),game:GetService('TweenService'),game:GetService('ContentProvider')
+ local api={Duration=#FRAME_MAP/FPS,Stage='Preparing',CurrentFrame=0,SheetCount=0,PeakSheetCount=0}
+ local finished,ending,notified=false,false,false
+ local tasks,links,tweens,objects={},{},{},{}
+ local labels,assets={},nil
+ local started,sound
+ local function make(class,parent,props)
+  local o=Instance.new(class);objects[o]=true
+  for k,v in pairs(props or{})do o[k]=v end
+  if o:IsA('GuiObject')or class=='ScreenGui'then o.AutoLocalize=false end
+  o.Parent=parent;return o
+ end
+ local gui=make('ScreenGui',window.Gui.Parent,{Name='WinterSoulCinematic',ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=window.Gui.DisplayOrder+50,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})
+ api.Gui=gui
+ local bg=make('Frame',gui,{Name='Backdrop',Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.new(),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=1})
+ local holder=make('Frame',gui,{Name='Clip',AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ClipsDescendants=true,Visible=false,ZIndex=2})
+ make('UIAspectRatioConstraint',holder,{AspectRatio=FW/FH,DominantAxis=Enum.DominantAxis.Width,AspectType=Enum.AspectType.FitWithinMaxSize})
+ local fade=make('Frame',gui,{Name='Fade',Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.new(),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=20})
+ local skip=make('TextButton',gui,{Name='Skip',Size=UDim2.fromOffset(72,44),Position=UDim2.new(1,-88,0,14),BackgroundTransparency=1,BorderSizePixel=0,Text='Skip',TextColor3=Color3.new(1,1,1),Font=Enum.Font.GothamMedium,TextSize=14,AutoButtonColor=false,ZIndex=50})
+ api.Skip=skip
+ local function connect(signal,fn)local c=signal:Connect(fn);links[#links+1]=c;return c end
+ local function later(delay,fn)
+  local token={};tasks[token]=true
+  local function run()if not finished then fn()end;tasks[token]=nil end
+  token.Thread=delay and task.delay(delay,run)or task.defer(run)
+ end
+ local function tween(o,goal,duration)
+  local t=TS:Create(o,TweenInfo.new(duration or .2,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),goal)
+  tweens[t]=true;connect(t.Completed,function()tweens[t]=nil end);t:Play()
+ end
+ local function cleanup()
+  if finished then return end;finished=true;api.Stage='Finished'
+  for _,c in ipairs(links)do c:Disconnect()end;table.clear(links)
+  for t in pairs(tweens)do pcall(function()t:Cancel()end)end;table.clear(tweens)
+  for token in pairs(tasks)do if token.Thread and token.Thread~=coroutine.running()then pcall(task.cancel,token.Thread)end end;table.clear(tasks)
+  for o in pairs(objects)do pcall(function()o:Destroy()end)end;table.clear(objects)
+  table.clear(labels);assets=nil;sound=nil;api.Sound=nil;api.SheetCount=0
+  if not notified then notified=true;if onFinished then task.defer(onFinished)end end
+ end
+ local function finish()
+  if finished or ending then return end;ending=true;api.Stage='Ending'
+  if api.Connection then api.Connection:Disconnect()end
+  if sound then tween(sound,{Volume=0},.2)end
+  if started then tween(fade,{BackgroundTransparency=0},.2);later(.22,cleanup)else cleanup()end
+ end
+ api.Stop=cleanup;api.IsFinished=function()return finished end
+ connect(skip.Activated,finish)
+ connect(skip.MouseEnter,function()if not ending then tween(skip,{TextTransparency=.3},.12)end end)
+ connect(skip.MouseLeave,function()if not ending then tween(skip,{TextTransparency=0},.12)end end)
+ local function alive()return not finished and not ending and not window.Destroyed and not window.Minimized end
+ local function nonce()
+  local n=math.floor(os.clock()*1000)%16777216
+  return string.char(n%256,math.floor(n/256)%256,math.floor(n/65536)%256,math.random(0,255),math.random(0,255),math.random(0,255),math.random(0,255))
+ end
+ local function registerAssets()
+  if registered then return registered end
+  local getAsset=getcustomasset or getsynasset
+  assert(type(getAsset)=='function'and type(writefile)=='function','Intro needs local image/audio support')
+  local raw,offsets
+  local function pack()
+   if raw then return end
+   assert(type(window.Options.IntroPack)=='function','Intro asset pack unavailable')
+   raw=window.Options.IntroPack();if not alive()then return end
+   assert(type(raw)=='string'and #raw==PACK_BYTES and raw:sub(1,4)=='WSI1','Invalid intro asset pack')
+   assert(raw:byte(5)==#SIZES and raw:byte(6)==0,'Invalid intro chunk count')
+   offsets={};local pos=7+4*#SIZES
+   for i,size in ipairs(SIZES)do
+    local a,b,c,d=raw:byte(7+(i-1)*4,10+(i-1)*4)
+    assert(a+b*256+c*65536+d*16777216==size,'Invalid intro chunk length')
+    offsets[i]=pos;pos+=size
+   end
+  end
+  local result={Sheets={}}
+  for i,size in ipairs(SIZES)do
+   if not alive()then return end
+   local audio=i==#SIZES;local path='WinterSoulIntro_'..CACHE_KEY..'_'..i..(audio and'.mp3'or'.jpg')
+   local valid=false
+   if type(isfile)=='function'and type(readfile)=='function'then
+    local ok,bytes=pcall(function()return isfile(path)and readfile(path)end)
+    valid=ok and type(bytes)=='string'and #bytes==size+(audio and 7 or 11)
+   end
+   if not valid then
+    pack();if not alive()then return end
+    local bytes=raw:sub(offsets[i],offsets[i]+size-1);local nb=nonce()
+    if audio then bytes..=nb else bytes=bytes:sub(1,2)..string.char(255,234,0,9)..nb..bytes:sub(3)end
+    writefile(path,bytes)
+   end
+   if not alive()then return end
+   local uri=getAsset(path);assert(type(uri)=='string'and uri~='','Intro asset registration failed')
+   if audio then result.Audio=uri else result.Sheets[i]=uri end
+   if i%8==0 then task.wait()end
+  end
+  raw,offsets=nil,nil
+  if alive()then registered=result;return result end
+ end
+ local warming,warmRequested=false,nil
+ local function warm(first)
+  warmRequested=first;if warming then return end;warming=true
+  later(nil,function()
+   while alive()and warmRequested do
+    local from=warmRequested;warmRequested=nil;local batch={}
+    for i=from,math.min(#assets.Sheets,from+PREFETCH)do batch[#batch+1]=assets.Sheets[i]end
+    pcall(function()CP:PreloadAsync(batch)end)
+   end
+   warming=false
+  end)
+ end
+ local currentSheet=0
+ local function activate(sheet)
+  if sheet==currentSheet then return end
+  for i,lab in pairs(labels)do if i<sheet or i>sheet+PREFETCH then lab:Destroy();objects[lab]=nil;labels[i]=nil;api.SheetCount-=1 end end
+  for i=sheet,math.min(#assets.Sheets,sheet+PREFETCH)do
+   local lab=labels[i]
+   if not lab then
+    lab=make('ImageLabel',holder,{Name='Sheet'..i,Size=UDim2.fromScale(1,1),BackgroundTransparency=1,BorderSizePixel=0,ScaleType=Enum.ScaleType.Stretch,ImageRectSize=Vector2.new(FW,FH),ImageRectOffset=Vector2.zero,Image=assets.Sheets[i]})
+    labels[i]=lab;api.SheetCount+=1;api.PeakSheetCount=math.max(api.PeakSheetCount,api.SheetCount)
+   end
+   lab.ZIndex=i==sheet and 10 or 3
+  end
+  currentSheet=sheet;warm(sheet)
+ end
+ local function update()
+  if not alive()then cleanup();return end
+  local index=math.floor((os.clock()-started)*FPS)+1
+  if index>#FRAME_MAP then finish();return end
+  api.CurrentFrame=index
+  local unique=FRAME_MAP[index];if unique==api.UniqueFrame then return end;api.UniqueFrame=unique
+  local sheet=math.floor((unique-1)/PER_SHEET)+1;local frame=(unique-1)%PER_SHEET
+  activate(sheet);labels[sheet].ImageRectOffset=Vector2.new(frame%2*FW,math.floor(frame/2)*FH)
+ end
+ later(nil,function()
+  local ok,why=pcall(function()
+   assets=registerAssets();if not alive()or not assets then return end
+   activate(1)
+   later(nil,function()
+    sound=make('Sound',game:GetService('SoundService'),{Name='WinterSoulIntroAudio',SoundId=assets.Audio,Volume=.65});api.Sound=sound
+    pcall(function()CP:PreloadAsync({sound})end)
+    local deadline=os.clock()+2
+    while alive()and not sound.IsLoaded and os.clock()<deadline do task.wait(.05)end
+    if alive()and sound.IsLoaded and started then sound.TimePosition=os.clock()-started;sound:Play()end
+   end)
+   task.wait(.1);if not alive()then return end
+   started=os.clock();api.StartedAt=started;api.Stage='Playing'
+   bg.BackgroundTransparency=0;holder.Visible=true;fade.BackgroundTransparency=0;tween(fade,{BackgroundTransparency=1},.25)
+   if sound and sound.IsLoaded then sound:Play()end
+   update()
+   api.Connection=connect(RS.RenderStepped,function()local good,message=pcall(update);if not good then api.Error=tostring(message);cleanup()end end)
+   later(api.Duration+.5,finish)
+  end)
+  if not ok and not finished then api.Error=tostring(why);cleanup()end
+ end)
+ later(12,function()if not started then api.Error='Intro preparation timed out';cleanup()end end)
+ return api
 end

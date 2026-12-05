@@ -2,6 +2,7 @@ local Runtime = require('./runtime')
 local fs, luau = require('@lune/fs'), require('@lune/luau')
 local rt = Runtime.new()
 local downloads = {}
+local introPack=fs.readFile('assets/intro/winter-intro.bin')
 local source = fs.readFile('Loader.lua')
 local release = assert(source:match('local release%s*=%s*"(%x+)"'))
 rt.Env.getfenv = function() return rt.Env end
@@ -12,6 +13,7 @@ rt.Env.getcustomasset = function(path) assert(rt.Files[path]); return path end
 rt.Env.game.HttpGet = function(_, url)
     local path = assert(url:match('/'..release..'/(.+)$'))
     downloads[path] = (downloads[path] or 0) + 1
+    if path=='assets/intro/winter-intro.bin'then return introPack end
     return fs.readFile(path)
 end
 local w = rt:Run(source)
@@ -19,7 +21,7 @@ print("Startup UI instances:", w:GetDiagnostics().Instances)
 assert(#w.Pages == 26 and w:GetDiagnostics().BuiltPages == 1)
 assert(w.PageMap.Home.Body:FindFirstChild('HomePortrait',true).Image==w.Images.HomePortrait)
 assert(w.Images.HomePortrait~=w.Images.Rain,'The new portrait must only replace the lower-right card')
-assert(not w.Cinematic and w.Intro.Visible,'The actual loader must restore the original snowflake entrance')
+assert(w.Cinematic and not w.Intro.Visible,'The supplied clip must be the default entrance')
 for path in pairs(downloads) do
     assert((not path:match('^modules/')and not path:match('^factories/'))or path=='modules/ui/entrance.lua','Feature downloaded eagerly')
 end

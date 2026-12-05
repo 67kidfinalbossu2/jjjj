@@ -157,5 +157,12 @@
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4.",
     "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb"
+  },
+  "intro": {
+    "reference": "User-supplied _runIntro sprite clip (fdd0f2ea-ccbf-434c-b526-82e266abab60)",
+    "sha256": "c3a554cf997608b2e097cb17911bfdefffe025aabd9669e969a1ab52b0190fbe",
+    "moduleSha256": "f9f6cbded99baa68b2116142fc3f7da7a1ec9959bba45ed36bcfe2c5a8a0cf31",
+    "assetPackSha256": "bc6820ec28a6c61a3d1b92d6cae6dc6bf2e44669485fc6bd7714f0e47f96d160",
+    "adaptation": "88 JPEG sheets and supplied audio retained byte-for-byte; complete 638-slot/60fps frame map preserved. Base64 extracted offline into one packed asset; loading labels/progress removed; transparent white Skip; seven-sheet warm window and owned cancellation."
   }
 }
