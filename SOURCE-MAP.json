@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "1027daa6baba68762030cab356569c3bd242910a1fcfc8776d833c59db8c3581",
+    "moduleSha256": "276b66210629c81a3170294c5eaeff66d2ac4f89f4e825231b870b44f74e572d",
     "originalCoreSha256": "0328642431330fa493cb7049761df4122f9f62df7052ec8df0e43d35a8da79d8",
     "build": "standalone/kit-source/build.py",
     "restoration": "Exact supplied hunt, target checks, movement, attacks, retreat, scan and hop. Winter adapts ownership, queue destination and optional passive lifecycle only; seven original algorithm spans are byte checked and a side-by-side gameplay trace is compared.",
@@ -102,7 +102,8 @@
     "currentAdapters": [
       "Original V4 request blocks restored byte-for-byte, retaining owned event watchers and running-only activation.",
       "Ten-second transient target recovery around original hunt/scan functions; original attack packets/tween spans unchanged."
-    ]
+    ],
+    "targetPolicy": "Optional narrowing filter and read-only eligibility bridge for the separate Kit + boat coordinator; original core and combat blocks preserved."
   },
   "fruit_storage": {
     "sha256": "81a89dbea4007445831fded91d85e2d57861073e48681593f1e842eaaa9458d5",
@@ -199,12 +200,17 @@
   "boat_workflow": {
     "reference": "User-supplied Downloads/message.txt",
     "referenceSHA256": "8e43af8424b945e00fd6211d3772206aa66ac934fef83267f48f1618ed0d6cf3",
-    "moduleSha256": "8e9e51807b5ed94647fa76b36ec5d9ccf82e23fd24a9cb14ca577e13d8af8c57",
+    "moduleSha256": "218c42e5c3f99275921b8a82de4560036dab7d7d6c44608ec348f185c9cffd45",
     "adaptation": "Native BuyBoat command IDs, piloted boat selection, passenger-seat alignment and confirmed attachment; finite zone exit and observed movement, cancellation/restoration. Original external UI, void coordinates and direct target writes excluded.",
     "dockReference": {
       "url": "https://github.com/black73634/BLACK-HUB/blob/main/README.md",
       "downloadSHA256": "1bc3a9d7504a5c77fe7c5eb77ab5580fe0e8a4185c56e068d1418a699cee5d0c",
       "scope": "Two exact dock coordinates only; other coastal scouting points use the existing Winter Teleport catalog. Purchase requires a live NPC."
     }
+  },
+  "kit_boat": {
+    "path": "modules/pvp/kit_boat.lua",
+    "moduleSha256": "b5d55d7c6b2391bf350f95e2d9cb27a0e66a8f1caa1af1ed23e1322939046f16",
+    "behavior": "Explicit PvP test: original Kit outside-first hunting, Miracle preference with Dinghy fallback, one PvP-enabled passenger per native boat trip, 700-stud margin, protection-gated handoff and scoped failure cleanup."
   }
 }

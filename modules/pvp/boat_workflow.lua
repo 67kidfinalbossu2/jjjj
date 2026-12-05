@@ -2,7 +2,7 @@
 -- Source reference: Darling's message.txt. No automatic bounty activation.
 local player=game:GetService('Players').LocalPlayer;local players=game:GetService('Players')
 local rs=game:GetService('ReplicatedStorage');local run=game:GetService('RunService')
-local api={Active=false,Status='Ready',BoatType='Dinghy',Mode='Most populated safe zone',Speed=250,Completed=0}
+local api={Active=false,Phase='Off',Status='Ready',BoatType='Dinghy',Mode='Most populated safe zone',Speed=250,Completed=0}
 local link,tween,operation,purchasePending;local generation=0
 local function status(text)if api.Status==text then return end;api.Status=text;if api.OnStatus then api.OnStatus(text)end end
 local function body(who)
@@ -26,7 +26,7 @@ local function belongs(value)return value==player or value==player.Name or value
 local function ownedBoat()
  local _,h=body(player);local boats=folder()
  for _,boat in ipairs(boats and boats:GetChildren()or{})do
-  local selected=api.BoatType~='Beast Hunter'or normalized(boat.Name)=='beasthunter'
+  local selected=not(api.StrictBoatType or api.BoatType=='Beast Hunter')or normalized(boat.Name)==normalized(boatName(api.BoatType))
   if selected and boat:IsA('Model')and driver(boat)and(belongs(owner(boat))or(h and h.SeatPart and h.SeatPart:IsDescendantOf(boat)))then return boat end
  end
 end
@@ -83,10 +83,16 @@ local function pvpEnabled(who)
  end end
  return true
 end
+local function eligible(who)
+ if not pvpEnabled(who)then return false end
+ if api.TargetFilter then local ok,value=pcall(api.TargetFilter,who);return ok and value==true end
+ return true
+end
+api.IsPvPEnabled=pvpEnabled;api.ZoneAt=zoneAt
 local function pickTarget(op)
  local _,_,own=body(player);local groups={};local nearest,bestZone,bestRadius;local bestCount,bestDistance=0,math.huge
  for _,who in ipairs(players:GetPlayers())do
-  if who~=player and pvpEnabled(who)and not op.Tried[who]and(api.Mode~='Selected player'or who.Name==api.Target)then
+  if who~=player and eligible(who)and not op.Tried[who]and(api.Mode~='Selected player'or who.Name==api.Target)then
    local _,_,root=body(who);local zone,radius;if root then zone,radius=zoneAt(root.Position)end
    if zone then
     local group=groups[zone]or{Count=0,Players={},Radius=radius};groups[zone]=group;group.Count+=1;group.Players[#group.Players+1]=who
@@ -99,10 +105,12 @@ local function pickTarget(op)
  end
  return nearest,bestZone,bestRadius,bestCount
 end
-local function restore(op)
+local function restore(op,final)
+ if final and op.SeatingOriginal~=nil and op.Humanoid then pcall(op.Humanoid.SetStateEnabled,op.Humanoid,Enum.HumanoidStateType.Seated,op.SeatingOriginal);op.SeatingOriginal=nil end
  for _,connection in ipairs(op.NoclipLinks or{})do connection:Disconnect()end
  op.NoclipLinks,op.NoclipParts=nil,nil
  if op.TravelHold then op.TravelHold:Destroy();op.TravelHold=nil end
+ if op.BoatHold then op.BoatHold:Destroy();op.BoatHold=nil end
  for object,properties in pairs(op.Saved or{})do
   if object.Parent then for key,value in pairs(properties)do pcall(function()object[key]=value end)end end
  end
@@ -112,12 +120,20 @@ function api.Stop(reason)
  generation+=1
  if link then link:Disconnect();link=nil end;if tween then tween:Cancel();tween=nil end
  local op=operation;operation=nil;api.Active=false
- if op then restore(op)end
+ if op then api.LastPhase=op.Phase end
+ api.Phase='Off'
+ if op then restore(op,true)end
  status(reason or'Stopped')
 end
 local applyNoclip
 local function phase(op,name,text,timeout)
  op.Phase=name;op.Deadline=os.clock()+(timeout or 10)
+ api.Phase=name
+ op.ProgressPosition=nil;op.ProgressAt=nil
+ if op.Humanoid and op.SeatingOriginal~=nil then
+  local travelling=name=='LeaveBoat'or name=='ScoutDock'or name=='Dealer'or name=='Purchase'
+  pcall(op.Humanoid.SetStateEnabled,op.Humanoid,Enum.HumanoidStateType.Seated,not travelling)
+ end
  if applyNoclip and op.NoclipParts then applyNoclip(op)end
  status(text)
 end
@@ -129,10 +145,25 @@ local function moveRoot(op,root,goal)
  end
  return false
 end
-local function align(boat,part,cf)boat:PivotTo(cf*part.CFrame:Inverse()*boat:GetPivot())end
+local function align(op,part,cf)
+ local lowest=math.min(op.Driver.Position.Y,part.Position.Y)
+ if op.Passenger then lowest=math.min(lowest,op.Passenger.Position.Y)end
+ for _,passenger in ipairs(op.Captured)do lowest=math.min(lowest,passenger.Seat.Position.Y)end
+ local lift=math.max(0,op.WaterFloor-(cf.Position.Y+lowest-part.Position.Y))
+ if lift>0 then cf=CFrame.new(cf.Position+Vector3.new(0,lift,0))*cf.Rotation end
+ op.Boat:PivotTo(cf*part.CFrame:Inverse()*op.Boat:GetPivot())
+end
+local function progress(op,position,remaining)
+ if remaining<=8 or not op.ProgressPosition or(position-op.ProgressPosition).Magnitude>=2 then
+  op.ProgressPosition=position;op.ProgressAt=os.clock();return
+ end
+ assert(os.clock()-op.ProgressAt<5,'Boat movement stalled; check collisions and boat ownership before retrying.')
+end
 local function prepareBoat(op,boat)
  local seat=driver(boat);assert(seat,'The boat has no driver seat.')
  op.Boat,op.Driver,op.Hull=boat,seat,boat.PrimaryPart or seat.AssemblyRootPart or seat
+ local water=workspace:FindFirstChild('WaterBase-Plane',true)
+ op.WaterFloor=(water and water:IsA('BasePart')and water.Position.Y or 0)+4
  phase(op,'Board','Boarding '..boat.Name,8)
 end
 local function save(op,object,key,value)
@@ -143,9 +174,9 @@ end
 applyNoclip=function(op)
  for part in pairs(op.NoclipParts or{})do
   if not part.Parent then op.NoclipParts[part]=nil;continue end
-  -- Only the unoccupied seat being used for capture needs physical contact.
+  -- Touch stays enabled for native seating; even the active seat must pass walls.
   local capture=op.Phase=='Capture'and part==op.Passenger and not op.Reserved[part]
-  if part.CanCollide~=capture then save(op,part,'CanCollide',capture)end
+  if part.CanCollide then save(op,part,'CanCollide',false)end
   if part:IsA('Seat')or part:IsA('VehicleSeat')then
    local touch=capture or part==op.Driver or op.Reserved[part]==true
    if part.CanTouch~=touch then save(op,part,'CanTouch',touch)end
@@ -156,8 +187,11 @@ local function trackNoclip(op,model)
  if not model then return end
  if not op.NoclipParts then
   op.NoclipParts={};op.NoclipLinks={};op.NoclipModels={}
-  op.NoclipLinks[#op.NoclipLinks+1]=Scope:Connect(run.Stepped,function()
-   if operation==op then applyNoclip(op)end
+  op.NoclipLinks[#op.NoclipLinks+1]=Scope:Connect(run.PreSimulation or run.Stepped,function()
+   if operation==op then
+    applyNoclip(op)
+    if op.BoatHold and(op.Driver.Position.Y<op.WaterFloor or(op.Passenger and op.Passenger.Position.Y<op.WaterFloor))then align(op,op.Driver,op.Driver.CFrame)end
+   end
   end)
  end
  if op.NoclipModels[model]then return end;op.NoclipModels[model]=true
@@ -192,32 +226,65 @@ local function depart(op)
  local away=position-op.Zone.Position;away=Vector3.new(away.X,0,away.Z);if away.Magnitude<1 then away=Vector3.new(1,0,0)end
  local span=0;for _,p in ipairs(op.Captured)do span=math.max(span,(p.Seat.Position-passenger.Seat.Position).Magnitude)end
  op.ExitDirection=away.Unit
- op.Exit=op.Zone.Position+away.Unit*(op.Radius+80+span);op.Exit=Vector3.new(op.Exit.X,math.max(20,position.Y,op.Zone.Position.Y),op.Exit.Z)
- phase(op,'Exit','Transporting confirmed passengers outside the zone',30)
+ op.Exit=op.Zone.Position+away.Unit*(op.Radius+700+span);op.Exit=Vector3.new(op.Exit.X,math.max(20,position.Y,op.Zone.Position.Y),op.Exit.Z)
+ phase(op,'Exit','Transporting confirmed passengers 700 studs beyond the zone',math.max(30,(op.Exit-passenger.Seat.Position).Magnitude/math.min(api.Speed,80)+15))
+end
+local function freeSeat(op,position)
+ local best,distance
+ for _,seat in ipairs(op.Boat:GetDescendants())do
+  if(seat:IsA('Seat')or seat:IsA('VehicleSeat'))and seat~=op.Driver and not seat.Occupant and not op.Reserved[seat]then
+   local d=position and(seat.Position-position).Magnitude or 0
+   if not distance or d<distance then best,distance=seat,d end
+  end
+ end
+ return best
 end
 local function attach(op,who,zone,radius)
- local seat
- for _,object in ipairs(op.Boat:GetDescendants())do
-  if object:IsA('Seat')and not object:IsA('VehicleSeat')and not object.Disabled and not object.Occupant and not op.Reserved[object]then seat=object;break end
- end
+ local _,_,targetRoot=body(who);local seat=freeSeat(op,targetRoot and targetRoot.Position)
  assert(seat,'Choose a boat with a free passenger seat.')
  op.Target,op.Zone,op.Radius,op.Passenger=who,zone,radius,seat;op.Tried[who]=true;op.ConfirmedAt=nil
- save(op,seat,'CanTouch',true);save(op,seat,'CanCollide',true);save(op,seat,'CollisionGroup','Default')
+ save(op,seat,'Disabled',false);save(op,seat,'CanTouch',true);save(op,seat,'CanCollide',false);save(op,seat,'CollisionGroup','Default')
  for _,object in ipairs(op.Boat:GetDescendants())do
   if object:IsA('BodyPosition')then save(op,object,'MaxForce',Vector3.zero)
-  elseif object:IsA('BodyVelocity')then save(op,object,'MaxForce',Vector3.zero)
+  elseif object:IsA('BodyVelocity')and object~=op.BoatHold then save(op,object,'MaxForce',Vector3.zero)
   elseif object:IsA('BodyGyro')then save(op,object,'MaxTorque',Vector3.zero)
   elseif object:IsA('LinearVelocity')then save(op,object,'MaxForce',0)
   elseif object:IsA('AlignPosition')then save(op,object,'Enabled',false)
   elseif object:IsA('AlignOrientation')then save(op,object,'Enabled',false)end
  end
  phase(op,'Approach','Travelling to '..who.Name,150)
+ if not op.BoatHold then
+  local hold=Scope:New('BodyVelocity',op.Hull);hold.Name='WinterBoatWaterHold';hold.MaxForce=Vector3.new(1e9,1e9,1e9);hold.Velocity=Vector3.zero;op.BoatHold=hold
+ end
  trackNoclip(op,op.Boat);trackNoclip(op,player.Character)
+end
+local function nextPickup(op)
+ if api.MaxPassengers and #op.Captured>=api.MaxPassengers then depart(op);return end
+ if freeSeat(op)then
+  local candidate,distance
+  for _,who in ipairs(players:GetPlayers())do
+   if who~=player and eligible(who)and not op.Tried[who]and(api.Mode~='Selected player'or who.Name==api.Target)then
+    local _,_,root=body(who)
+    if root and zoneAt(root.Position)==op.Zone then
+     local d=(root.Position-op.Passenger.Position).Magnitude
+     if not distance or d<distance then candidate,distance=who,d end
+    end
+   end
+  end
+  if candidate then attach(op,candidate,op.Zone,op.Radius);return end
+ end
+ depart(op)
 end
 local function step(op,dt)
  local _,hum,root=body(player);assert(root and hum,'Your character is unavailable.')
  assert(player.Character==op.Character,'Your character changed; boat travel was cancelled.')
  assert(os.clock()<=op.Deadline,'Timed out: '..api.Status)
+ if hum.SeatPart and hum.SeatPart~=op.Driver then
+  hum.Sit=false
+  if os.clock()>=(op.NextUnseat or 0)then op.NextUnseat=os.clock()+.25;pcall(hum.ChangeState,hum,Enum.HumanoidStateType.Jumping)end
+  if tween then tween:Cancel();tween=nil end
+  status('Leaving an unrelated seat before boat travel');return
+ end
  if op.Phase=='LeaveBoat'then
   if not hum.SeatPart then
    if op.PendingBoat and op.PendingBoat.Parent then prepareBoat(op,op.PendingBoat)else seekDealer(op,root)end
@@ -260,6 +327,8 @@ local function step(op,dt)
   assert(op.Boat.Parent and op.Driver.Parent,'Boat disappeared.')
   assert(not op.Driver.Occupant or op.Driver.Occupant==hum,'The boat driver seat is occupied.')
   if hum.SeatPart==op.Driver and op.Driver.Occupant==hum then phase(op,'Choose','Finding a populated safe zone',5);return end
+  if op.TravelHold then op.TravelHold:Destroy();op.TravelHold=nil end
+  trackNoclip(op,player.Character)
   if moveRoot(op,root,op.Driver.CFrame*CFrame.new(0,2,0))then op.Driver:Sit(hum)end
  elseif op.Phase=='Choose'then
   restore(op);op.Saved={}
@@ -268,6 +337,7 @@ local function step(op,dt)
   attach(op,who,zone,radius)
  else
   assert(op.Boat.Parent and hum.SeatPart==op.Driver and op.Driver.Occupant==hum,'Driver seat was lost; stopping.')
+  assert(root.Position.Y>=op.WaterFloor-25,'Driver fell below the water guard; boat travel stopped.')
   local _,targetHum,targetRoot=body(op.Target)
   for _,passenger in ipairs(op.Captured)do
    assert(pvpEnabled(passenger.Player),'A passenger disabled PvP; boat movement stopped.')
@@ -282,25 +352,27 @@ local function step(op,dt)
    else passenger.LostAt=nil end
   end
   if not targetRoot then
-   if #op.Captured>0 and op.Phase~='Exit'then depart(op)else phase(op,'Choose','Target unavailable; choosing another',5)end
+   if #op.Captured>0 and op.Phase~='Exit'then nextPickup(op)else phase(op,'Choose','Target unavailable; choosing another',5)end
    return
   end
   local seat=op.Passenger;assert(seat.Parent,'Passenger seat disappeared.')
-  if not pvpEnabled(op.Target)then
-   if #op.Captured>0 then depart(op)else phase(op,'Choose','Target disabled PvP; choosing another',5)end
+  if not eligible(op.Target)then
+   if #op.Captured>0 then nextPickup(op)else phase(op,'Choose','Target disabled PvP; choosing another',5)end
    return
   end
   if op.Phase=='Approach'then
    local desired=targetRoot.CFrame*CFrame.new(0,-.6,0)
    if #op.Captured>0 then desired=CFrame.new(desired.Position)*seat.CFrame.Rotation end
    local delta=desired.Position-seat.Position;local speed=#op.Captured>0 and math.min(api.Speed,80)or api.Speed
+   progress(op,seat.Position,delta.Magnitude)
    local position=delta.Magnitude<.01 and desired.Position or seat.Position+delta.Unit*math.min(delta.Magnitude,speed*dt)
-   align(op.Boat,seat,CFrame.new(position)*desired.Rotation)
+   align(op,seat,CFrame.new(position)*desired.Rotation)
    if delta.Magnitude<20 then phase(op,'Capture','Waiting for passenger-seat confirmation: '..op.Target.Name,5)end
   elseif op.Phase=='Capture'then
-   local desired=targetRoot.CFrame*CFrame.new(0,-.6,0)
-   if #op.Captured>0 then desired=CFrame.new(desired.Position)*seat.CFrame.Rotation end
-   align(op.Boat,seat,desired)
+   local actual=targetHum.SeatPart
+   if actual and actual~=op.Driver and actual:IsDescendantOf(op.Boat)and not op.Reserved[actual]and(actual:IsA('Seat')or actual:IsA('VehicleSeat'))then
+    seat=actual;op.Passenger=actual;applyNoclip(op)
+   end
    local weld=seat:FindFirstChild('SeatWeld')
    local attached=seat.Occupant==targetHum and(targetHum.SeatPart==seat or(weld and(weld.Part1==targetRoot or(weld.Part1 and weld.Part1:IsDescendantOf(op.Target.Character)))))
    if attached then
@@ -308,30 +380,33 @@ local function step(op,dt)
     if os.clock()-op.ConfirmedAt>=.4 then
      op.Reserved[seat]=true;op.Captured[#op.Captured+1]={Player=op.Target,Character=op.Target.Character,Seat=seat,Humanoid=targetHum}
      trackNoclip(op,op.Target.Character)
-     local free=false
-     for _,s in ipairs(op.Boat:GetDescendants())do if s:IsA('Seat')and not s:IsA('VehicleSeat')and not s.Disabled and not s.Occupant and not op.Reserved[s]then free=true;break end end
-     if free then for _,who in ipairs(players:GetPlayers())do
-      if who~=player and pvpEnabled(who)and not op.Tried[who]and(api.Mode~='Selected player'or who.Name==api.Target)then
-       local _,_,r=body(who);if r and zoneAt(r.Position)==op.Zone then attach(op,who,op.Zone,op.Radius);return end
-      end
-     end end
-     depart(op)
+     nextPickup(op)
     end
    else
     op.ConfirmedAt=nil
+    local desired=targetRoot.CFrame*CFrame.new(0,-.6,0)
+    if #op.Captured>0 then desired=CFrame.new(desired.Position)*seat.CFrame.Rotation end
+    align(op,seat,desired)
     if firetouchinterest and os.clock()>=(op.NextTouch or 0)then op.NextTouch=os.clock()+.3;pcall(firetouchinterest,seat,targetRoot,0);pcall(firetouchinterest,seat,targetRoot,1)end
     if op.Deadline-os.clock()<.2 then
-     if #op.Captured>0 then depart(op)else phase(op,'Choose','Passenger was not confirmed; choosing another',5)end
+     if #op.Captured>0 then nextPickup(op)else phase(op,'Choose','Passenger was not confirmed; choosing another',5)end
     end
    end
   elseif op.Phase=='Exit'then
    local attached=0;for _,passenger in ipairs(op.Captured)do if passenger.Seat.Occupant==passenger.Humanoid or passenger.Humanoid.SeatPart==passenger.Seat then attached+=1 end end
    assert(attached==#op.Captured,'A passenger detached before the zone exit; boat stopped.')
    local delta=op.Exit-seat.Position
-   if delta.Magnitude>3 then align(op.Boat,seat,CFrame.new(seat.Position+delta.Unit*math.min(delta.Magnitude,math.min(api.Speed,80)*dt))*seat.CFrame.Rotation)
+   progress(op,seat.Position,delta.Magnitude)
+   if delta.Magnitude>3 then align(op,seat,CFrame.new(seat.Position+delta.Unit*math.min(delta.Magnitude,math.min(api.Speed,80)*dt))*seat.CFrame.Rotation)
    else
-    local exited=0;for _,passenger in ipairs(op.Captured)do local _,_,r=body(passenger.Player);if r and not zoneAt(r.Position)then exited+=1 end end
-    if exited==#op.Captured then api.Completed=exited;api.Stop('Confirmed '..exited..' passenger zone exits of '..tostring(op.Candidates or exited)..' eligible players. Bounty remains manual.');return end
+    local exited=0;for _,passenger in ipairs(op.Captured)do
+     local _,_,r=body(passenger.Player)
+     if r then local d=r.Position-op.Zone.Position;if Vector3.new(d.X,0,d.Z).Magnitude>=op.Radius+700-3 and not zoneAt(r.Position)then exited+=1 end end
+    end
+    if exited==#op.Captured then
+     api.Completed=exited;api.LastPassengers={};for _,passenger in ipairs(op.Captured)do api.LastPassengers[#api.LastPassengers+1]=passenger.Player end
+     api.Stop('Confirmed '..exited..' passengers transported 700 studs beyond the zone, of '..tostring(op.Candidates or exited)..' eligible players.');return
+    end
     status('Boat reached the exit; waiting for replicated target movement')
    end
   end
@@ -346,10 +421,13 @@ function api.CanStart()
 end
 function api.Start()
  assert(not api.Active,'A boat workflow is already active.');local ok,why=api.CanStart();assert(ok,why)
- generation+=1;local op={Generation=generation,Character=player.Character,RequestedType=boatName(api.BoatType),Before={},Tried={},Saved={},Captured={},Reserved={},DocksVisited={}};operation=op;api.Active=true;api.Completed=0
+ generation+=1;local op={Generation=generation,Character=player.Character,RequestedType=boatName(api.BoatType),Before={},Tried={},Saved={},Captured={},Reserved={},DocksVisited={}};operation=op;api.Active=true;api.Completed=0;api.LastPassengers={}
  for _,boat in ipairs(folder()and folder():GetChildren()or{})do op.Before[boat]=true end
  local boat=ownedBoat()
  local _,hum,root=body(player)
+ op.Humanoid=hum
+ local stateOK,seating=pcall(hum.GetStateEnabled,hum,Enum.HumanoidStateType.Seated)
+ if stateOK then op.SeatingOriginal=seating end
  if hum.SeatPart and(not boat or not hum.SeatPart:IsDescendantOf(boat))then op.PendingBoat=boat;phase(op,'LeaveBoat','Leaving the previous boat before boarding',5)
  elseif boat then prepareBoat(op,boat)else seekDealer(op,root)end
  local elapsed=0;link=Scope:Connect(run.Heartbeat,function(dt)

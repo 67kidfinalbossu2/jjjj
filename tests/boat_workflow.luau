@@ -29,8 +29,10 @@ comm.InvokeServer=function(_,command,kind)
   local delta=cf*hull.CFrame:Inverse()
   for _,part in ipairs(ship:GetDescendants())do if part:IsA('BasePart')then part.CFrame=delta*part.CFrame end end
   if hum.SeatPart==driver then root.CFrame=driver.CFrame end
-  if targetHum.SeatPart==passenger then targetRoot.CFrame=passenger.CFrame end
-  if betaHum.SeatPart and betaHum.SeatPart:IsDescendantOf(ship)then betaRoot.CFrame=betaHum.SeatPart.CFrame end
+  for _,who in ipairs(S.Players:GetPlayers())do
+   local c=who.Character;local h=c and c:FindFirstChildOfClass('Humanoid');local r=c and c:FindFirstChild('HumanoidRootPart')
+   if h and r and h.SeatPart and h.SeatPart:IsDescendantOf(ship)then r.CFrame=h.SeatPart.CFrame end
+  end
  end
  return true
 end
@@ -42,11 +44,13 @@ assert(not hull.CanCollide and not driver.CanCollide and not passenger.CanCollid
 local detail=obj('MeshPart','LateHull',ship);detail.CFrame=hull.CFrame;detail.CanCollide=false;ship.DescendantAdded:Fire(detail)
 hull.CanCollide=true;detail.CanCollide=true;S.RunService.Stepped:Fire();assert(not hull.CanCollide and not detail.CanCollide,'Noclip must survive native collision resets and new boat parts')
 step(30);assert(api.Active and api.Status:find('Alpha',1,true),'The populated zone must win over the nearer sparse zone: '..api.Status)
-assert(passenger.CanCollide and passenger.CanTouch and not driver.CanCollide,'Only the active capture seat may enable contact while boarding')
+assert(not passenger.CanCollide and passenger.CanTouch and not driver.CanCollide,'Pickup must retain native touch while the active passenger seat passes walls')
+passenger.CanCollide=true;S.RunService.Stepped:Fire()
+assert(not passenger.CanCollide and passenger.CanTouch,'Native resets must not turn the pickup seat into a wall blocker')
 assert(api.Completed==0 and targetRoot.Position==e.Vector3.new(500,20,0),'No zone exit may be claimed without a passenger handshake')
 targetHum.SeatPart=passenger;passenger.Occupant=targetHum
-step(40);assert(not api.Active and api.Completed==1,api.Status..' target='..tostring(targetRoot.Position)..' seat='..tostring(passenger.Position))
-assert((targetRoot.Position-crowded.Position).Magnitude>50 and buoyancy.MaxForce==e.Vector3.new(0,100000,0)and hull.CanCollide)
+step(140);assert(not api.Active and api.Completed==1,api.Status..' target='..tostring(targetRoot.Position)..' seat='..tostring(passenger.Position))
+assert((targetRoot.Position-crowded.Position).Magnitude>=747 and buoyancy.MaxForce==e.Vector3.new(0,100000,0)and hull.CanCollide)
 assert(purchases==1 and passenger.CollisionGroup=='Boats')
 assert(root.CanCollide and targetRoot.CanCollide and driver.CanCollide and driver.CanTouch and not detail.CanCollide,'Stop must restore each original collision value, including originally noncollidable hull details')
 api.Start();api.Stop();local before=hull.CFrame;step(3);assert(hull.CFrame==before and not api.Active)
@@ -54,16 +58,37 @@ targetHum.SeatPart=nil;targetHum.Sit=true;passenger.Occupant=nil;targetRoot.CFra
 api.Start();step(200)
 assert(api.Completed==0 and targetRoot.Position==e.Vector3.new(500,20,0),'Sit alone is not a boat attachment; failed captures must never report success or move the target')
 api.Stop();targetHum.Sit=false;beta:SetAttribute('PvpDisabled',false)
-local second=obj('Seat','Passenger2',ship);second.CFrame=passenger.CFrame*e.CFrame.new(120,0,0);second.CanCollide=true;second.CanTouch=true;second.CollisionGroup='Boats'
+ship.Name='Beast Hunter';api.BoatType='Beast Hunter'
+local second=obj('VehicleSeat','Passenger2',ship);second.Disabled=true;second.CFrame=passenger.CFrame*e.CFrame.new(120,0,0);second.CanCollide=true;second.CanTouch=true;second.CollisionGroup='Boats'
 api.Start();step(35);targetHum.SeatPart=passenger;passenger.Occupant=targetHum
 step(20);assert(api.Status:find('Beta',1,true),api.Status)
 betaHum.SeatPart=second;second.Occupant=betaHum
 step(6);assert(api.Active,api.Status)
+assert(hull:FindFirstChild('WinterBoatWaterHold'),'Loaded travel must hold the boat against gravity')
+ship:PivotTo(ship:GetPivot()*e.CFrame.new(0,-100,0));S.RunService.Stepped:Fire()
+assert(driver.Position.Y>=4 and passenger.Position.Y>=4 and second.Position.Y>=4 and root.Position.Y>=4,'A downward physics correction must raise the whole seated group above the water floor')
 local pausedAt=hull.CFrame;second.Occupant=nil
 step(2);assert(api.Active and hull.CFrame==pausedAt and api.Status=='Waiting for passenger-seat replication','Transient seat loss must pause the whole boat without dropping the group')
 second.Occupant=betaHum
-step(60);assert(not api.Active and api.Completed==2,api.Status)
-assert((targetRoot.Position-crowded.Position).Magnitude>50 and(betaRoot.Position-crowded.Position).Magnitude>50,'Every confirmed passenger must clear the zone, including widely separated seats')
+step(180);assert(not api.Active and api.Completed==2,api.Status)
+assert((targetRoot.Position-crowded.Position).Magnitude>=747 and(betaRoot.Position-crowded.Position).Magnitude>=747,'Every confirmed passenger must clear the zone by 700 studs, including widely separated seats')
+assert(second.Disabled==true,'The extra VehicleSeat must restore its original disabled state after the Beast Hunter group run')
+assert(not hull:FindFirstChild('WinterBoatWaterHold'),'Stop must release the temporary water hold')
+-- A failed second pickup must not abandon later eligible players in the same zone.
+local gamma=obj('Player','Gamma',S.Players);local _,gammaHum,gammaRoot=character(gamma,520)
+S.Players.GetPlayers=function()return{me,near,target,beta,gamma}end
+targetHum.SeatPart=nil;passenger.Occupant=nil;targetRoot.CFrame=e.CFrame.new(500,20,0)
+betaHum.SeatPart=nil;second.Occupant=nil;betaRoot.CFrame=e.CFrame.new(510,20,0)
+local function waitFor(text)
+ for _=1,250 do if api.Status:find(text,1,true)then return end;step(1)end
+ error('Did not reach '..text..': '..api.Status)
+end
+api.Start();waitFor('confirmation: Alpha');targetHum.SeatPart=passenger;passenger.Occupant=targetHum
+waitFor('confirmation: Beta');waitFor('confirmation: Gamma')
+gammaHum.SeatPart=second;second.Occupant=gammaHum
+step(200);assert(not api.Active and api.Completed==2,api.Status)
+assert(betaRoot.Position==e.Vector3.new(510,20,0),'A failed attachment must not move that player')
+assert((gammaRoot.Position-crowded.Position).Magnitude>=747,'Later confirmed passengers must still complete the 700-stud route')
 api.Stop();ship.Parent=nil;hum.SeatPart=nil;root.CFrame=vendorRoot.CFrame
 targetHum.SeatPart=nil;targetRoot.CFrame=e.CFrame.new(500,20,0)
 comm.InvokeServer=function()purchases+=1;e.task.wait(2);return true end
@@ -76,5 +101,8 @@ api.BoatType='Beast Hunter';api.Mode='Most populated safe zone'
 api.Start();assert(api.Status=='Boarding Beast Hunter'and purchases==2);api.Stop()
 api.Mode='Selected player';api.Target=near.Name;api.Start();step(4)
 assert(not api.Active and api.Completed==0,'A selected PvP-disabled player must never be captured as a fallback')
+api.Target=target.Name;passenger.Occupant=nil;second.Occupant=nil;ship.PivotTo=function()end
+api.Start();step(100)
+assert(not api.Active and api.Status:find('stalled',1,true)and api.Completed==0,'Repeatedly rejected boat movement must stop instead of running indefinitely: '..api.Status)
 scope:Destroy();assert(not api.Active)
 print('PASS nearest dealer, exactly-once purchase, driver boarding, densest safe zone, seat handshake, observed zone exit, restore and cancellation; no bounty activation')

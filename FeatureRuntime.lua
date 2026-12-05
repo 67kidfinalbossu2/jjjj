@@ -62,6 +62,7 @@ return function(runtime,window,config)
   window:_later(1,tick)
  end
  local function enabled(name,value)
+  if name=='kit_boat'then local record=runtime.Modules['modules/pvp/kit_boat.lua'];if record and not value then record.Value.Stop('Movement handed to another feature')end;return end
   if name=='dragon_fury'then local record=runtime.Modules['modules/pvp/dragon_fury.lua'];if record then record.Value.SetEnabled(value)end;return end
   local m=get(name)
   if name=='pain'then if value then m.Start()else m.Stop()end
@@ -80,6 +81,7 @@ return function(runtime,window,config)
   return api.DragonList
  end
  local function stopOthers(name)
+  local combo=(runtime.Modules or{})['modules/pvp/kit_boat.lua'];if combo and combo.Value.Active and name~='kit_boat'then combo.Value.Stop('Movement handed to '..name)end
   local boats=runtime.Modules and runtime.Modules['modules/pvp/boat_workflow.lua'];if boats and boats.Value.Active then boats.Value.Stop('Movement handed to '..name)end
   local fly=runtime.Modules and runtime.Modules['modules/mobility/movement_engine.lua']
   if fly then fly.Value.SetFly(false);local c=window:ResolveControl('Fly');if c then c:Set(false,true)end end
@@ -99,6 +101,7 @@ return function(runtime,window,config)
   movementOwner=name
  end
  if runtime.Globals then runtime.Globals.WinterSoulClaimMovement=function()
+  local combo=(runtime.Modules or{})['modules/pvp/kit_boat.lua'];if combo and combo.Value.Active then combo.Value.Stop('Movement handed to another feature')end
   local boats=runtime.Modules and runtime.Modules['modules/pvp/boat_workflow.lua'];if boats and boats.Value.Active then boats.Value.Stop('Movement handed to another feature')end
   local fly=runtime.Modules and runtime.Modules['modules/mobility/movement_engine.lua']
   if fly then fly.Value.SetFly(false);local c=window:ResolveControl('Fly');if c then c:Set(false,true)end end
@@ -111,7 +114,7 @@ return function(runtime,window,config)
  end end
  function api:Reset()
   movementOwner=nil
-  for _,path in ipairs({'modules/pvp/boat_workflow.lua','modules/pvp/boat_push.lua','modules/pvp/dragon_fury.lua','modules/pvp/race_v4.lua','modules/visuals/equipment_visibility.lua'})do
+  for _,path in ipairs({'modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua','modules/pvp/boat_push.lua','modules/pvp/dragon_fury.lua','modules/pvp/race_v4.lua','modules/visuals/equipment_visibility.lua'})do
    local record=runtime.Modules and runtime.Modules[path];if record and record.Value.Destroy then pcall(record.Value.Destroy)end
   end
   for name,m in pairs(modules)do
@@ -122,6 +125,21 @@ return function(runtime,window,config)
  end
  function api:Invoke(tab,item,value)
   local f,key=item.Feature,item.Key
+  if f=='kit_boat'then
+   local m=runtime:Load('modules/pvp/kit_boat.lua')
+   if key=='start'then
+    local k=get('bounty');local b=runtime:Load('modules/pvp/boat_workflow.lua')
+    if m.Active then m.Stop('Restart requested')end
+    m.Configure(k,b);local ok,why=m.CanStart();assert(ok,why)
+    if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement()end
+    stopOthers('kit_boat')
+    m.OnStatus=function(text)if not window.Destroyed then window:LogAutomation('boats','INFO',text)end end
+    m.OnStopped=function(text)if movementOwner=='kit_boat'then movementOwner=nil end;if not window.Destroyed then window:Notify('Kit bounty + boat',text)end end
+    m.Start();window:Notify('Kit bounty + boat',m.Status)
+   elseif key=='stop'then m.Stop()
+   elseif key=='status'then window:Notify('Kit bounty + boat',m.Status..' · Extractions: '..m.Extractions)end
+   return
+  end
   if f=='race_v4'then runtime:Load('modules/pvp/race_v4.lua').SetEnabled(value);return end
   if f=='equipment_visibility'then runtime:Load('modules/visuals/equipment_visibility.lua').Set(key,value);return end
   if f=='dragon_fury'then

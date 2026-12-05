@@ -11,6 +11,7 @@ assert runpy.run_path(str(root/'standalone/kit-source/build.py'))['build']()==pr
 # The requested ten-second post-kill policy wraps original functions, without rewriting them.
 comparison=re.sub(r'-- Winter Soul Kit post-kill policy BEGIN.*?-- Winter Soul Kit post-kill policy END\n', '', production, flags=re.S)
 comparison=re.sub(r'-- Winter Soul target recovery BEGIN.*?-- Winter Soul target recovery END\n', '', comparison, flags=re.S)
+comparison=re.sub(r'-- Winter Soul optional target policy BEGIN.*?-- Winter Soul optional target policy END\n', '', comparison, flags=re.S)
 spans=[
  ('local function getPlayerBounty(', 'local function inCombat('),
  ('local function inCombat(', 'local function cleanupMovement('),

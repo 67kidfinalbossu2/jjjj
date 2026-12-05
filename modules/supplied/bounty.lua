@@ -1434,6 +1434,32 @@ if myB > 0 and STATE.StartBounty > 0 then
 STATE.Earned = myB - STATE.StartBounty
 end
 end
+-- Winter Soul optional target policy BEGIN
+-- A separate coordinator may narrow eligibility; the original validation always runs first.
+local kitTargetBeforePolicy=isTargetValid
+local kitTargetPolicy
+isTargetValid=function(who,...)
+ local valid,distance,char,root=kitTargetBeforePolicy(who,...)
+ if not valid then return false end
+ if kitTargetPolicy then
+  local ok,allowed=pcall(kitTargetPolicy,who)
+  if not ok or allowed~=true then return false end
+ end
+ return valid,distance,char,root
+end
+local function canKitBoard(who)
+ if not who or who==LocalPlayer or not hasPvPEnabled(who)then return false end
+ if userSkipped[who]and tick()<userSkipped[who]then return false end
+ if Settings.TeamCheck and not isEnemy(who)then return false end
+ if not(getPlayerLevel(who)>=Settings.MinLevel or getPlayerBounty(who)>=Settings.MinBounty)then return false end
+ local char=who.Character;local hum=char and char:FindFirstChildOfClass('Humanoid');local root=char and char:FindFirstChild('HumanoidRootPart')
+ local own=LocalPlayer.Character and LocalPlayer.Character:FindFirstChild('HumanoidRootPart')
+ if not hum or hum.Health<=0 or not root or not own or char:FindFirstChildOfClass('ForceField')then return false end
+ local delta=root.Position-own.Position
+ return Vector3.new(delta.X,0,delta.Z).Magnitude<=math.min(30000,Settings.MaxDist)
+end
+-- Winter Soul optional target policy END
+
 -- Winter Soul target recovery BEGIN
 -- Preserve a living target briefly through Portal/streaming loss; never count it as a kill.
 local recoveryTarget,recoveryAt
@@ -1900,6 +1926,10 @@ controller.TryV4=tryActivateV4
 controller.TryV3=tryActivateV3
 controller.PerformanceStatus=performance.Status
 controller.CanAttack=canAttackCurrentTarget
+controller.IsEligible=kitTargetBeforePolicy
+controller.CanBoard=canKitBoard
+controller.GetTargetFilter=function()return kitTargetPolicy end
+controller.SetTargetFilter=function(fn)assert(fn==nil or type(fn)=='function','Expected a target filter');kitTargetPolicy=fn end
 controller.GetSession=sessionTracker.Get
 controller.FormatDuration=sessionTracker.Duration
 controller.SendReport=sessionTracker.Send

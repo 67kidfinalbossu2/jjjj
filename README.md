@@ -129,3 +129,7 @@ Gravity V4 now reserves attacks/tracking until transformation confirmation, with
 Bounty active state and team changes save immediately. If PC nested file writes fail, Winter uses `WinterSoul-config-<UserId>-<GameId>.json` and restores the newer valid profile automatically. Files are local to the executor/device; this is not cross-device synchronization.
 
 Boat actions: **Find and extract players** selects PvP-enabled candidates automatically. **Leviathan boat test** selects Beast Hunter and automatic search; the ship must be available/unlocked and real passenger seats limit capacity. Group movement uses stable headings and lower speed; completion requires all confirmed passengers outside the zone. Both buttons keep bounty activation manual.
+
+### Kit bounty + boat experiment
+
+In PvP, use **Start Kit bounty + boat**, **Stop Kit bounty + boat**, and **Kit bounty + boat status**. The test hunts eligible outside players first, prefers Miracle with Dinghy fallback, and transports one PvP-enabled safe-zone player at a time 700 studs beyond the zone before handing combat back to the original Kit engine. It respects native protection, disables server hopping during the test, and restores prior settings when stopped. Low health, character loss, stalled movement and repeated failed pickups stop safely. Ordinary Start boat run stays separate. Live server seating/network behavior may differ from the local fixtures.
