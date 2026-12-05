@@ -99,8 +99,8 @@ ship.Parent=boats;ship.Name='Beast Hunter';hum.SeatPart=driver;driver.Occupant=h
 local decoy=obj('Model','Dinghy',boats);decoy:SetAttribute('Owner',me.UserId);local decoySeat=obj('VehicleSeat','Driver',decoy);decoySeat.CFrame=root.CFrame
 api.BoatType='Beast Hunter';api.Mode='Most populated safe zone'
 api.Start();assert(api.Status=='Boarding Beast Hunter'and purchases==2);api.Stop()
-api.Mode='Selected player';api.Target=near.Name;api.Start();step(4)
-assert(not api.Active and api.Completed==0,'A selected PvP-disabled player must never be captured as a fallback')
+api.Mode='Selected player';api.Target=near.Name;local permitted=api.CanStart()
+assert(not permitted and not api.Active,'A selected PvP-disabled player must be rejected before buying or boarding')
 api.Target=target.Name;passenger.Occupant=nil;second.Occupant=nil;ship.PivotTo=function()end
 api.Start();step(100)
 assert(not api.Active and api.Status:find('stalled',1,true)and api.Completed==0,'Repeatedly rejected boat movement must stop instead of running indefinitely: '..api.Status)

@@ -1,7 +1,7 @@
 -- Experimental coordinator. Original Kit combat and native boat seating stay in their own modules.
 local players=game:GetService('Players');local player=players.LocalPlayer
 local run=game:GetService('RunService')
-local api={Active=false,Phase='Off',Status='Ready',Extractions=0}
+local api={Active=false,Phase='Off',Status='Ready',Extractions=0,PreferredBoat='Dinghy',ServerHop=false}
 local kit,boat,connection,session
 local function status(phase,text)
  api.Phase=phase;if api.Status==text then return end;api.Status=text
@@ -20,7 +20,7 @@ function api.CanStart()
  local data=player:FindFirstChild('Data');local fruit=data and data:FindFirstChild('DevilFruit')
  if not fruit or not tostring(fruit.Value):lower():find('kitsune',1,true)then return false,'Kit + boat requires Kitsune.'end
  if not body(player)then return false,'Wait for your character.'end
- return boat.CanStart()
+ return true -- Boat availability is checked only when a protected target needs transport.
 end
 function api.Stop(reason)
  if connection then connection:Disconnect();connection=nil end
@@ -76,7 +76,11 @@ local function choose(s)
  local outside=nearest(s,true)
  if outside then hunt(s,outside);return end
  local who=nearest(s,false)
- if not who then api.Stop('Finished: no remaining eligible PvP-enabled players; '..api.Extractions..' confirmed extractions.');return end
+ if not who then
+  if api.ServerHop then s.HopAt=os.clock()+10;status('Empty','No eligible players; changing server in 10 seconds')
+  else api.Stop('Finished: no remaining eligible PvP-enabled players; '..api.Extractions..' confirmed extractions.')end
+  return
+ end
  kit.Stop()
  extract(s,who)
 end
@@ -128,12 +132,22 @@ local function tick(s)
   -- Wait for native protection to clear; never bypass safe-zone/PvP checks to attack.
   if s.Target and s.Target.Character==s.TargetCharacter and allowed(s,s.Target,true)then hunt(s,s.Target)
   elseif os.clock()>=s.WaitUntil then choose(s)end
+ elseif api.Phase=='Empty'then
+  if nearest(s,true)or nearest(s,false)then choose(s)
+  elseif os.clock()>=s.HopAt then
+   boat.Stop('Changing server');kit.Settings.AutoServerHop=true
+   kit.Settings.ResumeAfterHop=s.KitSettings.ResumeAfterHop
+   kit.Start();kit.Hop();s.HopDeadline=os.clock()+45
+   status('Hop','Changing server with the original Kit hop/resume flow')
+  end
+ elseif api.Phase=='Hop'then
+  assert(os.clock()<s.HopDeadline,'Server hop did not finish; restart after checking teleport availability.')
  elseif api.Phase=='Choose'then choose(s)end
 end
 function api.Start()
  assert(not api.Active,'Kit + boat is already running.')
  local ok,why=api.CanStart();assert(ok,why)
- local s={Character=player.Character,Done={},Attempted={},Failures=0,BoatType='Miracle',KitSettings={},BoatSettings={},Filter=kit.GetTargetFilter()}
+ local s={Character=player.Character,Done={},Attempted={},Failures=0,BoatType=api.PreferredBoat,KitSettings={},BoatSettings={},Filter=kit.GetTargetFilter()}
  for _,name in ipairs({'AutoServerHop','ResumeAfterHop','SafeZoneCheck'})do s.KitSettings[name]=kit.Settings[name]end
  for _,name in ipairs({'BoatType','Mode','Target','MaxPassengers','TargetFilter','StrictBoatType'})do s.BoatSettings[name]=boat[name]end
  session=s;api.Active=true;api.Extractions=0

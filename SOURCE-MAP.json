@@ -200,7 +200,7 @@
   "boat_workflow": {
     "reference": "User-supplied Downloads/message.txt",
     "referenceSHA256": "8e43af8424b945e00fd6211d3772206aa66ac934fef83267f48f1618ed0d6cf3",
-    "moduleSha256": "218c42e5c3f99275921b8a82de4560036dab7d7d6c44608ec348f185c9cffd45",
+    "moduleSha256": "b60c490c6262bb017c2eb03fb4a3116290988abed05951755c1410795494e20e",
     "adaptation": "Native BuyBoat command IDs, piloted boat selection, passenger-seat alignment and confirmed attachment; finite zone exit and observed movement, cancellation/restoration. Original external UI, void coordinates and direct target writes excluded.",
     "dockReference": {
       "url": "https://github.com/black73634/BLACK-HUB/blob/main/README.md",
@@ -210,7 +210,7 @@
   },
   "kit_boat": {
     "path": "modules/pvp/kit_boat.lua",
-    "moduleSha256": "b5d55d7c6b2391bf350f95e2d9cb27a0e66a8f1caa1af1ed23e1322939046f16",
-    "behavior": "Explicit PvP test: original Kit outside-first hunting, Miracle preference with Dinghy fallback, one PvP-enabled passenger per native boat trip, 700-stud margin, protection-gated handoff and scoped failure cleanup."
+    "moduleSha256": "5638e74ee4426c7325125b7d02cf9a3029f59e095c335e1b1af5dea31a85d08a",
+    "behavior": "Integrated Kit tab: outside-first original combat, free Dinghy default, optional Miracle with fallback, one PvP-enabled passenger per 700-stud boat trip, ten-second exhaustion hop through original Kit resume flow. Separate boat panel is selected-player transport only."
   }
 }

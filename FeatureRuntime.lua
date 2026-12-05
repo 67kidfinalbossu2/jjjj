@@ -127,7 +127,8 @@ return function(runtime,window,config)
   local f,key=item.Feature,item.Key
   if f=='kit_boat'then
    local m=runtime:Load('modules/pvp/kit_boat.lua')
-   if key=='start'then
+   if key=='boat'then m.PreferredBoat=value
+   elseif key=='start'then
     local k=get('bounty');local b=runtime:Load('modules/pvp/boat_workflow.lua')
     if m.Active then m.Stop('Restart requested')end
     m.Configure(k,b);local ok,why=m.CanStart();assert(ok,why)
@@ -172,7 +173,7 @@ return function(runtime,window,config)
    elseif key=='start'or key=='auto'or key=='levi_test'then
     if key~='start'then window:ResolveControl('Boat route'):Set('Most populated safe zone');m.Mode='Most populated safe zone'end
     if key=='levi_test'then window:ResolveControl('Boat model'):Set('Beast Hunter');m.BoatType='Beast Hunter'end
-    m.Target=window:ResolveControl('Boat target'):Get()
+    m.Target=window:ResolveControl('Boat target'):Get();m.Mode='Selected player'
     local ok,why=m.CanStart();assert(ok,why)
     if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement()end
     m.Start();window:Notify('Boat workflow',m.Status)
@@ -341,7 +342,7 @@ return function(runtime,window,config)
     local data=game:GetService('Players').LocalPlayer:FindFirstChild('Data');local fruit=data and data:FindFirstChild('DevilFruit')
     assert(fruit and tostring(fruit.Value):lower():find('kitsune',1,true),'Auto Bounty currently requires Kitsune.')
    elseif value and f=='tiki'then local m=get(f);if m.CanStart then local ok,reason=m.CanStart();assert(ok,reason)end end
-   if value and(f=='bounty'or f=='tiki'or f=='dungeon')then stopOthers(f)end
+   if value and(f=='bounty'or f=='tiki'or f=='dungeon')then stopOthers(f=='bounty'and'kit_boat'or f)end
    if value and f=='dragon_pose' and modules.dragon then modules.dragon.SetEnabled(false);for _,c in ipairs(window.Controls)do if c.Options.FeatureOwner=='dragon'and c.Options.FeatureKey=='enabled'then c:Set(false,true)end end end
    if value and f=='dragon' and modules.dragon_pose then modules.dragon_pose.SetEnabled(false);if self.DragonList then self.DragonList:SetVisible(false)end;for _,c in ipairs(window.Controls)do if c.Options.FeatureOwner=='dragon_pose'and c.Options.FeatureKey=='enabled'then c:Set(false,true)end end end
    if f=='bounty'then
@@ -349,8 +350,17 @@ return function(runtime,window,config)
     if value then
      local fruit=game:GetService('Players').LocalPlayer:FindFirstChild('Data');fruit=fruit and fruit:FindFirstChild('DevilFruit')
      assert(fruit and tostring(fruit.Value):lower():find('kitsune',1,true),'Auto Bounty currently requires Kitsune.')
-     m.Start()
-    else m.Stop()end
+     local combo=runtime:Load('modules/pvp/kit_boat.lua');local boat=runtime:Load('modules/pvp/boat_workflow.lua')
+     if combo.Active then combo.Stop('Restart requested')end
+     combo.Configure(m,boat);combo.ServerHop=true
+     local boatControl=window:ResolveControl('Bounty boat');combo.PreferredBoat=boatControl and boatControl:Get()or'Dinghy'
+     combo.OnStatus=function(text)if not window.Destroyed then window:LogAutomation('bounty','INFO',text)end end
+     combo.OnStopped=function(text)
+      if movementOwner=='kit_boat'then movementOwner=nil end
+      if not window.Destroyed then local c=window:ResolveControl('Auto bounty');if c then c:Set(false,true)end;window:SyncFeatureState('Auto bounty',false);window:Notify('Bounty',text)end
+     end
+     combo.Start()
+    else local record=(runtime.Modules or{})['modules/pvp/kit_boat.lua'];if record and record.Value.Active then record.Value.Stop()end;m.Stop()end
    else enabled(f,value)end
    if f=='dragon_pose'then
     if value then posePanel()end

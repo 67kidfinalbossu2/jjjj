@@ -1,7 +1,7 @@
 -- Full Loader -> saved profile -> team menu -> spawn -> running bounty integration.
 local Runtime=require('./runtime');local fs,luau=require('@lune/fs'),require('@lune/luau')
 local sources={}
-for _,name in ipairs({'WinterSoul.lua','Monody.lua','MonodyCatalog.lua','MonodyRuntime.lua','ModuleInfo.lua','Scope.lua','Capture.lua','Startup.lua','FruitPreferences.lua','FeatureRuntime.lua','modules/ui/entrance.lua','modules/supplied/bounty.lua','modules/supplied/gravity_bounty.lua'})do sources[name]=fs.readFile(name)end
+for _,name in ipairs({'WinterSoul.lua','Monody.lua','MonodyCatalog.lua','MonodyRuntime.lua','ModuleInfo.lua','Scope.lua','Capture.lua','Startup.lua','FruitPreferences.lua','FeatureRuntime.lua','modules/ui/entrance.lua','modules/supplied/bounty.lua','modules/supplied/gravity_bounty.lua','modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua'})do sources[name]=fs.readFile(name)end
 local loader=fs.readFile('Loader.lua');local release=assert(loader:match('local release%s*=%s*"(%x+)"'))
 for _,kind in ipairs({'Kit','Gravity'})do
  local rt=Runtime.new();local e=rt.Env

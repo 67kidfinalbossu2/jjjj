@@ -96,7 +96,7 @@ hum.ChangeState=function(_,state)
  if state==e.Enum.HumanoidStateType.Jumping and hum.SeatPart then hum.SeatPart.Occupant=nil;hum.SeatPart=nil end
 end
 local b=rt:Run(fs.readFile('modules/pvp/boat_workflow.lua'))
-local combo=rt:Run(fs.readFile('modules/pvp/kit_boat.lua'));combo.Configure(m,b)
+local combo=rt:Run(fs.readFile('modules/pvp/kit_boat.lua'));combo.Configure(m,b);combo.PreferredBoat='Miracle'
 m.SetOption('AutoServerHop',true);m.SetOption('ResumeAfterHop',true)
 local function step(n)
  for _=1,n do e.advance(.05);rt.Services.RunService.Heartbeat:Fire(.05);rt.Services.RunService.Stepped:Fire(0,.05)end
@@ -158,5 +158,14 @@ gammaRoot.CFrame=e.CFrame.new(520,40,0);gamma:SetAttribute('PvpDisabled',false)
 local nativeStart=b.Start;b.Start=function()nativeStart();b.Stop('Injected pickup failure')end
 combo.Start();waitFor(function()return not combo.Active end,'Expected the consecutive-failure circuit breaker');b.Start=nativeStart
 assert(combo.Status:find('three consecutive',1,true)and not m.State.Running and not b.Active and m.GetTargetFilter()==nil)
+-- Integrated Kit starts without a dealer requirement and hops once after exhaustion.
+for _,who in ipairs({targets[1].Player,targets[2].Player,gamma})do who:SetAttribute('PvpDisabled',true)end
+combo.ServerHop=true;combo.PreferredBoat='Dinghy'
+local nativeHop=m.Hop;local hops=0;m.Hop=function()hops+=1;assert(m.State.Running and m.Settings.ResumeAfterHop and m.Settings.AutoServerHop)end
+local requestsAtEmpty=#requested;combo.Start();assert(combo.Phase=='Empty'and combo.Active)
+step(190);assert(hops==0 and #requested==requestsAtEmpty,'No target must not buy boats or hop early')
+step(20);assert(combo.Phase=='Hop'and hops==1 and #requested==requestsAtEmpty)
+step(20);assert(hops==1,'An in-progress hop must not be requested repeatedly')
+combo.Stop();m.Hop=nativeHop
 m.Destroy();e.Scope:Destroy()
 print('PASS real Kit + boat outside-first combat, geometry gate, Miracle-first/Dinghy fallback, single capture, 700-stud exit, protection wait, sequential pickup, PvP recheck and scoped cleanup')

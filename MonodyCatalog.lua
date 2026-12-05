@@ -22,7 +22,7 @@ local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
 local bounty={Id='AutoBounty',Name='Auto Bounty kit',Controls={
- toggle('Auto bounty','bounty','enabled'),toggle('Bounty Auto V3','bounty','AutoV3',true),toggle('Bounty Auto V4','bounty','AutoV4',true),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
+ choice('Bounty boat','kit_boat','boat',{'Dinghy','Miracle'}),toggle('Auto bounty','bounty','enabled'),toggle('Bounty Auto V3','bounty','AutoV3',true),toggle('Bounty Auto V4','bounty','AutoV4',true),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
  toggle('Bounty Kitsune sequence','bounty','KitOneShot'),choice('Join team','bounty','Team',{'Pirates','Marines'}),
  slider('Travel speed','bounty','TweenSpeed',185,50,700,10),slider('Approach speed','bounty','FarSpeed',185,50,700,5),slider('Close-range speed','bounty','NearSpeed',250,50,700,5),slider('Target range','bounty','MaxDist',30000,100,30000,100),slider('Minimum level','bounty','MinLevel',2000,1,2800),slider('Minimum bounty','bounty','MinBounty',2500000,0,30000000,100000),
  slider('Retreat health','bounty','RetreatAtHP',4000,100,15000,100),slider('Return health','bounty','ReturnAtHP',9000,200,15000,100),
@@ -167,9 +167,9 @@ table.insert(op.Controls,2,button('Show pose picker','dragon_pose','panel'))
 local passives=toggle('Auto V4','race_v4','enabled');passives.Section='Passives';tabs.PvP.Controls[#tabs.PvP.Controls+1]=passives
 local fury={toggle('Auto Dragon fury','dragon_fury','enabled'),slider('Fury travel speed','dragon_fury','speed',250,100,300,10),toggle('Fury fruit aura','dragon_fury','aura',true),button('Fury farming status','dragon_fury','status')}
 for _,entry in ipairs(fury)do entry.Section='NPC farming';tabs.PvP.Controls[#tabs.PvP.Controls+1]=entry end
-local boatWorkflow={choice('Boat model','boat_workflow','type',{'Dinghy','Sloop','Brigade','Grand Brigade','Miracle','Beast Hunter'}),choice('Boat route','boat_workflow','mode',{'Most populated safe zone','Selected player'}),button('Leviathan boat test','boat_workflow','levi_test'),button('Start boat run','boat_workflow','start'),button('Stop boat run','boat_workflow','stop'),button('Boat run status','boat_workflow','status')}
+local boatWorkflow={choice('Boat model','boat_workflow','type',{'Dinghy','Sloop','Brigade','Grand Brigade','Miracle','Beast Hunter'}),button('Start boat run','boat_workflow','start'),button('Stop boat run','boat_workflow','stop'),button('Boat run status','boat_workflow','status')}
 for _,entry in ipairs(boatWorkflow)do entry.Section='Boat contact';tabs.PvP.Controls[#tabs.PvP.Controls+1]=entry end
-for _,entry in ipairs({button('Start Kit bounty + boat','kit_boat','start'),button('Stop Kit bounty + boat','kit_boat','stop'),button('Kit bounty + boat status','kit_boat','status')})do entry.Section='Kit bounty + boat';tabs.PvP.Controls[#tabs.PvP.Controls+1]=entry end
+
 local boatClean={};for _,entry in ipairs(tabs.PvP.Controls)do if entry.Feature~='boat_push'or entry.Key=='target'then boatClean[#boatClean+1]=entry end end;tabs.PvP.Controls=boatClean
 for _,entry in ipairs(tabs.PvP.Controls)do
  if entry.Section=='NPCs'then entry.Section='NPC farming'

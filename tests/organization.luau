@@ -5,7 +5,8 @@ assert(table.concat(ids,',')=='Home,OpStuff,Aimbot,Soru,Esp,PvP,AutoBounty,AutoB
 assert(byId.Players.Name=='Player List'and byId.Dungeon.Name=='Dungeons')
 assert(#byId.Fruits.Controls==3 and byId.Fruits.Controls[1].Feature=='fruit_original')
 local boatActions={};for _,c in ipairs(byId.PvP.Controls)do boatActions[c.Name]=true end
-assert(not boatActions['Find and extract players']and boatActions['Start boat run']and boatActions['Leviathan boat test']and boatActions['Start Kit bounty + boat'])
+assert(not boatActions['Find and extract players']and boatActions['Start boat run']and not boatActions['Leviathan boat test']and not boatActions['Start Kit bounty + boat'])
+local bountyBoat;for _,c in ipairs(byId.AutoBounty.Controls)do if c.Name=='Bounty boat'then bountyBoat=c end end;assert(bountyBoat and bountyBoat.Options[1]=='Dinghy')
 for _,tab in ipairs(catalog)do for _,control in ipairs(tab.Controls)do
  assert(control.Feature~='fruit_visuals'and control.Key~='equip'and control.Key~='eat')
  if control.Name=='Custom Sky'or control.Name=='Sky Preset'or control.Name=='Buddha rainbow'or control.Name=='Delete Ghost Ship'then assert(tab.Id=='Visuals')end

@@ -322,6 +322,10 @@ local function step(op,dt)
    if not op.Before[model]and seat and not seat.Occupant and normalized(model.Name)==normalized(op.RequestedType)and(not who or belongs(who))and(seat.Position-root.Position).Magnitude<400 then boat=model;break end
   end end
   if boat then prepareBoat(op,boat)end
+  if not boat then
+   local response=tostring(op.PurchaseResult):lower()
+   assert(op.PurchaseResult~=false and not(response:find('not owned',1,true)or response:find('robux',1,true)or response:find('gamepass',1,true)or response:find('not enough',1,true)),'Boat purchase declined: '..tostring(op.PurchaseResult))
+  end
   if not boat and type(op.PurchaseResult)=='string'then status('Waiting for '..op.RequestedType..': '..op.PurchaseResult)end
  elseif op.Phase=='Board'then
   assert(op.Boat.Parent and op.Driver.Parent,'Boat disappeared.')
@@ -413,9 +417,14 @@ local function step(op,dt)
   op.Hull.AssemblyLinearVelocity=Vector3.zero;op.Hull.AssemblyAngularVelocity=Vector3.zero
  end
 end
-function api.CanStart()
+function api.CanStart(ignoreTarget)
  local _,hum,root=body(player);if not root or not hum then return false,'Wait for your character.'end
  if purchasePending then return false,'A boat purchase is still pending.'end
+ if not ignoreTarget and api.Mode=='Selected player'then
+  local target;for _,who in ipairs(players:GetPlayers())do if who.Name==api.Target then target=who;break end end
+  local _,_,r=body(target)
+  if not target or not r or not eligible(target)or not zoneAt(r.Position)then return false,'Choose a living PvP-enabled player inside a safe zone.'end
+ end
  if not ownedBoat()and not dealer()and not docks[seas[game.PlaceId]]then return false,'Select a team in a supported Blox Fruits sea first.'end
  return true
 end

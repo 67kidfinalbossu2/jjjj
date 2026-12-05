@@ -60,7 +60,7 @@ e.tick=function()return 1700000000+e.os.clock()end
 local queued={};e.queueonteleport=function(source)queued[#queued+1]=source end
 local Soul=rt:Run(fs.readFile('WinterSoul.lua'));local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'))
 local sources={}
-for _,path in ipairs({'FeatureRuntime.lua','modules/supplied/gravity_bounty.lua','modules/supplied/bounty.lua'})do sources[path]=fs.readFile(path)end
+for _,path in ipairs({'FeatureRuntime.lua','modules/supplied/gravity_bounty.lua','modules/supplied/bounty.lua','modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua'})do sources[path]=fs.readFile(path)end
 local bridge;local w=rt:Run(fs.readFile('Monody.lua'))(Soul,{},catalog,function(window)
  bridge=rt:Run(fs.readFile('MonodyRuntime.lua'))(window,{Folder='.',Read=function(path)return sources[path:gsub('^%./','')]or error('Uncached fixture source: '..path)end,BaseEnvironment=e,Scope=rt:Run(fs.readFile('Scope.lua')),Capture=rt:Run(fs.readFile('Capture.lua')),ModuleInfo=rt:Run(fs.readFile('ModuleInfo.lua')),Compile=function(source,name,env)local merged=table.clone(e);for k,v in pairs(env)do merged[k]=v end;return luau.load(source,{debugName=name,environment=merged})end})
  return bridge
