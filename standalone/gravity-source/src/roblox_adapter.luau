@@ -40,6 +40,42 @@ function Adapter.new(services, settings, Transport, Hop)
     return self
 end
 
+function Adapter:TeamReady()
+    local team=self.Player.Team
+    return team~=nil and team.Name==self.Settings.Team
+end
+function Adapter:GravityTool()
+    for _,tool in self:Tools()do if normalized(tool.Name):find('gravity',1,true)then return tool end end
+end
+function Adapter:OwnsGravity()
+    if self:GravityTool()then return true end
+    local data=self.Player:FindFirstChild('Data');local fruit=data and data:FindFirstChild('DevilFruit')
+    return fruit and normalized(tostring(fruit.Value)):find('gravity',1,true)~=nil or false
+end
+function Adapter:RequestTeam()
+    if self:TeamReady()then return true end
+    if not self.Alive or self.TeamPending or os.clock()<(self.NextTeamAttempt or 0)then return false end
+    local folder=self.S.ReplicatedStorage:FindFirstChild('Remotes');local remote=folder and folder:FindFirstChild('CommF_')
+    if not remote then return false end
+    self.NextTeamAttempt=os.clock()+2;self.TeamPending=true
+    local team=self.Settings.Team
+    task.spawn(function()
+        if not self.Alive then self.TeamPending=false;return end
+        local ok,why=pcall(remote.InvokeServer,remote,'SetTeam',team)
+        self.TeamPending=false
+        if self.Alive then self.TeamError=not ok and tostring(why)or nil end
+    end)
+    return false
+end
+function Adapter:CanPrepareStart()
+    local _,root,hum=self:Character()
+    if self.Player.Team and root and hum and hum.Health>0 and not self:OwnsGravity()then return false,'Gravity tool unavailable'end
+    if not self:TeamReady()or not root or not hum or hum.Health<=0 then return true end
+    if self:GravityTool()then return self:PrepareGravity()end
+    if self:OwnsGravity()then return true end
+    return false,'Gravity tool unavailable'
+end
+
 function Adapter:PrepareGravity()
     self.PrepareVersion=(self.PrepareVersion or 0)+1;local version=self.PrepareVersion
     local char,_,hum=self:Character();local gravity

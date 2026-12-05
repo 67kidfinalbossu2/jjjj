@@ -1,4 +1,4 @@
--- Darling Gravity Bounty v0.3.0.
+-- Darling Gravity Bounty v0.3.1.
 -- Native Gravity protocol adapted from the user-supplied RJR source.
 
 local createKitScope=(function()
@@ -333,6 +333,7 @@ if tv and tostring(tv.Value) ~= "" then return tostring(tv.Value) end
 return nil
 end
 local function ensureTeam()
+if driver and driver.EnsureTeam then driver.EnsureTeam();return end
 local cur = getCurrentTeam()
 if cur == Settings.Team then return end
 pcall(function()
@@ -877,9 +878,12 @@ pcall(function()VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game
 end
 end
 tryInstinct=function()
+if driver and driver.BlockSkills and driver.BlockSkills()then return false end
 if not STATE.Running or not Settings.AutoInstinct then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
-if not hum or hum.Health<=0 or char:FindFirstChild('KenDisabled')then return false end
+if not hum or hum.Health<=0 then return false end
+local disabled=char:FindFirstChild('KenDisabled')
+if char:GetAttribute('KenDisabled')==true or(disabled and(not disabled:IsA('BoolValue')or disabled.Value==true))then return false end
 local manager=observationManager()
 if observationActive(manager,char)then return true end
 if tick()-kenAttempt<2 then return false end
@@ -1966,7 +1970,7 @@ end
 local function makeSettings()
 -- All distances are studs. Gravity uses the subsequently supplied RJR protocol.
 return {
-    Version = '0.3.0',
+    Version = '0.3.1',
     TweenDistance = 600, TweenSpeed = 185, MaxHorizontal = 30000,
     AttackRange = 60, ApproachDistance = 14,
     EquipDelay = 0.08, SettleTime = 0.25,
@@ -1982,7 +1986,7 @@ return {
     HopMinPlayers = 1, HopMaxPlayers = 12, HopMaxAttempts = 10,
     IdleMinHeight = 650, IdleRiseDistance = 100, HopAscentSpeed = 200,
     Aimbot = true, CameraAim = true, Prediction = 0.08,
-    AutoBuso = true, AutoPvP = true, AutoV4 = true,
+    Team = 'Pirates', AutoKen = true, AutoBuso = true, AutoPvP = true, AutoV4 = true,
     Categories = {Sword = true, Gun = true, Melee = true, Fruit = true},
     Skills = {Sword = {'Z', 'X'}, Gun = {'Z', 'X'}, Melee = {'Z', 'X', 'C'}, Fruit = {'Z', 'X', 'C'}},
 }
@@ -2876,6 +2880,42 @@ function Adapter.new(services, settings, Transport, Hop)
     return self
 end
 
+function Adapter:TeamReady()
+    local team=self.Player.Team
+    return team~=nil and team.Name==self.Settings.Team
+end
+function Adapter:GravityTool()
+    for _,tool in self:Tools()do if normalized(tool.Name):find('gravity',1,true)then return tool end end
+end
+function Adapter:OwnsGravity()
+    if self:GravityTool()then return true end
+    local data=self.Player:FindFirstChild('Data');local fruit=data and data:FindFirstChild('DevilFruit')
+    return fruit and normalized(tostring(fruit.Value)):find('gravity',1,true)~=nil or false
+end
+function Adapter:RequestTeam()
+    if self:TeamReady()then return true end
+    if not self.Alive or self.TeamPending or os.clock()<(self.NextTeamAttempt or 0)then return false end
+    local folder=self.S.ReplicatedStorage:FindFirstChild('Remotes');local remote=folder and folder:FindFirstChild('CommF_')
+    if not remote then return false end
+    self.NextTeamAttempt=os.clock()+2;self.TeamPending=true
+    local team=self.Settings.Team
+    task.spawn(function()
+        if not self.Alive then self.TeamPending=false;return end
+        local ok,why=pcall(remote.InvokeServer,remote,'SetTeam',team)
+        self.TeamPending=false
+        if self.Alive then self.TeamError=not ok and tostring(why)or nil end
+    end)
+    return false
+end
+function Adapter:CanPrepareStart()
+    local _,root,hum=self:Character()
+    if self.Player.Team and root and hum and hum.Health>0 and not self:OwnsGravity()then return false,'Gravity tool unavailable'end
+    if not self:TeamReady()or not root or not hum or hum.Health<=0 then return true end
+    if self:GravityTool()then return self:PrepareGravity()end
+    if self:OwnsGravity()then return true end
+    return false,'Gravity tool unavailable'
+end
+
 function Adapter:PrepareGravity()
     self.PrepareVersion=(self.PrepareVersion or 0)+1;local version=self.PrepareVersion
     local char,_,hum=self:Character();local gravity
@@ -3367,7 +3407,7 @@ return function(services, engine, adapter, settings, changed)
     local log=text(main,'Log','',10,color.Muted)
     local start=button(main,'Start',function()
         adapter:CancelHop()
-        if engine.Running then engine:Stop()else engine:Start()end
+        if engine.Running or engine.StartPending then engine:Stop()else engine:Start()end
     end,true)
     local skip=button(main,'Skip target',function()engine:Skip()end)
     local hop=button(main,'Hop server',function()engine:RequestHop()end)
@@ -3376,7 +3416,7 @@ return function(services, engine, adapter, settings, changed)
     local options=make('ScrollingFrame',{Name='Settings',BackgroundColor3=color.Bg,ScrollBarThickness=3,
         ScrollingDirection=Enum.ScrollingDirection.Y,CanvasSize=UDim2.new(),Visible=false},main)
     local fields={};local rowY=4
-    local function field(label,read,write,numeric)
+    local function field(label,read,write,numeric,choices)
         local row=make('Frame',{Name=label,BackgroundColor3=color.Card},options);round(row,11)
         local caption=text(row,'Caption',label,12)
         local control
@@ -3388,17 +3428,21 @@ return function(services, engine, adapter, settings, changed)
                 if number then write(number);changed()end
                 control.Text=tostring(read())
             end)
+        elseif choices then
+            control=button(row,read(),function()local index=table.find(choices,read())or 1;write(choices[index%#choices+1]);control.Text=read();changed()end)
         else
             control=button(row,read()and'On'or'Off',function()write(not read());control.Text=read()and'On'or'Off';changed()end)
         end
         round(control,9)
         fields[#fields+1]={Row=row,Caption=caption,Control=control,Y=rowY};rowY+=54
     end
+    field('Join team',function()return settings.Team end,function(v)settings.Team=v end,false,{'Pirates','Marines'})
     field('Tween speed',function()return settings.TweenSpeed end,function(v)settings.TweenSpeed=math.clamp(v,50,1000)end,true)
     field('Minimum bounty',function()return settings.MinBounty end,function(v)settings.MinBounty=math.clamp(v,0,30000000)end,true)
     field('Minimum level',function()return settings.MinLevel end,function(v)settings.MinLevel=math.clamp(math.floor(v),0,10000)end,true)
     field('Camera aim',function()return settings.CameraAim end,function(v)settings.CameraAim=v end)
     field('Aimbot',function()return settings.Aimbot end,function(v)settings.Aimbot=v end)
+    field('Auto Ken',function()return settings.AutoKen end,function(v)settings.AutoKen=v end)
     field('Auto Buso',function()return settings.AutoBuso end,function(v)settings.AutoBuso=v end)
     field('Auto V4',function()return settings.AutoV4 end,function(v)settings.AutoV4=v end)
     field('Auto enable PvP',function()return settings.AutoPvP end,function(v)settings.AutoPvP=v end)
@@ -3487,7 +3531,7 @@ return function(services, engine, adapter, settings, changed)
         set(gained,'+'..number(stats.Earned));set(net,'Net '..number(stats.Earned-stats.Lost)..' · Lost '..number(stats.Lost))
         local seconds=math.floor(stats.Seconds)
         set(runtime,string.format('%02d:%02d:%02d',seconds//3600,seconds//60%60,seconds%60))
-        set(total,'Total '..number(stats.Total));set(start,engine.Running and'Pause'or'Start')
+        set(total,'Total '..number(stats.Total));set(start,(engine.Running or engine.StartPending)and'Pause'or'Start')
         set(targetName,t and t.Name or'Searching');set(username,t and('@'..t.Username)or'No target selected')
         set(distance,'Distance '..(t and number(t.Distance)..' studs'or'—'))
         set(health,'Health '..(t and math.floor(t.Health/math.max(t.MaxHealth,1)*100)..'%'or'—'))
@@ -3530,6 +3574,7 @@ return function(app)
     local original={Start=engine.Start,Stop=engine.Stop,Skip=engine.Skip,Hop=engine.RequestHop}
     local scope=createKitScope.new()
     local kit,pendingHop,suspended
+    local startVersion=0
     local driver={Scope=scope,Globals={}}
     driver.Validate=function(who,maxDistance)
         local t=adapter:Target(who)
@@ -3538,7 +3583,12 @@ return function(app)
         local delta=t.Position-root.Position;local horizontal=Vector3.new(delta.X,0,delta.Z).Magnitude
         return horizontal<=math.min(c.MaxHorizontal,maxDistance or c.MaxHorizontal),horizontal,t.Token,t.Root
     end
-    driver.BlockSkills=function()return engine.Transfer~=nil end
+    driver.EnsureTeam=function()if engine.Running or engine.StartPending then adapter:RequestTeam()end end
+    driver.BlockSkills=function()
+        if engine.Transfer then return true end
+        local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
+        return flight~=nil and flight.Value==true
+    end
     driver.QueueResume=function()if engine.Running then adapter.QueueResume()end;return true end
     driver.DeferHop=function()
         if engine.Transfer then pendingHop=true;return true end
@@ -3599,8 +3649,8 @@ return function(app)
     kit=createKitBounty(driver)
     local function sync()
         local settings=kit.Settings
-        settings.Team=adapter.Player.Team and adapter.Player.Team.Name or'Pirates'
-        settings.AutoBuso=false;settings.AutoInstinct=false;settings.AutoV4=c.AutoV4==true
+        settings.Team=c.Team
+        settings.AutoBuso=false;settings.AutoInstinct=c.AutoKen==true;settings.AutoV4=c.AutoV4==true
         settings.FruitM1Enabled=false;settings.MeleeEnabled=false;settings.MeleeLock=false;settings.KitOneShot=false
         settings.LowEffects=false;settings.GraphicsFlags=false
         settings.TweenSpeed=c.TweenSpeed;settings.MaxDist=c.MaxHorizontal
@@ -3624,13 +3674,44 @@ return function(app)
         kit.TweenTo(goal)
     end
     adapter.NativeCleanup=kit.CleanupMovement
-    engine.Start=function(self)
-        local ok,why=adapter:PrepareGravity();assert(ok,why)
-        sync();adapter.Defeated={};original.Start(self)
+    local function begin(self,version)
+        local ok,why=adapter:PrepareGravity()
+        if version~=startVersion or not adapter.Alive then return false end
+        assert(ok,why)
+        self.StartPending=nil;sync();adapter.Defeated={};original.Start(self)
         local started,reason=pcall(kit.Start)
         if not started then pcall(kit.Stop);original.Stop(self);error(reason,0)end
+        return true
+    end
+    engine.Start=function(self)
+        if self.Running or self.StartPending then return end
+        startVersion+=1;local version=startVersion
+        local _,root,hum=adapter:Character()
+        if adapter:TeamReady()and root and hum and hum.Health>0 and adapter:GravityTool()then begin(self,version);return end
+        self.StartPending=true
+        self:SetPhase('JoiningTeam','Selecting '..c.Team..' before checking Gravity')
+        task.spawn(function()
+            local ok,why=pcall(function()
+                local deadline=os.clock()+20
+                while adapter.Alive and version==startVersion do
+                    adapter:RequestTeam()
+                    local char,part,h=adapter:Character()
+                    if not adapter:TeamReady()then self:SetPhase('JoiningTeam','Selecting '..c.Team)
+                    elseif not char or not part or not h or h.Health<=0 then self:SetPhase('WaitingCharacter','Waiting for the selected team to spawn')
+                    elseif adapter:GravityTool()then begin(self,version);return
+                    else self:SetPhase('WaitingGravity','Waiting for Gravity to appear in the backpack')end
+                    if os.clock()>=deadline then error(adapter.TeamError or self.Status..' · start timed out',0)end
+                    task.wait(.1)
+                end
+            end)
+            if not ok and adapter.Alive and version==startVersion then
+                self.StartPending=nil;pcall(kit.Stop);original.Stop(self)
+                self:SetPhase('Paused',tostring(why));self:Log(self.Status)
+            end
+        end)
     end
     engine.Stop=function(self)
+        startVersion+=1;self.StartPending=nil
         pendingHop=nil;kit.Stop();original.Stop(self)
     end
     engine.Skip=function(self,reason)
@@ -3639,10 +3720,15 @@ return function(app)
     engine.RequestHop=function()
         if engine.Transfer then pendingHop=true else kit.Hop()end
     end
-    engine.OnSettingsChanged=function()local before=kit.Settings.AutoV4;sync();if before~=c.AutoV4 then kit.SetOption('AutoV4',c.AutoV4)end;if c.ResumeAfterHop==false then adapter.ClearResumeIntent()end end
+    engine.OnSettingsChanged=function()
+        local v4,ken=kit.Settings.AutoV4,kit.Settings.AutoInstinct;sync()
+        if v4~=c.AutoV4 then kit.SetOption('AutoV4',c.AutoV4)end
+        if ken~=c.AutoKen then kit.SetOption('AutoInstinct',c.AutoKen)end
+        if c.ResumeAfterHop==false then adapter.ClearResumeIntent()end
+    end
     app.KitLifecycle=kit
     local setOption=app.SetOption
-    app.SetOption=function(key,value)setOption(key,value);sync();if key=='AutoV4'then kit.SetOption('AutoV4',value)end end
+    app.SetOption=function(key,value)setOption(key,value);sync();if key=='AutoV4'then kit.SetOption('AutoV4',value)elseif key=='AutoKen'then kit.SetOption('AutoInstinct',value)elseif key=='Team'then adapter.NextTeamAttempt=0;adapter:RequestTeam()end end
     local selectPlayer=app.SelectPlayer
     app.SelectPlayer=function(name)
         selectPlayer(name)
@@ -3650,7 +3736,7 @@ return function(app)
         kit.State.ManualTarget=who~=adapter.Player and who or nil
         kit.State.Target=nil;kit.State.LastTargetAt=-math.huge
     end
-    return {Destroy=function()pendingHop=nil;kit.Destroy();scope:Destroy()end}
+    return {Destroy=function()startVersion+=1;engine.StartPending=nil;pendingHop=nil;kit.Destroy();scope:Destroy()end}
 end
 
 end)()
@@ -3668,7 +3754,8 @@ local function apply(config)
         local v=config[key]
         if type(v)=='number'and v==v then settings[key]=math.clamp(v,range[1],range[2])end
     end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoV4','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV4','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
+    if config.Team=='Pirates'or config.Team=='Marines'then settings.Team=config.Team end
     if type(config.Categories)=='table'then
         for key in pairs(settings.Categories)do if type(config.Categories[key])=='boolean'then settings.Categories[key]=config.Categories[key]end end
     end
@@ -3690,9 +3777,9 @@ local ui = options.UI and options.UI(services,engine,adapter,settings,changed)or
 local app={Engine=engine,Adapter=adapter,UI=ui,Settings=settings,Stats=stats}
 local resumeFile='Darling-Gravity-Bounty-Resume-'..adapter.Player.UserId..'.json'
 local function savedSettings()
-    local saved={Categories=table.clone(settings.Categories),Schema=2}
+    local saved={Categories=table.clone(settings.Categories),Schema=3,Team=settings.Team}
     for key in pairs(ranges)do saved[key]=settings[key]end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoV4','ResumeAfterHop'}do saved[key]=settings[key]end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV4','ResumeAfterHop'}do saved[key]=settings[key]end
     return saved
 end
 adapter.ShouldHop=function()
@@ -3747,7 +3834,7 @@ function app.SelectPlayer(name)
     engine.PreferredTarget=player and player~=adapter.Player and player.UserId or nil
     if engine.PreferredTarget then engine.Skipped[engine.PreferredTarget]=nil end
 end
-function app.GetStatus()return {Running=engine.Running,Phase=engine.Phase,Status=engine.Status,Target=engine.Snapshot and engine.Snapshot.Target,
+function app.GetStatus()return {Running=engine.Running or engine.StartPending==true,Pending=engine.StartPending==true,Phase=engine.Phase,Status=engine.Status,Target=engine.Snapshot and engine.Snapshot.Target,
     Earned=stats.Earned,Lost=stats.Lost,Net=stats.Earned-stats.Lost,Seconds=stats.Seconds,Hop=app.KitLifecycle and app.KitLifecycle.State.HopStatus or adapter.HopStatus,V4=app.KitLifecycle and app.KitLifecycle.State.V4Status,Transfers=engine.Transfers,Requests=engine.Requests}end
 function app.GetLogs()
     local entries={}
@@ -3785,8 +3872,9 @@ heartbeat=services.RunService.Heartbeat:Connect(function(dt)
     stats.Seconds=now-started
     if adapter.HopStatus and adapter.HopStatus~=lastHopStatus then engine:Log('Hop: '..adapter.HopStatus)end
     lastHopStatus=adapter.HopStatus
-    if engine.Running~=lastRunning then
-        lastRunning=engine.Running
+    local requested=engine.Running or engine.StartPending==true
+    if requested~=lastRunning then
+        lastRunning=requested
         if app.OnStateChanged then app.OnStateChanged(lastRunning)end
     end
     local bounty=adapter:Bounty()

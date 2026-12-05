@@ -4,6 +4,7 @@ return function(app)
     local original={Start=engine.Start,Stop=engine.Stop,Skip=engine.Skip,Hop=engine.RequestHop}
     local scope=createKitScope.new()
     local kit,pendingHop,suspended
+    local startVersion=0
     local driver={Scope=scope,Globals={}}
     driver.Validate=function(who,maxDistance)
         local t=adapter:Target(who)
@@ -12,7 +13,12 @@ return function(app)
         local delta=t.Position-root.Position;local horizontal=Vector3.new(delta.X,0,delta.Z).Magnitude
         return horizontal<=math.min(c.MaxHorizontal,maxDistance or c.MaxHorizontal),horizontal,t.Token,t.Root
     end
-    driver.BlockSkills=function()return engine.Transfer~=nil end
+    driver.EnsureTeam=function()if engine.Running or engine.StartPending then adapter:RequestTeam()end end
+    driver.BlockSkills=function()
+        if engine.Transfer then return true end
+        local gravity=adapter:GravityTool();local flight=gravity and gravity:FindFirstChild('InFlight')
+        return flight~=nil and flight.Value==true
+    end
     driver.QueueResume=function()if engine.Running then adapter.QueueResume()end;return true end
     driver.DeferHop=function()
         if engine.Transfer then pendingHop=true;return true end
@@ -73,8 +79,8 @@ return function(app)
     kit=createKitBounty(driver)
     local function sync()
         local settings=kit.Settings
-        settings.Team=adapter.Player.Team and adapter.Player.Team.Name or'Pirates'
-        settings.AutoBuso=false;settings.AutoInstinct=false;settings.AutoV4=c.AutoV4==true
+        settings.Team=c.Team
+        settings.AutoBuso=false;settings.AutoInstinct=c.AutoKen==true;settings.AutoV4=c.AutoV4==true
         settings.FruitM1Enabled=false;settings.MeleeEnabled=false;settings.MeleeLock=false;settings.KitOneShot=false
         settings.LowEffects=false;settings.GraphicsFlags=false
         settings.TweenSpeed=c.TweenSpeed;settings.MaxDist=c.MaxHorizontal
@@ -98,13 +104,44 @@ return function(app)
         kit.TweenTo(goal)
     end
     adapter.NativeCleanup=kit.CleanupMovement
-    engine.Start=function(self)
-        local ok,why=adapter:PrepareGravity();assert(ok,why)
-        sync();adapter.Defeated={};original.Start(self)
+    local function begin(self,version)
+        local ok,why=adapter:PrepareGravity()
+        if version~=startVersion or not adapter.Alive then return false end
+        assert(ok,why)
+        self.StartPending=nil;sync();adapter.Defeated={};original.Start(self)
         local started,reason=pcall(kit.Start)
         if not started then pcall(kit.Stop);original.Stop(self);error(reason,0)end
+        return true
+    end
+    engine.Start=function(self)
+        if self.Running or self.StartPending then return end
+        startVersion+=1;local version=startVersion
+        local _,root,hum=adapter:Character()
+        if adapter:TeamReady()and root and hum and hum.Health>0 and adapter:GravityTool()then begin(self,version);return end
+        self.StartPending=true
+        self:SetPhase('JoiningTeam','Selecting '..c.Team..' before checking Gravity')
+        task.spawn(function()
+            local ok,why=pcall(function()
+                local deadline=os.clock()+20
+                while adapter.Alive and version==startVersion do
+                    adapter:RequestTeam()
+                    local char,part,h=adapter:Character()
+                    if not adapter:TeamReady()then self:SetPhase('JoiningTeam','Selecting '..c.Team)
+                    elseif not char or not part or not h or h.Health<=0 then self:SetPhase('WaitingCharacter','Waiting for the selected team to spawn')
+                    elseif adapter:GravityTool()then begin(self,version);return
+                    else self:SetPhase('WaitingGravity','Waiting for Gravity to appear in the backpack')end
+                    if os.clock()>=deadline then error(adapter.TeamError or self.Status..' · start timed out',0)end
+                    task.wait(.1)
+                end
+            end)
+            if not ok and adapter.Alive and version==startVersion then
+                self.StartPending=nil;pcall(kit.Stop);original.Stop(self)
+                self:SetPhase('Paused',tostring(why));self:Log(self.Status)
+            end
+        end)
     end
     engine.Stop=function(self)
+        startVersion+=1;self.StartPending=nil
         pendingHop=nil;kit.Stop();original.Stop(self)
     end
     engine.Skip=function(self,reason)
@@ -113,10 +150,15 @@ return function(app)
     engine.RequestHop=function()
         if engine.Transfer then pendingHop=true else kit.Hop()end
     end
-    engine.OnSettingsChanged=function()local before=kit.Settings.AutoV4;sync();if before~=c.AutoV4 then kit.SetOption('AutoV4',c.AutoV4)end;if c.ResumeAfterHop==false then adapter.ClearResumeIntent()end end
+    engine.OnSettingsChanged=function()
+        local v4,ken=kit.Settings.AutoV4,kit.Settings.AutoInstinct;sync()
+        if v4~=c.AutoV4 then kit.SetOption('AutoV4',c.AutoV4)end
+        if ken~=c.AutoKen then kit.SetOption('AutoInstinct',c.AutoKen)end
+        if c.ResumeAfterHop==false then adapter.ClearResumeIntent()end
+    end
     app.KitLifecycle=kit
     local setOption=app.SetOption
-    app.SetOption=function(key,value)setOption(key,value);sync();if key=='AutoV4'then kit.SetOption('AutoV4',value)end end
+    app.SetOption=function(key,value)setOption(key,value);sync();if key=='AutoV4'then kit.SetOption('AutoV4',value)elseif key=='AutoKen'then kit.SetOption('AutoInstinct',value)elseif key=='Team'then adapter.NextTeamAttempt=0;adapter:RequestTeam()end end
     local selectPlayer=app.SelectPlayer
     app.SelectPlayer=function(name)
         selectPlayer(name)
@@ -124,5 +166,5 @@ return function(app)
         kit.State.ManualTarget=who~=adapter.Player and who or nil
         kit.State.Target=nil;kit.State.LastTargetAt=-math.huge
     end
-    return {Destroy=function()pendingHop=nil;kit.Destroy();scope:Destroy()end}
+    return {Destroy=function()startVersion+=1;engine.StartPending=nil;pendingHop=nil;kit.Destroy();scope:Destroy()end}
 end

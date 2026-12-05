@@ -1,6 +1,6 @@
 -- All distances are studs. Gravity uses the subsequently supplied RJR protocol.
 return {
-    Version = '0.3.0',
+    Version = '0.3.1',
     TweenDistance = 600, TweenSpeed = 185, MaxHorizontal = 30000,
     AttackRange = 60, ApproachDistance = 14,
     EquipDelay = 0.08, SettleTime = 0.25,
@@ -16,7 +16,7 @@ return {
     HopMinPlayers = 1, HopMaxPlayers = 12, HopMaxAttempts = 10,
     IdleMinHeight = 650, IdleRiseDistance = 100, HopAscentSpeed = 200,
     Aimbot = true, CameraAim = true, Prediction = 0.08,
-    AutoBuso = true, AutoPvP = true, AutoV4 = true,
+    Team = 'Pirates', AutoKen = true, AutoBuso = true, AutoPvP = true, AutoV4 = true,
     Categories = {Sword = true, Gun = true, Melee = true, Fruit = true},
     Skills = {Sword = {'Z', 'X'}, Gun = {'Z', 'X'}, Melee = {'Z', 'X', 'C'}, Fruit = {'Z', 'X', 'C'}},
 }

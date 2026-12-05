@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[1]
 OUT = REPO/'standalone'
 OUT.mkdir(parents=True,exist_ok=True)
-parts=['-- Darling Gravity Bounty v0.3.0.\n-- Native Gravity protocol adapted from the user-supplied RJR source.\n']
+parts=['-- Darling Gravity Bounty v0.3.1.\n-- Native Gravity protocol adapted from the user-supplied RJR source.\n']
 for file, name in [('settings','makeSettings'),('native_gravity','NativeGravity'),('prepare_gravity','prepareGravity'),('controller','Controller'),('mouse_bridge','createMouseBridge'),('server_hop','ServerHop'),('roblox_adapter','Adapter'),('ui','createUI'),('kit_lifecycle','createKitLifecycle'),('app','createApp')]:
     source=(ROOT/'src'/f'{file}.luau').read_text()
     if file=='settings':
@@ -38,12 +38,12 @@ for _,name in {'Players','RunService','ReplicatedStorage','VirtualInputManager',
 local app=createApp(services,{Persistent=false,Winter=true,KitLifecycle=true})
 app.Config=app.Settings
 function app.CanStart()
- return app.Adapter:PrepareGravity()
+ return app.Adapter:CanPrepareStart()
 end
 function app.SetEnabled(value)
  if value then local ok,why=app.CanStart();assert(ok,why);app.Start()else app.Stop()end
 end
-function app.IsEnabled()return app.Engine.Running end
+function app.IsEnabled()return app.Engine.Running or app.Engine.StartPending==true end
 function app.AttachControl(control,changed)
  app.OnStateChanged=function(value)
   if control and control:Get()~=value then control:Set(value,true)end

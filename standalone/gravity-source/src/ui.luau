@@ -71,7 +71,7 @@ return function(services, engine, adapter, settings, changed)
     local log=text(main,'Log','',10,color.Muted)
     local start=button(main,'Start',function()
         adapter:CancelHop()
-        if engine.Running then engine:Stop()else engine:Start()end
+        if engine.Running or engine.StartPending then engine:Stop()else engine:Start()end
     end,true)
     local skip=button(main,'Skip target',function()engine:Skip()end)
     local hop=button(main,'Hop server',function()engine:RequestHop()end)
@@ -80,7 +80,7 @@ return function(services, engine, adapter, settings, changed)
     local options=make('ScrollingFrame',{Name='Settings',BackgroundColor3=color.Bg,ScrollBarThickness=3,
         ScrollingDirection=Enum.ScrollingDirection.Y,CanvasSize=UDim2.new(),Visible=false},main)
     local fields={};local rowY=4
-    local function field(label,read,write,numeric)
+    local function field(label,read,write,numeric,choices)
         local row=make('Frame',{Name=label,BackgroundColor3=color.Card},options);round(row,11)
         local caption=text(row,'Caption',label,12)
         local control
@@ -92,17 +92,21 @@ return function(services, engine, adapter, settings, changed)
                 if number then write(number);changed()end
                 control.Text=tostring(read())
             end)
+        elseif choices then
+            control=button(row,read(),function()local index=table.find(choices,read())or 1;write(choices[index%#choices+1]);control.Text=read();changed()end)
         else
             control=button(row,read()and'On'or'Off',function()write(not read());control.Text=read()and'On'or'Off';changed()end)
         end
         round(control,9)
         fields[#fields+1]={Row=row,Caption=caption,Control=control,Y=rowY};rowY+=54
     end
+    field('Join team',function()return settings.Team end,function(v)settings.Team=v end,false,{'Pirates','Marines'})
     field('Tween speed',function()return settings.TweenSpeed end,function(v)settings.TweenSpeed=math.clamp(v,50,1000)end,true)
     field('Minimum bounty',function()return settings.MinBounty end,function(v)settings.MinBounty=math.clamp(v,0,30000000)end,true)
     field('Minimum level',function()return settings.MinLevel end,function(v)settings.MinLevel=math.clamp(math.floor(v),0,10000)end,true)
     field('Camera aim',function()return settings.CameraAim end,function(v)settings.CameraAim=v end)
     field('Aimbot',function()return settings.Aimbot end,function(v)settings.Aimbot=v end)
+    field('Auto Ken',function()return settings.AutoKen end,function(v)settings.AutoKen=v end)
     field('Auto Buso',function()return settings.AutoBuso end,function(v)settings.AutoBuso=v end)
     field('Auto V4',function()return settings.AutoV4 end,function(v)settings.AutoV4=v end)
     field('Auto enable PvP',function()return settings.AutoPvP end,function(v)settings.AutoPvP=v end)
@@ -191,7 +195,7 @@ return function(services, engine, adapter, settings, changed)
         set(gained,'+'..number(stats.Earned));set(net,'Net '..number(stats.Earned-stats.Lost)..' · Lost '..number(stats.Lost))
         local seconds=math.floor(stats.Seconds)
         set(runtime,string.format('%02d:%02d:%02d',seconds//3600,seconds//60%60,seconds%60))
-        set(total,'Total '..number(stats.Total));set(start,engine.Running and'Pause'or'Start')
+        set(total,'Total '..number(stats.Total));set(start,(engine.Running or engine.StartPending)and'Pause'or'Start')
         set(targetName,t and t.Name or'Searching');set(username,t and('@'..t.Username)or'No target selected')
         set(distance,'Distance '..(t and number(t.Distance)..' studs'or'—'))
         set(health,'Health '..(t and math.floor(t.Health/math.max(t.MaxHealth,1)*100)..'%'or'—'))

@@ -10,7 +10,8 @@ local function apply(config)
         local v=config[key]
         if type(v)=='number'and v==v then settings[key]=math.clamp(v,range[1],range[2])end
     end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoV4','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV4','ResumeAfterHop'}do if type(config[key])=='boolean'then settings[key]=config[key]end end
+    if config.Team=='Pirates'or config.Team=='Marines'then settings.Team=config.Team end
     if type(config.Categories)=='table'then
         for key in pairs(settings.Categories)do if type(config.Categories[key])=='boolean'then settings.Categories[key]=config.Categories[key]end end
     end
@@ -32,9 +33,9 @@ local ui = options.UI and options.UI(services,engine,adapter,settings,changed)or
 local app={Engine=engine,Adapter=adapter,UI=ui,Settings=settings,Stats=stats}
 local resumeFile='Darling-Gravity-Bounty-Resume-'..adapter.Player.UserId..'.json'
 local function savedSettings()
-    local saved={Categories=table.clone(settings.Categories),Schema=2}
+    local saved={Categories=table.clone(settings.Categories),Schema=3,Team=settings.Team}
     for key in pairs(ranges)do saved[key]=settings[key]end
-    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoV4','ResumeAfterHop'}do saved[key]=settings[key]end
+    for _,key in {'CameraAim','AutoHop','TeamCheck','AutoBuso','AutoPvP','Aimbot','AutoKen','AutoV4','ResumeAfterHop'}do saved[key]=settings[key]end
     return saved
 end
 adapter.ShouldHop=function()
@@ -89,7 +90,7 @@ function app.SelectPlayer(name)
     engine.PreferredTarget=player and player~=adapter.Player and player.UserId or nil
     if engine.PreferredTarget then engine.Skipped[engine.PreferredTarget]=nil end
 end
-function app.GetStatus()return {Running=engine.Running,Phase=engine.Phase,Status=engine.Status,Target=engine.Snapshot and engine.Snapshot.Target,
+function app.GetStatus()return {Running=engine.Running or engine.StartPending==true,Pending=engine.StartPending==true,Phase=engine.Phase,Status=engine.Status,Target=engine.Snapshot and engine.Snapshot.Target,
     Earned=stats.Earned,Lost=stats.Lost,Net=stats.Earned-stats.Lost,Seconds=stats.Seconds,Hop=app.KitLifecycle and app.KitLifecycle.State.HopStatus or adapter.HopStatus,V4=app.KitLifecycle and app.KitLifecycle.State.V4Status,Transfers=engine.Transfers,Requests=engine.Requests}end
 function app.GetLogs()
     local entries={}
@@ -127,8 +128,9 @@ heartbeat=services.RunService.Heartbeat:Connect(function(dt)
     stats.Seconds=now-started
     if adapter.HopStatus and adapter.HopStatus~=lastHopStatus then engine:Log('Hop: '..adapter.HopStatus)end
     lastHopStatus=adapter.HopStatus
-    if engine.Running~=lastRunning then
-        lastRunning=engine.Running
+    local requested=engine.Running or engine.StartPending==true
+    if requested~=lastRunning then
+        lastRunning=requested
         if app.OnStateChanged then app.OnStateChanged(lastRunning)end
     end
     local bounty=adapter:Bounty()

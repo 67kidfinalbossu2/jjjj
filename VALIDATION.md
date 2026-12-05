@@ -2,7 +2,7 @@
 
 ## Current local checks
 
-- 33 Luau suites pass. All 95 production Lua sources compile.
+- 34 Luau suites pass. All 95 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
 - `cinematic_intro.luau`: supplied 638-slot/60fps clip timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
@@ -13,6 +13,8 @@
 - The other suites cover integration, all lazy tabs/callback factories, feature controls, FOV/tracers/ESP, loader/retries/cache, widgets/keybinds, supplied algorithms, automation/logs, responsive navigation, preferences/reset/reload, Soru dispatch, player inspection, companion, shop/visual payloads, pulse tracking, HUD loading, Ken state and timed UI effects.
 
 The separate Gravity source package also passes 27 controller scenarios, seven server-hop scenarios, its native protocol/mouse tests and full standalone bundle integration. Hop fixtures exercise browser pagination, native false/slow joins, public API and matchmaking fallbacks, combat waiting, rejection/retry and cancellation. No new live hop or damage claim is made.
+
+- `gravity_startup.luau`: no-character/no-fruit team selection, saved Marines choice, delayed spawn, single outstanding team request, cancellable/timeout startup, native Ken activation, Gravity-flight gate, toggle/Stop and team-only selection without starting farming.
 
 ## Source preservation
 

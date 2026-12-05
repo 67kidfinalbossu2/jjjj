@@ -219,3 +219,12 @@ Replaced the previous procedural cinematic with the newly supplied 10.63-second 
 Removed loading text/progress entirely; preparation remains transparent. Skip is white, medium-weight text without a background or border and has a 44px touch target. Kept a seven-sheet warm window with the current sheet above prefetched sheets, bounded preparation and cleanup for finish, Skip, replay, minimize, reduced motion and unload. The snowflake entrance remains available with CinematicIntro=false.
 
 Updated mock playback/lifecycle and loader tests and added byte-level checks of the packed media. Native executor JPEG/audio registration and actual playback in Roblox still require in-game testing.
+
+
+## Gravity Auto Ken and team-first startup — 2026-12-04
+
+Gravity no longer forces the shared Auto Instinct setting Off. Added saved Gravity Auto Ken and Gravity join team controls, plus corresponding standalone settings. Ken maintenance starts with farming, respects Gravity-flight ownership, and stops on Off/Stop.
+
+Startup can begin at the team menu without a character or fruit Tool. It selects the saved Pirates/Marines team, waits for spawn/backpack readiness, then equips and validates Gravity. Pending startup keeps the switch active, coalesces repeated Start/team requests, supports cancellation, and reports a bounded 20-second timeout. Selecting a team independently does not activate farming or Ken. The shared core no longer forces its default team while the Gravity mode is idle. Existing active-character invalid-fruit preflight remains protected.
+
+34 Winter mock suites pass, including new menu-start, delayed/slow team request, saved-team, cancellation/timeout and native Ken lifecycle coverage. Live team selection and observation availability still depend on the game session and executor.

@@ -248,6 +248,7 @@ if tv and tostring(tv.Value) ~= "" then return tostring(tv.Value) end
 return nil
 end
 local function ensureTeam()
+if driver and driver.EnsureTeam then driver.EnsureTeam();return end
 local cur = getCurrentTeam()
 if cur == Settings.Team then return end
 pcall(function()
@@ -792,9 +793,12 @@ pcall(function()VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game
 end
 end
 tryInstinct=function()
+if driver and driver.BlockSkills and driver.BlockSkills()then return false end
 if not STATE.Running or not Settings.AutoInstinct then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
-if not hum or hum.Health<=0 or char:FindFirstChild('KenDisabled')then return false end
+if not hum or hum.Health<=0 then return false end
+local disabled=char:FindFirstChild('KenDisabled')
+if char:GetAttribute('KenDisabled')==true or(disabled and(not disabled:IsA('BoolValue')or disabled.Value==true))then return false end
 local manager=observationManager()
 if observationActive(manager,char)then return true end
 if tick()-kenAttempt<2 then return false end

@@ -4,14 +4,15 @@ local rt=Runtime.new();local e=rt.Env
 e.game.IsLoaded=function()return true end
 e.game.JobId='local-job'
 local function obj(class,name,parent)local o=e.Instance.new(class,parent);o.Name=name;return o end
-local players=rt.Services.Players;local me=players.LocalPlayer
+local players=rt.Services.Players;local me=players.LocalPlayer;me.Team={Name='Pirates'}
 local world=rt.Services.Workspace
 local char=obj('Model','LocalCharacter',world);me.Character=char
 local root=obj('Part','HumanoidRootPart',char);root.Position=e.Vector3.new(0,40,0);root.CFrame=e.CFrame.new(root.Position)
 root.AssemblyLinearVelocity=e.Vector3.zero
 local hum=obj('Humanoid','Humanoid',char);hum.Health=100;hum.MaxHealth=100;hum.Sit=false;hum.GetState=function()return e.Enum.HumanoidStateType.Running end;hum.ChangeState=function()end
-local swimming=true
-hum.GetStateEnabled=function()return swimming end;hum.SetStateEnabled=function(_,_,v)swimming=v end
+local swimming,seatedEnabled=true,true
+hum.GetStateEnabled=function(_,state)if state==e.Enum.HumanoidStateType.Swimming then return swimming end;return seatedEnabled end
+hum.SetStateEnabled=function(_,state,value)if state==e.Enum.HumanoidStateType.Swimming then swimming=value elseif state==e.Enum.HumanoidStateType.Seated then seatedEnabled=value end end
 local busy=obj('BoolValue','Busy',char);busy.Value=false
 local bag=obj('Backpack','Backpack',me)
 local gravity=obj('Tool','Gravity-Gravity',bag);gravity.ToolTip='Blox Fruit';gravity.Enabled=true

@@ -67,7 +67,7 @@ catalog[#catalog+1]={Id='Fruits',Name='Fruits',Icon='star',Controls={
 -- Reorganize without changing the original callback owners or parameter values.
 local tabs={};for _,tab in ipairs(catalog)do tabs[tab.Id]=tab end
 local gravityBounty={Id='AutoBountyGravity',Name='Auto Bounty Gravity',Icon='orbit',Controls={
- toggle('Gravity bounty','gravity_bounty','enabled'),toggle('Gravity bounty Auto V4','gravity_bounty','AutoV4',true),button('Skip gravity target','gravity_bounty','skip'),button('Hop gravity server','gravity_bounty','hop'),
+ choice('Gravity join team','gravity_bounty','Team',{'Pirates','Marines'}),toggle('Gravity bounty','gravity_bounty','enabled'),toggle('Gravity Auto Ken','gravity_bounty','AutoKen',true),toggle('Gravity bounty Auto V4','gravity_bounty','AutoV4',true),button('Skip gravity target','gravity_bounty','skip'),button('Hop gravity server','gravity_bounty','hop'),
  button('Gravity bounty status','gravity_bounty','status'),
  item('Dropdown','First gravity target','gravity_bounty','target','None',{Options={'None'},LivePlayers=true}),
  toggle('Gravity aimbot','gravity_bounty','Aimbot',true),toggle('Gravity camera aim','gravity_bounty','CameraAim',true),
