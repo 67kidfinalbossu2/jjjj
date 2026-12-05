@@ -239,3 +239,7 @@ Startup can begin at the team menu without a character or fruit Tool. It selects
 - Intro waits for loaded game, living character and completed team selection. Optional cinematic HUD ownership is reference counted, including unload/error cleanup. HUD has a native recovery action.
 
 36 Luau mock suites pass; 96 production Lua sources compile. These checks cannot establish live server acceptance or device performance.
+
+## Saved startup-animation setting — 2026-12-04
+
+Config now has a Startup animation toggle. Off cancels the active intro and prevents both the cinematic and snowflake entrance on subsequent runs. Its saved account/game preference is read before playback or media-pack download, without disabling normal interface motion. Re-enabling restores entrance playback. Loader tests cover immediate cancellation, persisted Off before spawn, no media download, and re-enabling. All 36 Luau suites pass.

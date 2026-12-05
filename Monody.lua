@@ -135,6 +135,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     return
                 end
                 if tab.Id=='Config'then
+                    page:CreateToggle({Name='Startup animation',AppearancePreference=true,CurrentValue=w.StartupAnimationEnabled~=false,Flag='StartupAnimation',Callback=function(v)w:SetStartupAnimation(v)end})
                     page:CreateButton({Name='Reset configuration',Icon='rotate-ccw',Callback=function()w:ResetConfiguration()end})
                     page:CreateSection({Name='Configuration'})
                     page:CreateParagraph({Name='Build',Content=w.Release or Soul.Version})

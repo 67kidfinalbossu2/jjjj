@@ -186,6 +186,23 @@ function Window:SetTheme(theme)
     safe(self.Options.OnThemeChanged,theme)
     self:_queueConfigSave()
 end
+function Window:SetStartupAnimation(enabled)
+    self.StartupAnimationEnabled=enabled==true
+    local selector=self.FlagMap.StartupAnimation
+    if selector and selector:Get()~=self.StartupAnimationEnabled then selector:Set(self.StartupAnimationEnabled,true)end
+    if not self.StartupAnimationEnabled then
+        self.EntranceVersion=(self.EntranceVersion or 0)+1
+        if self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil end
+        for _,object in ipairs({self.Main,self.MainScale,self.Intro,self.IntroScale,self.IntroIcon})do
+            local tween=self.Tweens[object]
+            if tween then tween:Cancel();self.Tweens[object]=nil;self.TweenGoals[object]=nil end
+        end
+        self.Intro.Visible=false
+        self.Main.GroupTransparency=self.Minimized and 1 or 0
+        self.MainScale.Scale=self.LayoutScale or 1
+    end
+    self:_queueConfigSave()
+end
 function Window:SetReducedMotion(enabled)
     self:_queueConfigSave()
     self.ReducedMotion=enabled==true
@@ -306,6 +323,7 @@ end
 function Window:ReplayEntrance()
     if self.Destroyed or self.Minimized then return end
     if self.Cinematic then self.Cinematic.Stop();self.Cinematic=nil end
+    if self.StartupAnimationEnabled==false then self.Intro.Visible=false;self.Main.GroupTransparency=0;self.MainScale.Scale=self.LayoutScale or 1;return end
     if self.Options.IntroFactory and not self.ReducedMotion then
         self.EntranceVersion=(self.EntranceVersion or 0)+1;local version=self.EntranceVersion
         self.Intro.Visible=false;self.Main.GroupTransparency=0
@@ -536,7 +554,7 @@ function Window:SaveConfig()
     end
     local ok,err=pcall(function()
         if type(isfolder)~='function'or not isfolder('WinterSoul')then makefolder('WinterSoul')end
-        local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,EffectsVersion=1,SnowEnabled=self.SnowEnabled~=false,ReducedMotion=self.ReducedMotion,Blur=self.Options.BackgroundBlur or 8}
+        local data={Version=1,UserId=Players.LocalPlayer.UserId,GameId=game.GameId,Flags=flags,Pages=owners,Theme=self.Theme,EffectsVersion=1,SnowEnabled=self.SnowEnabled~=false,ReducedMotion=self.ReducedMotion,StartupAnimationEnabled=self.StartupAnimationEnabled~=false,Blur=self.Options.BackgroundBlur or 8}
         local encoded=game:GetService('HttpService'):JSONEncode(data)
         writefile(configPath(self),encoded)
         if type(readfile)=='function'then assert(readfile(configPath(self))==encoded,'The saved file could not be read back.')end
@@ -580,6 +598,7 @@ function Window:LoadConfig()
             if success and control:Get()==value then applied+=1 else skipped+=1 end
         end
     end end
+    if type(saved.StartupAnimationEnabled)=='boolean'then self:SetStartupAnimation(saved.StartupAnimationEnabled)end
     if type(saved.SnowEnabled)=='boolean'then self:SetSnowflakes(saved.SnowEnabled)end
     if palettes[saved.Theme]then self:SetTheme(saved.Theme)end
     if type(saved.ReducedMotion)=='boolean'then self:SetReducedMotion(saved.ReducedMotion)end
@@ -1405,6 +1424,14 @@ function WinterSoul:CreateWindow(options)
     local w=setmetatable({Options=options,Connections={},Bindings={},Controls={},Pages={},PageMap={},Flags={},FlagMap={},Tweens=setmetatable({},{__mode="k"}),TweenGoals=setmetatable({},{__mode="k"}),Delays={},Theme=options.Theme or "Dark",Images=options.Images or {},ReducedMotion=options.ReducedMotion==true,BatchDepth=0,Stats={},StatsConnections={},Cleanups={},ToastVersion=0,AnimationVersion=0},Window)
     assert(palettes[w.Theme],"Unknown Winter Soul theme");w.Palette=palettes[w.Theme]
     local player=Players.LocalPlayer
+    w.StartupAnimationEnabled=options.StartupAnimationEnabled~=false
+    -- Read this preference before either entrance can start, including at the team menu.
+    if options.StartupAnimationEnabled==nil and type(readfile)=='function'then pcall(function()
+        local text=readfile(configPath(w));if #text>524288 then return end
+        local saved=game:GetService('HttpService'):JSONDecode(text)
+        if type(saved)=='table'and saved.Version==1 and saved.UserId==player.UserId and saved.GameId==game.GameId
+            and type(saved.StartupAnimationEnabled)=='boolean'then w.StartupAnimationEnabled=saved.StartupAnimationEnabled end
+    end)end
     local parent=options.Parent or (player and player:WaitForChild("PlayerGui"))
     assert(parent,"Pass a PlayerGui parent to Winter Soul")
     w.Gui=new("ScreenGui",parent,{Name="WinterSoul",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=70,ZIndexBehavior=Enum.ZIndexBehavior.Sibling})

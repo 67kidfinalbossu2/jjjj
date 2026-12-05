@@ -84,6 +84,8 @@ Both have local mock validation and require an in-game acceptance test. Server r
 
 Run `python3 standalone/gravity-source/build.py` from this checkout. It rebuilds both the standalone and Winter Gravity modules from the included Luau sources, the current Kitsune core and Scope. `python3 tests/bounty_shared_core.py` verifies that the generated versions include that exact core and the unchanged native Gravity transport.
 
+Config → **Startup animation** enables or disables the entrance independently of ordinary UI motion. The choice is saved per account/game and read before playback or media-pack download, including before spawning.
+
 ### Current reliability update
 
 Gravity alone uses the RJR-derived sampled prediction/orbit tracker. Kit tracking and attack sequences are unchanged. Both bounty modes expose Auto V3, gated by confirmed combat rather than nearby players. V4 reacts to charge changes immediately, waits for flight/action release and coalesces requests while waiting for transformation.
