@@ -20,6 +20,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
             saved.Pages=saved.Pages or {};saved.Pages['OpStuff/Dragon selected player']='Op Stuff'
         end
         local pageNames={Players='Player List',Dungeon='Dungeons',['Auto Bounty']='Auto Bounty kit'}
+        if w.PageMap['Level Farm']then pageNames.Farm='Level Farm'end
         for flag,name in pairs(saved.Pages or {})do saved.Pages[flag]=pageNames[name]or name end
         for _,tab in ipairs(catalog)do for _,entry in ipairs(tab.Controls)do
             if entry.LegacyFlag and saved.Flags[entry.LegacyFlag]~=nil then
@@ -70,7 +71,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
         if item.Feature=='fruit_original'and item.Key=='remember'and runtime and runtime.FruitPreferences then current=runtime:FruitPreferences().Data.Remember end
         local control
         local base={Name=item.DisplayName or item.Name,Flag=flag,Description='',FeatureOwner=item.Feature,FeatureKey=item.Key}
-        base.Callback=function(value) invoke(tab,item,value,control) end
+        base.Callback=function(value)return invoke(tab,item,value,control)end
         if item.Kind=='Toggle' then base.CurrentValue=current==true;control=page:CreateToggle(base)
         elseif item.Kind=='Slider' then
             base.Min=item.Min or 0;base.Max=item.Max or 100
@@ -140,6 +141,8 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     return
                 end
                 if tab.Id=='Config'then
+                    page:CreateButton({Name='Hop to another server',Icon='globe',Callback=function()if runtime then runtime:Dispatch({Id='HopServer'},{Name='Find another server',Feature='general_hop',Key='start'})end end})
+                    page:CreateButton({Name='Cancel server change',Icon='x',Callback=function()if runtime then runtime:Dispatch({Id='HopServer'},{Name='Cancel server hop',Feature='general_hop',Key='cancel'})end end})
                     if options.OnChangeMode then page:CreateButton({Name='Change Winter Soul mode',Icon='layout-grid',Callback=options.OnChangeMode})end
                     if options.OnCombine then
                         local choices={'None'};for _,mode in ipairs(options.AvailableModes or{})do if mode.Id~=options.ModeId then choices[#choices+1]=mode.Name end end
@@ -262,7 +265,11 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     local boatStatus=page:CreateParagraph({Name='Boat run',Content='Ready · Choose a boat, then Start boat run.'})
                     if runtime and runtime.Globals then runtime.Globals.WinterSoulBoatStatus=function(text)boatStatus:Set(text)end end
                 end
-                local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty',AutoBountyGravity='gravity_bounty',Farm='farm',HopServer='hop_search'}
+                if tab.Id:match('^Farm')and tab.Id~='Farm'and tab.Id~='FarmActivity'then
+                    local info=page:CreateParagraph({Name='Status',Content='Ready'})
+                    if runtime then runtime.Globals.WinterSoulFarmPanels=runtime.Globals.WinterSoulFarmPanels or{};runtime.Globals.WinterSoulFarmPanels[tab.Id]=function(text)info:Set(text)end end
+                end
+                local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty',AutoBountyGravity='gravity_bounty',Farm='farm',FarmActivity='farm',HopServer='hop_search'}
                 if logChannels[tab.Id]then page:CreateAutomationLog({Channel=logChannels[tab.Id]})end
                 if tab.Id=='HopServer'then
                     local reports=page:CreateDropdown({Name='Matching server',Options={'None'},Callback=function(value)if runtime then runtime:Dispatch(tab,{Name='Matching server',Feature='hop_search',Key='selected'},value)end end})

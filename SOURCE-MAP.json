@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "4b12dbabaafa34644ee92b24d60f8a6e8ce071e32d7e5a62be33a9339e785be5",
+    "moduleSha256": "0440246f4459059bff14f24dc717597585a950901478cc2dbcb1e316fdf9f73a",
     "originalCoreSha256": "0328642431330fa493cb7049761df4122f9f62df7052ec8df0e43d35a8da79d8",
     "build": "standalone/kit-source/build.py",
     "restoration": "Exact supplied hunt, target checks, movement, attacks, retreat, scan and hop. Winter adapts ownership, queue destination and optional passive lifecycle only; seven original algorithm spans are byte checked and a side-by-side gameplay trace is compared.",
@@ -210,7 +210,7 @@
   },
   "kit_boat": {
     "path": "modules/pvp/kit_boat.lua",
-    "moduleSha256": "3eac250aa6f566ebe7c1d4901aaebdfa5307711158ae68a1f54b7e753ac6070d",
+    "moduleSha256": "ef29a13eb626943164d7969759919a4fc76a69d36d97a20df18e90a5bdddbcee",
     "behavior": "Original Kit tween/combat with owned vertical water guard. Boat transport opt-in, Dinghy default, Miracle fallback, two pickup attempts then 60s skip, continuous scanning and default-on ten-second exhaustion hop."
   },
   "launcher": {
@@ -229,7 +229,7 @@
       "modes/hop.lua"
     ],
     "selection": "Version-2 per-user/game primary + optional secondary mode JSON; Version-1 compatible. Single and composite profiles have separate suffixes. One movement owner per shared window.",
-    "farm": "Live Quests/GuideModule starter with optional NPC-only fruit burst and supplied GuitarShoot support.",
+    "farm": "21 lazy hub pages; original Tiki and Dungeons placed near the end. Original single-tab profile owners migrate to Level Farm.",
     "intro": "Once per Loader execution; switching or combining modes skips the cinematic without changing the saved animation preference."
   },
   "fragmentsReference": {
@@ -270,14 +270,26 @@
       "execution": "Reviewed reference only; full hub is not included or executed."
     },
     "modules": {
-      "modules/farm/farm_controller.lua": "be0392cf2ed70373f89c99988750d7b3bdbac1800cd3eace1d073ae1220a5c39",
+      "modules/farm/farm_controller.lua": "a8d88ca03441c7042ba43fd7a275ca97d70eddbeebb0c3ad30b7c7034b5ba416",
       "modules/farm/gun_shoot.lua": "a543341595873d31f0e9f1b3e166d8dd7018afeb627dd14150aca3b0d0c7f09e",
-      "modules/farm/npc_aura.lua": "deb127732e31e258cc59630efd1be551ad126af5eb7cd87b98b70affb62843a8"
+      "modules/farm/hub.lua": "f00f884875456dab2261fc4b60994424e3ee40dde15ae5ba9c0b0acb7100e7d9",
+      "modules/farm/npc_aura.lua": "ded4e05589d0af30c4b4c000457439e99f9269389545328fbc324b5b45ff99bd",
+      "modules/farm/data.lua": "c14dc67732cd2f644340b40a31baf29ceaf004a483338c2769353aee93253ae6"
     }
   },
   "event_servers": {
     "path": "modules/utility/event_servers.lua",
-    "moduleSha256": "b55b6c8e896dbe3a02e8d03693525f7a819767c3ab94d4f7ad2725da4703071a",
+    "moduleSha256": "d38a16992792dbdbbab889f5fa974bc7f20a1791357d4e41371af52d9dad8fcc",
     "reference": "QuantumOnyxPremium.lua lines 235-278 public job-ID decoder; thirteen supplied JSON feeds. Strict UUID/place/age/capacity checks, cache/coalescing, cancellation generations, Rejoin lifecycle."
+  },
+  "fruit_m1": {
+    "path": "modules/combat/fruit_m1.lua",
+    "moduleSha256": "94085becc3e33ce3f412994fe6a5d2632ba2a6d330772d08d75c67e3b8808b6d",
+    "reference": "Working modules/pvp/dragon_fury.lua native directed click and 0.15 registration; shared by existing fruit module and NPC support."
+  },
+  "general_hop": {
+    "path": "modules/utility/server_hop.lua",
+    "moduleSha256": "a238f3480915be3aab1962931e2b8897a0eec5ae88dd623efb38d90903fefae4",
+    "behavior": "Native/public paginated discovery, configurable population rank, 30-minute recent avoidance, owned cancellation, Rejoin candidate queue/save/pause/restore."
   }
 }

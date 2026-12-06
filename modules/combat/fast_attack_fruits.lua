@@ -25,44 +25,7 @@ getgenv().FastAttack_FruitsToo = getgenv().FastAttack_FruitsToo or {
 }
 local Config = getgenv().FastAttack_FruitsToo
 
-local RegisterHit = nil
-local RegisterAttack = nil
-local lastRemoteCheck = 0
-
-local function resolveAttackRemotes()
-    if RegisterHit and RegisterAttack then return true end
-    local now = tick()
-    if now - lastRemoteCheck < 1 then return false end
-    lastRemoteCheck = now
-
-    pcall(function()
-        local net = (ReplicatedStorage:FindFirstChild("Modules") and ReplicatedStorage.Modules:FindFirstChild("Net"))
-            or ReplicatedStorage:FindFirstChild("Net")
-        if net then
-            RegisterHit = net:FindFirstChild("RE/RegisterHit") or net:FindFirstChild("RegisterHit") or net["RE/RegisterHit"]
-            RegisterAttack = net:FindFirstChild("RE/RegisterAttack") or net:FindFirstChild("RegisterAttack") or net["RE/RegisterAttack"]
-        end
-        if not RegisterHit or not RegisterAttack then
-            local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-            if remotes then
-                RegisterHit = RegisterHit or remotes:FindFirstChild("RE/RegisterHit") or remotes:FindFirstChild("RegisterHit")
-                RegisterAttack = RegisterAttack or remotes:FindFirstChild("RE/RegisterAttack") or remotes:FindFirstChild("RegisterAttack")
-            end
-        end
-        if not RegisterHit or not RegisterAttack then
-            local common = ReplicatedStorage:FindFirstChild("Common")
-            if common then
-                RegisterHit = RegisterHit or common:FindFirstChild("RE/RegisterHit") or common:FindFirstChild("RegisterHit")
-                RegisterAttack = RegisterAttack or common:FindFirstChild("RE/RegisterAttack") or common:FindFirstChild("RegisterAttack")
-            end
-        end
-        if not RegisterHit or not RegisterAttack then
-            RegisterHit = RegisterHit or ReplicatedStorage:FindFirstChild("RE/RegisterHit") or ReplicatedStorage:FindFirstChild("RegisterHit")
-            RegisterAttack = RegisterAttack or ReplicatedStorage:FindFirstChild("RE/RegisterAttack") or ReplicatedStorage:FindFirstChild("RegisterAttack")
-        end
-    end)
-    return (RegisterHit ~= nil and RegisterAttack ~= nil)
-end
+local nativeM1
 
 local lastFastAttackTime = 0
 local function executeFastAttackBurst()
@@ -82,10 +45,6 @@ local function executeFastAttackBurst()
     local isCasting = myChar:GetAttribute("isUsingSkill") or myChar:GetAttribute("UsingSkill") or myChar:GetAttribute("Busy")
     if isCasting == true then return end
 
-    pcall(function()
-        currentTool:SetAttribute("LocalOverheat", 0)
-        currentTool:SetAttribute("Cooldown", 0)
-    end)
 
     local myPos = myHRP.Position
     local hitList = {}
@@ -126,17 +85,9 @@ local function executeFastAttackBurst()
     end
 
     if #hitList > 0 then
-        local primaryPart = hitList[1][2]
-        local myLook = myHRP.CFrame.LookVector
-        pcall(function()
-            if currentTool:FindFirstChild("LeftClickRemote") then
-                currentTool.LeftClickRemote:FireServer(myLook, 1)
-            end
-            if resolveAttackRemotes() then
-                RegisterAttack:FireServer(0)
-                RegisterHit:FireServer(primaryPart, hitList)
-            end
-        end)
+        table.sort(hitList,function(a,b)return(a[2].Position-myPos).Magnitude<(b[2].Position-myPos).Magnitude end)
+        nativeM1=nativeM1 or RequireModule('combat/fruit_m1')
+        nativeM1.Fire(currentTool,hitList[1][2],hitList)
     end
 end
 

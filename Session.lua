@@ -4,7 +4,9 @@ return function(ctx,mode)
  local secondary=ctx.SecondaryMode and ctx.Modes.ById[ctx.SecondaryMode]
  local profile=mode.Id..(secondary and('-'..secondary.Id)or'')
  local name=mode.Name..(secondary and(' + '..secondary.Name)or'')
- local catalog=ctx.Modes.Catalog(load('MonodyCatalog.lua'),mode.Id,secondary and secondary.Id)
+ local sourceCatalog=load('MonodyCatalog.lua')
+ if mode.Id=='farm'or(secondary and secondary.Id=='farm')then sourceCatalog=load('FarmCatalog.lua')(sourceCatalog)end
+ local catalog=ctx.Modes.Catalog(sourceCatalog,mode.Id,secondary and secondary.Id)
  local has={};for _,tab in ipairs(catalog)do has[tab.Id]=true end
  local createRuntime=load('MonodyRuntime.lua')
  local window=load('Monody.lua')(ctx.Soul,ctx.Images,catalog,function(w)

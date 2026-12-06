@@ -7,6 +7,19 @@ local function clearWaterLinks()
  for _,link in ipairs(waterGuardLinks)do link:Disconnect()end;table.clear(waterGuardLinks)
  waterGuardRoot,waterGuardPart=nil,nil
 end
+local waterProbe=setmetatable({},{__mode='k'})
+local function overWater(root,char)
+ local now=os.clock();local cached=waterProbe[root]
+ if cached and now<cached.Until and(root.Position-cached.Position).Magnitude<12 then return cached.Water end
+ local unsafe=true
+ pcall(function()
+  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances={char}
+  local origin=Vector3.new(root.Position.X,waterGuardFloor+12,root.Position.Z)
+  local result=workspace:Raycast(origin,Vector3.new(0,-36,0),params)
+  if result and result.Material~=Enum.Material.Water and result.Instance.Name~='WaterBase-Plane'and result.Position.Y>=waterGuardFloor-10 and result.Normal.Y>.25 then unsafe=false end
+ end)
+ waterProbe[root]={Until=now+.25,Position=root.Position,Water=unsafe};return unsafe
+end
 local function protectKitWater()
  if not waterGuardOwned or not STATE.Running or waterGuardBusy then return end
  local char=LocalPlayer.Character;local root=char and char:FindFirstChild('HumanoidRootPart');local hum=char and char:FindFirstChildOfClass('Humanoid')
@@ -23,7 +36,7 @@ local function protectKitWater()
   if pt then waterGuardLinks[#waterGuardLinks+1]=ownedConnect(pt:GetPropertyChangedSignal('CFrame'),protectKitWater)end
  end
  waterGuardBusy=true;local corrected=false
- for _,part in pairs({root,pt})do if part and part.Parent and part.Position.Y<waterGuardFloor then
+ for _,part in pairs({root,pt})do if part and part.Parent and part.Position.Y<waterGuardFloor-7 and overWater(root,char)then
   part.CFrame=CFrame.new(part.Position.X,waterGuardFloor+.25,part.Position.Z)*part.CFrame.Rotation
   if part==root then part.AssemblyLinearVelocity=Vector3.zero end;corrected=true
  end end
@@ -33,7 +46,7 @@ end
 local function setKitWaterGuard(value)
  waterGuardOwned=value==true
  if waterGuardPhysics then waterGuardPhysics:Disconnect();waterGuardPhysics=nil end
- clearWaterLinks()
+ clearWaterLinks();table.clear(waterProbe)
  if waterGuardOwned then waterGuardScan=0;waterGuardPhysics=ownedConnect(RunService.PreSimulation or RunService.Stepped,protectKitWater);protectKitWater()end
 end
 -- Winter Soul water guard END

@@ -172,10 +172,11 @@ local function tick(s)
   elseif api.ServerHop and s.HopAt and os.clock()>=s.HopAt then
    boat.Stop('Changing server');kit.Settings.AutoServerHop=true
    kit.Settings.ResumeAfterHop=s.KitSettings.ResumeAfterHop
-   kit.Start();kit.Hop();s.HopDeadline=os.clock()+45
+   kit.Start();kit.Hop();s.HopDeadline=os.clock()+math.clamp(30+(tonumber(kit.Settings.HopMaxAttempts)or 5)*20,60,240)
    status('Hop','No eligible targets · requesting original Kit server hop')
   end
  elseif api.Phase=='Hop'then
+  if kit.State.HopQueued==false and not kit.State.JoinRequested then s.RetryAt=os.clock()+5;status('Recovery','Server change finished without a handoff; checking targets again');return end
   if os.clock()>=s.HopDeadline then kit.Stop();s.RetryAt=os.clock()+5;status('Recovery','Server hop was not acknowledged; retrying after 5s')end
  elseif api.Phase=='Recovery'then if os.clock()>=(s.RetryAt or 0)then choose(s)end
  elseif api.Phase=='Choose'then choose(s)end
@@ -205,6 +206,13 @@ function api.Start()
  end)
 end
 function api.SetBoatEnabled(value)api.BoatEnabled=value==true;if session and not value and(api.Phase=='Extract'or api.Phase=='Retry'or api.Phase=='Fallback')then boat.Stop('Boat extraction disabled');status('Choose','Boat extraction disabled')end end
-function api.SetServerHop(value)api.ServerHop=value==true;if session then session.KitSettings.AutoServerHop=api.ServerHop;if api.Phase=='Empty'then session.HopAt=api.ServerHop and os.clock()+10 or nil end end end
+function api.SetServerHop(value)
+ api.ServerHop=value==true
+ if session then
+  session.KitSettings.AutoServerHop=api.ServerHop
+  if api.Phase=='Empty'then session.HopAt=api.ServerHop and os.clock()+10 or nil
+  elseif not api.ServerHop and api.Phase=='Hop'then kit.Stop();kit.Settings.AutoServerHop=false;session.RetryAt=os.clock()+.2;status('Recovery','Automatic server hop cancelled; bounty remains enabled')end
+ end
+end
 api.Destroy=function()api.Stop('Closed')end;Scope.Hooks[#Scope.Hooks+1]=api.Destroy
 return api

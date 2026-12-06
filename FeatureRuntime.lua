@@ -102,22 +102,22 @@ return function(runtime,window,config)
   end
   movementOwner=name
  end
- if runtime.Globals then runtime.Globals.WinterSoulClaimMovement=function()
-  local farm=(runtime.Modules or{})['modules/farm/farm_controller.lua'];if farm then farm.Value.SetEnabled(false)end
+ if runtime.Globals then runtime.Globals.WinterSoulClaimMovement=function(requester)
+  local farm=(runtime.Modules or{})['modules/farm/farm_controller.lua'];if farm and requester~='farm'then farm.Value.SetEnabled(false)end
   local combo=(runtime.Modules or{})['modules/pvp/kit_boat.lua'];if combo and combo.Value.Active then combo.Value.Stop('Movement handed to another feature')end
   local boats=runtime.Modules and runtime.Modules['modules/pvp/boat_workflow.lua'];if boats and boats.Value.Active then boats.Value.Stop('Movement handed to another feature')end
   local fly=runtime.Modules and runtime.Modules['modules/mobility/movement_engine.lua']
   if fly then fly.Value.SetFly(false);local c=window:ResolveControl('Fly');if c then c:Set(false,true)end end
   local fury=runtime.Modules and runtime.Modules['modules/pvp/dragon_fury.lua']
   if fury then fury.Value.SetEnabled(false);local c=window:ResolveControl('Auto Dragon fury');if c then c:Set(false,true)end end
-  if movementOwner then
+  if movementOwner and movementOwner~=requester then
    local previous=movementOwner;movementOwner=nil;enabled(previous,false)
    for _,control in ipairs(window.Controls)do if control.Options.FeatureOwner==previous and control.Options.FeatureKey=='enabled'then control:Set(false,true)end end
   end
  end end
  function api:Reset()
   movementOwner=nil
-  for _,path in ipairs({'modules/farm/npc_aura.lua','modules/farm/farm_controller.lua','modules/utility/event_servers.lua','modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua','modules/pvp/boat_push.lua','modules/pvp/dragon_fury.lua','modules/pvp/race_v4.lua','modules/visuals/equipment_visibility.lua'})do
+  for _,path in ipairs({'modules/farm/hub.lua','modules/farm/npc_aura.lua','modules/farm/farm_controller.lua','modules/utility/server_hop.lua','modules/utility/event_servers.lua','modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua','modules/pvp/boat_push.lua','modules/pvp/dragon_fury.lua','modules/pvp/race_v4.lua','modules/visuals/equipment_visibility.lua'})do
    local record=runtime.Modules and runtime.Modules[path];if record and record.Value.Destroy then pcall(record.Value.Stop or record.Value.Destroy)end
   end
   for name,m in pairs(modules)do
@@ -145,11 +145,28 @@ return function(runtime,window,config)
    elseif key=='status'then window:Notify('Kit bounty + boat',m.Status..' · Extractions: '..m.Extractions)end
    return
   end
-  if f=='npc_aura'then return runtime:Load('modules/farm/npc_aura.lua').Set(key,value)end
+  if f=='farm_hub'then
+   if value==true and key:match('_enabled$')or key=='raid_lobby'or key=='summon_raid'then
+    if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement('farm')end;stopOthers('farm')
+   end
+   return runtime:Load('modules/farm/hub.lua').Dispatch(tab.Id,key,value,window)
+  end
+  if f=='npc_aura'then
+   local m=runtime:Load('modules/farm/npc_aura.lua')
+   local owner=key:match('^(.-)_fruit$')or key
+   if value and not window.ConfigLoading and(owner=='farm'or owner=='tiki'or owner=='dungeon')then
+    local fruit=key:match('_fruit$')~=nil;local names={farm='Farm',tiki='Tiki',dungeon='Dungeon'}
+    local weapon=window:ResolveControl(names[owner]..' weapon');if weapon then weapon:Set(fruit and'Blox Fruit'or'Gun')end
+    local other=window:ResolveControl(names[owner]..(fruit and' gun aura'or' fruit fast attack'))
+    if other then other:Set(false)end;m.Set(fruit and owner or(owner..'_fruit'),false)
+   end
+   return m.Set(key,value)
+  end
+  if f=='general_hop'then return runtime:Load('modules/utility/server_hop.lua').Dispatch(key,value,window)end
   if f=='hop_search'then return runtime:Load('modules/utility/event_servers.lua').Dispatch(key,value,window)end
   if f=='farm'then
    local m=runtime:Load('modules/farm/farm_controller.lua')
-   if key=='enabled'and value then if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement()end;stopOthers('farm')end
+   if key=='enabled'and value then if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement('farm')end;stopOthers('farm')end
    m.Dispatch(key,value,window);return
   end
   if f=='race_v4'then runtime:Load('modules/pvp/race_v4.lua').SetEnabled(value);return end

@@ -2,7 +2,7 @@
 
 ## Current local checks
 
-- 55 Luau suites pass. All 128 production Lua sources compile.
+- 58 Luau suites pass. All 133 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
 - `cinematic_intro.luau`: supplied 265-frame/29fps MOV timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
@@ -163,3 +163,11 @@ Boat extraction is now opt-in; fresh Server hop defaults On. Kit's protected ori
 `event_servers.luau` checks a real encoded report, UTC conversion, malformed/stale/full/current/wrong-sea rejection, response caching, one outstanding request, cancellation generations, reset and selection. `rejoin.luau` additionally validates event destinations before pausing, two selected-instance attempts, saved wanted controls and failure rollback. Captured responses from all thirteen supplied endpoints were checked: every public job ID decoded successfully. Native preview snapshots render the new modes at 390×844.
 
 Validation: **55 local Luau suites**, **128 production Lua files compiled**, **seven source-preservation checks**. Live game damage, remote acceptance, NPC quest metadata, executor behavior and boat/network ownership still need in-game testing.
+
+## Farm hub, native fruit targeting and general hop follow-up — 2026-12-06
+
+`fruit_npc.luau` rejects the former character-facing vector: its NPC fixture takes damage only when the directed native click points at the target. It covers the real PvP fruit module, Fury-shaped registration, ClickRemote fallback, numeric-zero Busy, Busy/Stun suppression and Off. This is a contract fixture, not proof of live server damage.
+
+`farm_hub.luau` builds all 21 Farm pages, verifies late Tiki/Dungeons, repeated main/floating On-Off, automatic weapon selection, actual material/boss selection, HP-based mastery finishing, inactive-raid exclusion, one summon after travel, physical storage, exact native raid/style/stat packets, disabled workers and legacy single-tab profile migration. `server_hop_general.luau` covers native/public discovery, cursor pagination, population/recent/current/full filters, cancellation, late responses and the real bridge's pause/reset/teleport path with wanted settings preserved. `rejoin.luau` adds alternate destination rejection and excluded-control cancellation. Kit boat tests now cover low solid-ground preservation and cancelling queued automatic hopping.
+
+Validation: **58 Luau suites**, **133 compiled production Lua sources**, **seven source checks**. Native mobile Farm rendering at 390×844 and in-app navigation to Materials were checked. Live server correction, event persistence, enemy immunity and remote acceptance remain outside these local checks.

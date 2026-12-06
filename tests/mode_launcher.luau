@@ -26,7 +26,7 @@ local function switch(window,id)
  local picker=e._G.WinterSoulActiveWindow;assert(window.Destroyed and picker.IsLauncher)
  picker.ModeCards[id].Select();return e._G.WinterSoulActiveWindow
 end
-local farm=switch(pvp,'farm');assert(farm.PageMap.Farm and farm.PageMap['Tiki Kaitun']and farm.PageMap.Dungeons and not farm.PageMap.HUD and not farm.PageMap.Keybinds)
+local farm=switch(pvp,'farm');assert(farm.PageMap['Level Farm']and farm.PageMap['Tiki Kaitun']and farm.PageMap.Dungeons and not farm.PageMap.HUD and not farm.PageMap.Keybinds)
 assert(farm.Options.SuppressInitialIntro==true,'Switching modes must not replay the intro')
 rt.Env.advance(3.2);farm:SetTheme('Light');assert(farm:SaveConfig());farm:Destroy()
 local again=rt:Run(script);e.advance(3.2);assert(not again.IsLauncher and again.ModeId=='farm'and again.Theme=='Light','Saved mode and preferences must return directly')

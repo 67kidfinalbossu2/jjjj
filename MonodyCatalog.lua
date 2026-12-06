@@ -200,6 +200,7 @@ for _,tab in pairs(tabs)do
 end
 tabs.Developers={Id='Developers',Name='Developers',Icon='code',Controls={button('Copy UI Tool','developers','Copy UI Tool'),button('Dex','developers','Dex'),button('Cobalt','developers','Cobalt'),button('Infinite Yield','developers','Infinite Yield')}}
 for _,entry in ipairs(tabs.Developers.Controls)do entry.Section='Developer tools'end
+for _,control in ipairs(tabs.Dungeon.Controls)do if control.Key=='weapon'then control.Options={'Sword','Melee','Blox Fruit','Gun'}end end
 tabs.Farm={Id='Farm',Name='Farm',Controls={
  toggle('Auto farm','farm','enabled'),choice('Farm method','farm','method',{'Level quest','Nearest NPCs','Selected NPC','Bones','Cake enemies'}),input('Farm NPC','farm','target',''),choice('Farm weapon','farm','weapon',{'Melee','Sword','Blox Fruit','Gun'}),
  slider('Farm travel speed','farm','speed',250,50,500,10),slider('Farm range','farm','range',80,20,200,5),toggle('Farm gun aura','npc_aura','farm'),toggle('Farm fruit fast attack','npc_aura','farm_fruit'),toggle('Guitar M1 route','npc_aura','guitar',true),button('Farm status','farm','status')
@@ -209,8 +210,10 @@ tabs.HopServer={Id='HopServer',Name='Hop Server',Controls={
  slider('Report age limit (minutes)','hop_search','age',10,1,120,1),toggle('Current sea only','hop_search','same_sea',true),button('Refresh event reports','hop_search','refresh'),button('Join newest matching server','hop_search','join'),button('Cancel server search','hop_search','cancel'),button('Search status','hop_search','status')
 }}
 for _,entry in ipairs(tabs.Farm.Controls)do entry.Section='Farming'end
+local generalHop={button('Find another server','general_hop','start'),choice('Server population','general_hop','population',{'Balanced','Quiet','Busy'}),slider('Minimum server players','general_hop','minimum',1,0,12,1),slider('Maximum server players','general_hop','maximum',11,1,12,1),button('Cancel server hop','general_hop','cancel')}
+for _,entry in ipairs(generalHop)do entry.Section='General server hop';table.insert(tabs.HopServer.Controls,entry)end
 tabs.HopServer.Controls[#tabs.HopServer.Controls+1]={Kind='Button',Name='Join selected report',Feature='hop_search',Key='join_selected'}
-for _,entry in ipairs(tabs.HopServer.Controls)do entry.Section='Event search'end
+for _,entry in ipairs(tabs.HopServer.Controls)do entry.Section=entry.Section=='General server hop'and entry.Section or'Event search'end
 local dungeonGun=toggle('Dungeon gun aura','npc_aura','dungeon');dungeonGun.Section='Combat';table.insert(tabs.Dungeon.Controls,dungeonGun)
 local dungeonFruit=toggle('Dungeon fruit fast attack','npc_aura','dungeon_fruit');dungeonFruit.Section='Combat';table.insert(tabs.Dungeon.Controls,dungeonFruit)
 local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','AutoBountyGravity','Macro','Players','Streaming','TikiKaitun','Dungeon','Farm','HopServer','Teleport','FFlags','Skins','Fruits','Shop','Visuals','WaifuAI','ScriptHub','Developers','Keybinds','HUD','Music','Config','Themes'}

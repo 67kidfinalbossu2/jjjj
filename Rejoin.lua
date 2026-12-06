@@ -7,10 +7,10 @@ return function(scope,services,hooks,environment)
  local intent='WinterSoul-Rejoin-'..player.UserId..'.txt'
  local snapshot,expected,started,failure
  local function write(value)if type(env.writefile)=='function'then pcall(env.writefile,intent,value)end end
- local function restore(message)
+ local function restore(message,excluded)
   if not api.Active then return end
   generation+=1;api.Active=false;expected=nil;write('0');api.Status=message
-  if hooks.Restore then hooks.Restore(snapshot,message)end;snapshot=nil
+  if hooks.Restore then hooks.Restore(snapshot,message,excluded)end;snapshot=nil
  end
  scope:Connect(services.TeleportService.TeleportInitFailed,function(who,code,message)
   if api.Active and expected and who==player then failure=tostring(message or code);started=false end
@@ -27,9 +27,16 @@ return function(scope,services,hooks,environment)
   return valid(version)
  end
  function api.Start(destination)
+  local candidates
   if destination then
-   if type(destination)~='table'or type(destination.PlaceId)~='number'or destination.PlaceId<=0 or destination.PlaceId%1~=0 or type(destination.JobId)~='string'or not destination.JobId:match('^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$')then return false,'Invalid event server destination'end
-   destination={PlaceId=destination.PlaceId,JobId=destination.JobId}
+   if type(destination)~='table'then return false,'Invalid event server destination'end
+   candidates={}
+   local input=destination.Candidates or{destination}
+   if type(input)~='table'or#input==0 or#input>6 then return false,'Choose 1–6 server destinations'end
+   for _,row in ipairs(input)do
+    if type(row)~='table'or type(row.PlaceId)~='number'or row.PlaceId<=0 or row.PlaceId%1~=0 or type(row.JobId)~='string'or not row.JobId:match('^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$')then return false,'Invalid event server destination'end
+    candidates[#candidates+1]={PlaceId=row.PlaceId,JobId=row.JobId}
+   end
   end
   if api.Active then return false,'A rejoin is already pending'end
   api.Active=true;generation+=1;local version=generation
@@ -48,28 +55,37 @@ if not ok or value~=%q then return end
 pcall(writefile,%q,'0')
 loadstring(game:HttpGet(%q))()]],intent,token,intent,env.WinterSoulBootstrapURL or'https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))
     end
-    for attempt=1,2 do
+    local attempts=candidates and math.max(2,#candidates)or 2
+    for attempt=1,attempts do
+     local choice=candidates and candidates[math.min(attempt,#candidates)]
      if not valid(version)then return end
      expected=true;started=false;failure=nil
      local same=attempt==1 and #services.Players:GetPlayers()>1 and type(game.JobId)=='string'and game.JobId~=''
-     api.Status=destination and('Joining selected event server · attempt '..attempt..'/2')or(same and'Rejoining current server'or'Rejoining through Roblox matchmaking')
+     api.Status=choice and('Joining server · attempt '..attempt..'/'..attempts)or(same and'Rejoining current server'or'Rejoining through Roblox matchmaking')
+     if hooks.Status then hooks.Status(api.Status)end
      local sent,message=pcall(function()
-      if destination then services.TeleportService:TeleportToPlaceInstance(destination.PlaceId,destination.JobId,player)
-      elseif same then services.TeleportService:TeleportToPlaceInstance(game.PlaceId,game.JobId,player)
-      else services.TeleportService:Teleport(game.PlaceId,player)end
+      if choice then return services.TeleportService:TeleportToPlaceInstance(choice.PlaceId,choice.JobId,player)
+      elseif same then return services.TeleportService:TeleportToPlaceInstance(game.PlaceId,game.JobId,player)
+      else return services.TeleportService:Teleport(game.PlaceId,player)end
      end)
-     if not sent then failure=tostring(message)end
+     if not sent then failure=tostring(message)elseif message==false then failure='Roblox declined the server change'end
      if not wait(version,10,function()return started or failure end)then return end
      if started then
       if not wait(version,25,function()return failure~=nil end)then return end
-      if not failure then error('Rejoin did not leave the current session',0)end
+      if not failure then failure='Teleport was acknowledged but did not leave the session';started=false end
      end
-     if attempt==2 then error(failure or'Rejoin request timed out',0)end
+     if hooks.Status then hooks.Status(failure or'No teleport acknowledgement','WARN')end
+     if attempt==attempts then error(failure or'Server change request timed out',0)end
+     if not wait(version,.5)then return end
     end
    end)
    if valid(version)then restore(good and'Rejoin cancelled'or tostring(why))end
   end)
   return true
+ end
+ function api.Cancel(excluded)
+  if not api.Active then return false end
+  restore('Server change cancelled',excluded);return true
  end
  function api.Destroy()
   if not started then write('0')end

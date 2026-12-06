@@ -51,6 +51,9 @@ local Runtime=require('./runtime');local fs,luau=require('@lune/fs'),require('@l
  players.GetPlayers=function()return {me,targets[1].Player,targets[2].Player}end
  e.Scope=rt:Run(fs.readFile('Scope.lua')).new()
  local queued={};e.queueonteleport=function(source)queued[#queued+1]=source end
+ local dryGround=false
+ e.RaycastParams={new=function()return{}end}
+ rt.Services.Workspace.Raycast=function()if dryGround then return{Instance={Name='CafeFloor'},Material=e.Enum.Material.Grass,Position=e.Vector3.new(0,0,0),Normal=e.Vector3.new(0,1,0)}end end
  local m=rt:Run(fs.readFile('modules/supplied/bounty.lua'))
  for _,key in ipairs({'AutoInstinct','AutoV4','AutoBuso','AutoServerHop','LowEffects','GraphicsFlags'})do m.SetOption(key,false)end
  m.SetOption('MeleeInterval',.25) -- requested timing in both comparison runs
@@ -119,6 +122,9 @@ assert(originalTween==m.State.TweenObj,'Water safety must preserve the original 
 local travelPart=assert(m.State.PartTele);local x,z=travelPart.Position.X,travelPart.Position.Z
 travelPart.CFrame=e.CFrame.new(x,-50,z);rt.Services.RunService.Stepped:Fire(0,.05)
 assert(travelPart.Position.Y>=8 and travelPart.Position.X==x and travelPart.Position.Z==z and originalTween==m.State.TweenObj,'Water recovery must preserve original horizontal travel and its tween')
+dryGround=true;e.advance(.3);root.CFrame=e.CFrame.new(root.Position.X,0,root.Position.Z);travelPart.CFrame=root.CFrame
+assert(root.Position.Y==0 and travelPart.Position.Y==0,'Low solid ground must keep the original route without a water snap')
+dryGround=false;e.advance(.3);root.CFrame=e.CFrame.new(root.Position.X,40,root.Position.Z)
 assert(combo.Phase=='Hunt'and m.State.Target==targets[1].Player and purchases==0,'Outside combat must happen before buying a boat')
 assert(#packets>0,'The original Kit engine must actually attack the outside player')
 assert(not m.Settings.AutoServerHop and not m.Settings.ResumeAfterHop)
@@ -198,11 +204,12 @@ step(40);assert(combo.Active and combo.Phase=='Empty','Failed pickups must not t
 -- Integrated Kit starts without a dealer requirement and hops once after exhaustion.
 for _,who in ipairs({targets[1].Player,targets[2].Player,gamma})do who:SetAttribute('PvpDisabled',true)end
 combo.ServerHop=true;combo.SetBoatEnabled(false);combo.PreferredBoat='Dinghy'
-local nativeHop=m.Hop;local hops=0;m.Hop=function()hops+=1;assert(m.State.Running and m.Settings.ResumeAfterHop and m.Settings.AutoServerHop)end
+local nativeHop=m.Hop;local hops=0;m.Hop=function()hops+=1;m.State.HopQueued=true;assert(m.State.Running and m.Settings.ResumeAfterHop and m.Settings.AutoServerHop)end
 local requestsAtEmpty=#requested;combo.Start();assert(combo.Phase=='Empty'and combo.Active)
 step(190);assert(hops==0 and #requested==requestsAtEmpty,'No target must not buy boats or hop early')
 step(20);assert(combo.Phase=='Hop'and hops==1 and #requested==requestsAtEmpty)
 step(20);assert(hops==1,'An in-progress hop must not be requested repeatedly')
+combo.SetServerHop(false);assert(combo.Active and not m.State.HopQueued and combo.Phase=='Recovery','Turning server hop Off must cancel a queued hop without disabling bounty');step(10);assert(combo.Phase=='Empty'and combo.Active and hops==1)
 combo.Stop();m.Hop=nativeHop
 m.Destroy();e.Scope:Destroy()
 print('PASS real Kit + boat outside-first combat, geometry gate, Miracle-first/Dinghy fallback, single capture, 700-stud exit, protection wait, sequential pickup, PvP recheck and scoped cleanup')

@@ -46,10 +46,13 @@ function api.Filter(data,category,now)
   if i>400 then break end;if type(row)~='table'then continue end
   local job=api.DecodeJob(row.jobId);local place=tonumber(row.placeId);local at=api.Timestamp(row.timestamp)
   local count,capacity=tostring(row.players):match('^(%d+)/(%d+)$');count,capacity=tonumber(count),tonumber(capacity)
-  if job and job~=game.JobId and not seen[job]and seas[place]and(not api.CurrentSea or seas[place]==seas[game.PlaceId])and at and at<=now+30 and now-at<=api.MaxAge and count and capacity and capacity<=100 and count>=0 and count<capacity then
-   seen[job]=true;out[#out+1]={PlaceId=place,JobId=job,At=at,Players=count,Capacity=capacity,Detail=summary(row),Sea=seas[place]}
+  if job and job~=game.JobId and seas[place]and(not api.CurrentSea or seas[place]==seas[game.PlaceId])and at and at<=now+30 and now-at<=api.MaxAge and count and capacity and capacity<=100 and count>=0 and count<capacity then
+   local previous=seen[job]
+   if previous and previous.At>=at then continue end
+   local entry={PlaceId=place,JobId=job,At=at,Players=count,Capacity=capacity,Detail=summary(row),Sea=seas[place]};seen[job]=entry
   end
  end
+ for _,entry in pairs(seen)do out[#out+1]=entry end
  table.sort(out,function(a,b)if a.At==b.At then return a.JobId<b.JobId end;return a.At>b.At end);return out
 end
 local function status(window,message,level)
@@ -88,10 +91,12 @@ function api.Refresh(window)
  return true
 end
 function api.Join(window,selected)
- local row=selected and labels[api.Selected]or api.Rows[1]
+ local row;if selected then row=labels[api.Selected]else row=api.Rows[1]end
  if not row then status(window,'Refresh reports and choose an available server','WARN');return false end
  if os.time()-row.At>api.MaxAge then status(window,'This report expired; refresh first','WARN');return false end
- local ok,why=JoinEventServer(row.PlaceId,row.JobId)
+ local ok,why
+ if not selected and type(JoinServerCandidates)=='function'then local choices={};for _,candidate in ipairs(api.Rows)do if os.time()-candidate.At<=api.MaxAge then choices[#choices+1]=candidate;if #choices>=4 then break end end end;ok,why=JoinServerCandidates(choices)
+ else ok,why=JoinEventServer(row.PlaceId,row.JobId)end
  status(window,ok and('Joining Sea '..row.Sea..' · '..row.Detail)or tostring(why),ok and'INFO'or'ERROR');return ok
 end
 function api.Dispatch(key,value,window)

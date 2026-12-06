@@ -11,14 +11,15 @@ Modes.List={
 }
 Modes.ById={};for _,mode in ipairs(Modes.List)do Modes.ById[mode.Id]=mode end
 local common={Home=true,Config=true,Themes=true}
-local modePages={pvp={HUD=true,Keybinds=true},kit={AutoBounty=true,Players=true,FFlags=true},gravity={AutoBountyGravity=true,Players=true,FFlags=true},fragments={TikiKaitun=true,FFlags=true},dungeons={Dungeon=true,FFlags=true},farm={Farm=true,TikiKaitun=true,Dungeon=true,FFlags=true},hop={HopServer=true}}
+local modePages={pvp={HUD=true,Keybinds=true},kit={AutoBounty=true,Players=true,FFlags=true},gravity={AutoBountyGravity=true,Players=true,FFlags=true},fragments={TikiKaitun=true,FFlags=true},dungeons={Dungeon=true,FFlags=true},farm={Farm=true,TikiKaitun=true,Dungeon=true,FFlags=true,Teleport=true,HopServer=true},hop={HopServer=true}}
 local isolated={AutoBounty=true,AutoBountyGravity=true,TikiKaitun=true,Dungeon=true,Farm=true,HopServer=true}
 function Modes.Catalog(catalog,id,secondary)
  assert(Modes.ById[id]and not Modes.ById[id].Soon,'Unavailable Winter Soul mode')
  assert(not secondary or(Modes.ById[secondary]and secondary~=id),'Unavailable second mode')
  local out={}
  for _,tab in ipairs(catalog)do
-  local include=common[tab.Id]or((id=='pvp'or secondary=='pvp')and not isolated[tab.Id])or(modePages[id]and modePages[id][tab.Id])or(modePages[secondary]and modePages[secondary][tab.Id])
+  local farmPage=tab.Id:match('^Farm')~=nil
+  local include=((id=='farm'or secondary=='farm')and farmPage)or common[tab.Id]or((id=='pvp'or secondary=='pvp')and not isolated[tab.Id]and not farmPage)or(modePages[id]and modePages[id][tab.Id])or(modePages[secondary]and modePages[secondary][tab.Id])
   if tab.Id=='HUD'or tab.Id=='Keybinds'then include=id=='pvp'or secondary=='pvp'end
   if include then
    local copy=table.clone(tab);copy.Controls={}
@@ -26,6 +27,8 @@ function Modes.Catalog(catalog,id,secondary)
    out[#out+1]=copy
   end
  end
+ local farmOrder={'Home','Farm','FarmCombat','FarmMaterials','FarmBosses','FarmMastery','FarmRaids','FarmSea','FarmFruits','FarmStyles','FarmStats','FarmQuests','FarmInventory','FarmActivity','Teleport','HopServer','FFlags','TikiKaitun','Dungeon','Config','Themes'}
+ if id=='farm'then local priority={};for i,name in ipairs(farmOrder)do priority[name]=i end;table.sort(out,function(a,b)return(priority[a.Id]or 17.5)<(priority[b.Id]or 17.5)end)end
  return out
 end
 function Modes.Selection(env,session,player,http,gameId)

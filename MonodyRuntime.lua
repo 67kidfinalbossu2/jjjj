@@ -110,6 +110,8 @@ return function(window,config)
         env.ResetTheme=function() window:SetTheme('Dark') end
         env.RejoinServer=function()return self:Rejoin()end
         env.JoinEventServer=function(place,id)return self:Rejoin({PlaceId=place,JobId=id})end
+        env.JoinServerCandidates=function(candidates)return self:Rejoin({Candidates=candidates})end
+        env.CancelServerChange=function()if self.RejoinController then return self.RejoinController.Cancel()end;return false end
         env.GetAutomationTarget=function(owner)
             local path=owner=='dungeon'and'modules/supplied/dungeon.lua'or owner=='farm'and'modules/farm/farm_controller.lua'
             local record=path and self.Modules[path];if not record then return end
@@ -443,7 +445,7 @@ return function(window,config)
             local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
             local factory=compile(read(folder..'/Rejoin.lua'),'WinterSoulRejoin',base)()
             local rejoinEnv=setmetatable({WinterSoulBootstrapURL=config.LoaderURL},{__index=base})
-            local hooks={}
+            local hooks={Status=function(text,level)window:LogAutomation('hop_search',level or'INFO',text)end}
             hooks.Pause=function()
                 window:SaveConfig()
                 window.TeleportPending=true;window.ConfigLoading=true
@@ -475,10 +477,10 @@ return function(window,config)
                 local manual=self.Modules['modules/supplied/gravity.lua']
                 return not manual or not manual.Value.GetStatus().Busy
             end
-            hooks.Restore=function(snapshot,message)
+            hooks.Restore=function(snapshot,message,excluded)
                 if window.Destroyed or self.Destroyed then return end
                 window.TeleportPending=nil;self.RejoinApplying=true
-                for _,control in ipairs(snapshot or{})do control:Set(true)end
+                for _,control in ipairs(snapshot or{})do if control~=excluded then control:Set(true)end end
                 self.RejoinApplying=nil;window.ConfigLoading=false;window:_queueConfigSave()
                 window:Notify('Rejoin',message..' · previous controls restored')
             end
@@ -498,7 +500,11 @@ return function(window,config)
             pcall(function()game:GetService('StarterGui'):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,true)end)
             window:Notify('Game HUD','Native HUD restored.');return
         end
-        assert(not window.TeleportPending or self.RejoinApplying,'Rejoin is pending; wait for it to finish')
+        if window.TeleportPending and not self.RejoinApplying and self.RejoinController then
+            if item.Kind=='Toggle'and value==false then self.RejoinController.Cancel(window:ResolveControl(item.Name))
+            elseif(item.Feature=='hop_search'or item.Feature=='general_hop')and item.Key=='cancel'then self.RejoinController.Cancel()end
+        end
+        assert(not window.TeleportPending or self.RejoinApplying,'A server change is pending; cancel it before starting another feature')
         if item.Name=='Fly'and value==true and globals.WinterSoulClaimMovement then globals.WinterSoulClaimMovement()end
         if item.Feature then
             if not self.Features then local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope;self.Features=compile(read(folder..'/FeatureRuntime.lua'),'WinterSoulFeatures',self:Environment(scope))()(self,window,config)end

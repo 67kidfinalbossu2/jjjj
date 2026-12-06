@@ -1,3 +1,10 @@
+# Farm hub and reliability follow-up — 2026-12-06
+
+- Expanded Farm to 21 lazy pages with materials, bosses, mastery, raids, sea NPCs, fruit tools, fighting styles, stats, quest progress, inventory and activity; Tiki and Dungeons are near the end.
+- Reused Dragon Fury's target-directed native M1 packet path for fruit attacks, added missing Dungeon Gun selection, and fixed Farm resetting its own switch during movement ownership. Main/floating Off and cancellation rollback now retain user intent.
+- Added general native/public server discovery, population filters, recent-server avoidance, alternative candidates and cancellation; fixed discovery reset cancelling its own teleport.
+- Restricted Kit's water correction to unsafe crossings instead of low solid-ground routes. The original tween is preserved; queued hops cancel on Off and receive a full attempt budget.
+
 # Latest update — 2026-12-06
 
 - Kit boat extraction is optional; server hopping defaults On. Added vertical water recovery and stronger upright boat holds while preserving the original Kit tween calculation. Failed pickups retry once then skip; recoverable errors keep scanning. Logs include phase and retry/recovery warnings.

@@ -19,7 +19,8 @@ local window;local showPicker,openMode;local introPlayed=false;local primary,sec
 openMode=function(id,extra,seed)
  local mode=modes.ById[id];assert(mode and not mode.Soon);primary,secondary=id,extra
  local other=extra and modes.ById[extra];local name=mode.Name..(other and(' + '..other.Name)or'')
- window=create(Soul,images,modes.Catalog(catalog,id,extra),nil,{Preview=true,ModeId=id,ModeName=name,Title='Winter Soul ('..name..')',ProfileKey=id..(extra and('-'..extra)or''),ConfigSeed=seed,SuppressInitialIntro=introPlayed,SecondaryMode=extra,AvailableModes=modes.List,OnCombine=function(value)
+ local sourceCatalog=(id=='farm'or extra=='farm')and rt:Run(fs.readFile('FarmCatalog.lua'))(catalog)or catalog
+ window=create(Soul,images,modes.Catalog(sourceCatalog,id,extra),nil,{Preview=true,ModeId=id,ModeName=name,Title='Winter Soul ('..name..')',ProfileKey=id..(extra and('-'..extra)or''),ConfigSeed=seed,SuppressInitialIntro=introPlayed,SecondaryMode=extra,AvailableModes=modes.List,OnCombine=function(value)
   if value=='None'then value=nil end;window:SaveConfig();local saved=window:ReadSavedConfig();window:Destroy();openMode(primary,value,saved)
  end,OnChangeMode=function()showPicker()end,ScriptCatalog=rt:Run(fs.readFile('ScriptCatalog.lua'))})
  introPlayed=true;rt.Env.advance(3.2)

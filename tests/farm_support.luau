@@ -64,7 +64,7 @@ assert(aura.Status~='Off'and aura.Requests>0)
 local fruit=obj('Tool','Kitsune',c);fruit.ToolTip='Blox Fruit';normal.Parent=bag
 local netFolder=obj('Folder','Modules',S.ReplicatedStorage);local net=obj('Folder','Net',netFolder)
 local attack=obj('RemoteEvent','RE/RegisterAttack',net);local hit=obj('RemoteEvent','RE/RegisterHit',net);local bursts=0
-attack.FireServer=function(_,interval)assert(interval==0)end
+attack.FireServer=function(_,interval)assert(interval==.15)end
 hit.FireServer=function(_,head,targets)bursts+=1;for _,entry in ipairs(targets)do assert(entry[1]~=playerModel)end end
 local click=obj('RemoteEvent','LeftClickRemote',fruit);click.FireServer=function()end
 aura.Set('farm_fruit',true);farm.Dispatch('weapon','Blox Fruit',w);step(4);assert(bursts>0,'Fruit bursts must use only the current NPC target set')

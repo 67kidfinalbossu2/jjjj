@@ -22,7 +22,7 @@ class Handler(BaseHTTPRequestHandler):
             length=int(self.headers.get('Content-Length','0'))
             if length>256000: raise ValueError('Request too large')
             req=json.loads(self.rfile.read(length))
-            build=hashlib.sha256((ROOT/'WinterSoul.lua').read_bytes()+(ROOT/'Monody.lua').read_bytes()+(ROOT/'MonodyCatalog.lua').read_bytes()+(ROOT/'Launcher.lua').read_bytes()+(ROOT/'Modes.lua').read_bytes()).hexdigest()[:12]
+            build=hashlib.sha256((ROOT/'WinterSoul.lua').read_bytes()+(ROOT/'Monody.lua').read_bytes()+(ROOT/'MonodyCatalog.lua').read_bytes()+(ROOT/'Launcher.lua').read_bytes()+(ROOT/'Modes.lua').read_bytes()+(ROOT/'FarmCatalog.lua').read_bytes()).hexdigest()[:12]
             if req.get('build') and req['build']!=build and any(not a.get('name') and a.get('id') for a in req.get('actions',[])): req['actions']=[]
             req['width']=max(280,min(2400,int(req.get('width',1440))))
             req['height']=max(240,min(1800,int(req.get('height',960))))
