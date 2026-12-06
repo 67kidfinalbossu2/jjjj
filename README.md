@@ -2,6 +2,25 @@
 
 A native Roblox interface and modular Blox Fruits project. The repository is [67kidfinalbossu2/jjjj](https://github.com/67kidfinalbossu2/jjjj).
 
+## Choose a Winter Soul mode
+
+The first run opens the Winter Soul selector. It remembers the selected mode for your account and game; later runs open it directly. Use **Config → Change Winter Soul mode** to return to selection. Each mode has its own saved settings and uses Winter's existing UI. Only its features load. Legacy preferences are imported without overwriting the old profile.
+
+| Mode | Editable mode entry | Direct script entry |
+| --- | --- | --- |
+| Winter Soul (PvP) | `modes/pvp.lua` | `entries/pvp.lua` |
+| Winter Soul (Kit Bounty) | `modes/kit.lua` | `entries/kit.lua` |
+| Winter Soul (Gravity Bounty) | `modes/gravity.lua` | `entries/gravity.lua` |
+| Winter Soul (Fragments) | `modes/fragments.lua` | `entries/fragments.lua` |
+| Winter Soul (HVH) | `modes/hvh.lua` | `entries/hvh.lua` |
+| Winter Soul (Dungeons) | `modes/dungeons.lua` | `entries/dungeons.lua` |
+
+**HVH contains only the UI shell**, as requested. **Farm is marked Soon** and cannot launch or become the remembered mode. PvP keeps the existing combat/utilities UI; the dedicated bounty, Tiki and Dungeon tabs live in their own modes. `WinterSoulConfig.Mode` optionally chooses a mode explicitly. Direct script entries provide separate URLs while sharing the UI and lazy runtime.
+
+Fragments adapts the supplied [Tiki Kaitun source](https://raw.githubusercontent.com/ProjectSpooky/67kaitunbydarling/main/tiki_kaitun.lua.txt) to Winter controls. Eight farming/attack/protection/maintenance functions are compared byte-for-byte with the archived reference by `tests/fragments_reference.py`. The source's external interface is not opened.
+
+Kit bounty keeps its toggle enabled through death, waits for a healthy spawned character and resumes with Haki/Ken. Low-health boat travel pauses for recovery. Kit and Gravity each preserve their enabled state/settings for their selected mode; they remain exclusive movement owners. Automatic reload requires the executor's teleport-queue/file capabilities.
+
 ## Launch
 
 ```lua

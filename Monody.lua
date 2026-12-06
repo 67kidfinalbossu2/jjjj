@@ -1,7 +1,9 @@
 -- Monody's actual control catalog rendered by Winter Soul.
 return function(Soul,images,catalog,runtimeFactory,options)
     options=options or {}
-    local w=Soul:CreateWindow({Name=game:GetService('Players').LocalPlayer.DisplayName,Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true,IntroFactory=options.IntroFactory,IntroPack=options.IntroPack})
+    local w=Soul:CreateWindow({Name=game:GetService('Players').LocalPlayer.DisplayName,Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true,ProfileKey=options.ProfileKey,ModeId=options.ModeId,IntroFactory=options.IntroFactory,IntroPack=options.IntroPack})
+    w.ModeId=options.ModeId;w.Title=options.Title or'Winter Soul'
+    if options.ModeName then w.Brand:FindFirstChild('Byline').Text=options.ModeName..' · by Darling'end
     w.Options.MigrateConfig=function(saved)
         -- Earlier resets saved all switches Off, including appearance preferences.
         -- Repair that legacy profile once; later explicit appearance choices persist.
@@ -125,7 +127,9 @@ return function(Soul,images,catalog,runtimeFactory,options)
     w:Batch(function()
         for _,tab in ipairs(catalog) do
             w:CreateTab({Name=tab.Name,Content=function(page)
-                if tab.Id=='Home' then page:CreateHome({Sea='Blox Fruits'});return end
+                if tab.Id=='Home' then
+                    if options.EmptyMode then page:CreateSection({Name=options.ModeName,Description=''});page:CreateParagraph({Name='Winter Soul',Content='No features configured.'})
+                    else page:CreateHome({Sea='Blox Fruits'})end;return end
                 if tab.Id=='Themes' then
                     page:CreateSection({Name='Appearance'})
                     page:CreateDropdown({Name='Theme',Options=Soul:GetThemes(),CurrentOption=w.Theme,Flag='Theme',Callback=function(v) w:SetTheme(v) end})
@@ -136,6 +140,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     return
                 end
                 if tab.Id=='Config'then
+                    if options.OnChangeMode then page:CreateButton({Name='Change Winter Soul mode',Icon='layout-grid',Callback=options.OnChangeMode})end
                     page:CreateToggle({Name='Startup animation',AppearancePreference=true,CurrentValue=w.StartupAnimationEnabled~=false,Flag='StartupAnimation',Callback=function(v)w:SetStartupAnimation(v)end})
                     page:CreateSlider({Name='UI width',Min=320,Max=1400,Increment=10,CurrentValue=w.PreferredWidth or w.Width or 800,Flag='WindowWidth',Callback=function(v)w:SetDimensions(v,w.PreferredHeight)end})
                     page:CreateSlider({Name='UI height',Min=320,Max=1100,Increment=10,CurrentValue=w.PreferredHeight or w.Height or 720,Flag='WindowHeight',Callback=function(v)w:SetDimensions(w.PreferredWidth,v)end})

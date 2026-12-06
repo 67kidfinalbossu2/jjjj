@@ -9,7 +9,7 @@ end
 e.setfenv=function(fn,env)environments[fn]=env;return fn end
 e.getcustomasset=function(path)assert(rt.Files[path]);return path end
 local fixtures={}
-for _,path in ipairs({'Loader.lua','WinterSoul.lua','Monody.lua','MonodyRuntime.lua','MonodyCatalog.lua','Scope.lua','Capture.lua','ModuleInfo.lua','FeatureRuntime.lua','modules/ui/entrance.lua','modules/ui/controls_hud.lua','assets/rain.png','assets/room.png','assets/night.png','assets/home-portrait.png','assets/snowflake-icon.png','assets/intro/winter-intro.bin'})do fixtures[path]=fs.readFile(path)end
+for _,path in ipairs({'App.lua','Modes.lua','Session.lua','Launcher.lua','modes/pvp.lua','Loader.lua','WinterSoul.lua','Monody.lua','MonodyRuntime.lua','MonodyCatalog.lua','Scope.lua','Capture.lua','ModuleInfo.lua','FeatureRuntime.lua','modules/ui/entrance.lua','modules/ui/controls_hud.lua','assets/rain.png','assets/room.png','assets/night.png','assets/home-portrait.png','assets/snowflake-icon.png','assets/intro/winter-intro.bin'})do fixtures[path]=fs.readFile(path)end
 local release=assert(fixtures['Loader.lua']:match('local release = "([%x]+)"'))
 e.game.HttpGet=function(_,url)
  local path=assert(url:match('/'..release..'/(.+)$'));requests[path]=(requests[path]or 0)+1
@@ -23,6 +23,7 @@ local main=obj('ScreenGui','Main',gui);local skills=obj('Frame','Skills',main)
 skills.Position=e.UDim2.fromOffset(500,200);skills.AbsolutePosition=e.Vector2.new(500,200);skills.AbsoluteSize=e.Vector2.new(200,250)
 local z=obj('TextButton','Z',skills);z.Position=e.UDim2.fromOffset(10,20);z.AbsolutePosition=e.Vector2.new(510,220);z.AbsoluteSize=e.Vector2.new(100,40)
 local default=z.Position
+e._G.WinterSoulConfig={Mode='pvp'}
 local w=rt:Run(fs.readFile('Loader.lua'));e.advance(3.2)
 local edit=w:ResolveControl('Unlock Dragging (Edit Controls)')
 assert(not requests['modules/ui/controls_hud.lua'],'Building HUD must not download the feature eagerly')

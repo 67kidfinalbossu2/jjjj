@@ -4,6 +4,10 @@ local player=game:GetService('Players').LocalPlayer;local players=game:GetServic
 local rs=game:GetService('ReplicatedStorage');local run=game:GetService('RunService')
 local api={Active=false,Phase='Off',Status='Ready',BoatType='Dinghy',Mode='Most populated safe zone',Speed=250,Completed=0}
 local link,tween,operation,purchasePending;local generation=0
+local function waterFloor()
+ local water=workspace:FindFirstChild('WaterBase-Plane',true)
+ return(water and water:IsA('BasePart')and water.Position.Y or 0)+8
+end
 local function status(text)if api.Status==text then return end;api.Status=text;if api.OnStatus then api.OnStatus(text)end end
 local function body(who)
  local c=who and who.Character;local h=c and c:FindFirstChildOfClass('Humanoid');local r=c and c:FindFirstChild('HumanoidRootPart')
@@ -106,11 +110,13 @@ local function pickTarget(op)
  return nearest,bestZone,bestRadius,bestCount
 end
 local function restore(op,final)
+ if op.MoverLink then op.MoverLink:Disconnect();op.MoverLink=nil end
  if final and op.SeatingOriginal~=nil and op.Humanoid then pcall(op.Humanoid.SetStateEnabled,op.Humanoid,Enum.HumanoidStateType.Seated,op.SeatingOriginal);op.SeatingOriginal=nil end
  for _,connection in ipairs(op.NoclipLinks or{})do connection:Disconnect()end
  op.NoclipLinks,op.NoclipParts=nil,nil
  if op.TravelHold then op.TravelHold:Destroy();op.TravelHold=nil end
  if op.BoatHold then op.BoatHold:Destroy();op.BoatHold=nil end
+ if op.BoatGyro then op.BoatGyro:Destroy();op.BoatGyro=nil end
  for object,properties in pairs(op.Saved or{})do
   if object.Parent then for key,value in pairs(properties)do pcall(function()object[key]=value end)end end
  end
@@ -138,6 +144,7 @@ local function phase(op,name,text,timeout)
  status(text)
 end
 local function moveRoot(op,root,goal)
+ goal=CFrame.new(goal.Position.X,math.max(op.WaterFloor+4,goal.Position.Y),goal.Position.Z)*goal.Rotation
  if(root.Position-goal.Position).Magnitude<=8 then if tween then tween:Cancel();tween=nil end;return true end
  if not tween or tween.PlaybackState~=Enum.PlaybackState.Playing or op.Goal~=goal then
   if tween then tween:Cancel()end;op.Goal=goal
@@ -146,12 +153,17 @@ local function moveRoot(op,root,goal)
  return false
 end
 local function align(op,part,cf)
- local lowest=math.min(op.Driver.Position.Y,part.Position.Y)
- if op.Passenger then lowest=math.min(lowest,op.Passenger.Position.Y)end
- for _,passenger in ipairs(op.Captured)do lowest=math.min(lowest,passenger.Seat.Position.Y)end
- local lift=math.max(0,op.WaterFloor-(cf.Position.Y+lowest-part.Position.Y))
- if lift>0 then cf=CFrame.new(cf.Position+Vector3.new(0,lift,0))*cf.Rotation end
- op.Boat:PivotTo(cf*part.CFrame:Inverse()*op.Boat:GetPivot())
+ local pivot=op.Boat:GetPivot();local offset=pivot:ToObjectSpace(part.CFrame).Position
+ local position=cf.Position-op.TravelRotation:VectorToWorldSpace(offset)
+ local goal=CFrame.new(position)*op.TravelRotation
+ local function height(seat)return goal:PointToWorldSpace(pivot:ToObjectSpace(seat.CFrame).Position).Y end
+ local lowest=math.min(height(op.Driver),height(part))
+ if op.Passenger then lowest=math.min(lowest,height(op.Passenger))end
+ for _,passenger in ipairs(op.Captured)do lowest=math.min(lowest,height(passenger.Seat))end
+ if lowest<op.WaterFloor then goal=CFrame.new(position+Vector3.new(0,op.WaterFloor+.25-lowest,0))*op.TravelRotation end
+ op.Boat:PivotTo(goal)
+ if op.BoatHold then op.BoatHold.Position=op.Hull.Position end
+ if op.BoatGyro then op.BoatGyro.CFrame=op.Hull.CFrame.Rotation end
 end
 local function progress(op,position,remaining)
  if remaining<=8 or not op.ProgressPosition or(position-op.ProgressPosition).Magnitude>=2 then
@@ -159,11 +171,14 @@ local function progress(op,position,remaining)
  end
  assert(os.clock()-op.ProgressAt<5,'Boat movement stalled; check collisions and boat ownership before retrying.')
 end
+local protectBoat
 local function prepareBoat(op,boat)
  local seat=driver(boat);assert(seat,'The boat has no driver seat.')
  op.Boat,op.Driver,op.Hull=boat,seat,boat.PrimaryPart or seat.AssemblyRootPart or seat
- local water=workspace:FindFirstChild('WaterBase-Plane',true)
- op.WaterFloor=(water and water:IsA('BasePart')and water.Position.Y or 0)+4
+ local pivot=boat:GetPivot();local look=seat.CFrame.LookVector;local flat=Vector3.new(look.X,0,look.Z)
+ op.TravelRotation=CFrame.lookAt(Vector3.zero,flat.Magnitude>.001 and flat.Unit or Vector3.new(0,0,-1)).Rotation*pivot:ToObjectSpace(seat.CFrame).Rotation:Inverse()
+ op.WaterFloor=waterFloor()
+ protectBoat(op);align(op,seat,seat.CFrame)
  phase(op,'Board','Boarding '..boat.Name,8)
 end
 local function save(op,object,key,value)
@@ -172,6 +187,7 @@ local function save(op,object,key,value)
  object[key]=value
 end
 applyNoclip=function(op)
+ for object,values in pairs(op.NativeMovers or{})do if object.Parent then for key,value in pairs(values)do if object[key]~=value then save(op,object,key,value)end end end end
  for part in pairs(op.NoclipParts or{})do
   if not part.Parent then op.NoclipParts[part]=nil;continue end
   -- Touch stays enabled for native seating; even the active seat must pass walls.
@@ -205,6 +221,25 @@ local function trackNoclip(op,model)
  for _,part in ipairs(model:GetDescendants())do remember(part)end
  op.NoclipLinks[#op.NoclipLinks+1]=Scope:Connect(model.DescendantAdded,add)
  applyNoclip(op)
+end
+protectBoat=function(op)
+ op.NativeMovers=op.NativeMovers or{}
+ local function mover(object)
+  if object:GetAttribute('WinterSoulOwned')or object==op.BoatHold or object==op.BoatGyro then return end
+  local values
+  if object:IsA('BodyPosition')or object:IsA('BodyVelocity')then values={MaxForce=Vector3.zero}
+  elseif object:IsA('BodyGyro')then values={MaxTorque=Vector3.zero}
+  elseif object:IsA('BodyForce')or object:IsA('BodyThrust')then values={Force=Vector3.zero}
+  elseif object:IsA('LinearVelocity')or object:IsA('VectorForce')or object:IsA('AlignPosition')or object:IsA('AlignOrientation')then values={Enabled=false}end
+  if values then op.NativeMovers[object]=values;for key,value in pairs(values)do save(op,object,key,value)end end
+ end
+ for _,object in ipairs(op.Boat:GetDescendants())do mover(object)end
+ if not op.MoverLink then op.MoverLink=Scope:Connect(op.Boat.DescendantAdded,mover);op.NoclipLinks=op.NoclipLinks or{} end
+ if not op.BoatHold then
+  op.BoatHold=Scope:New('BodyPosition',op.Hull);op.BoatHold.Name='WinterBoatWaterHold';op.BoatHold.MaxForce=Vector3.new(1e9,1e9,1e9);op.BoatHold.Position=op.Hull.Position
+  op.BoatGyro=Scope:New('BodyGyro',op.Hull);op.BoatGyro.Name='WinterBoatUpright';op.BoatGyro.MaxTorque=Vector3.new(1e9,1e9,1e9);op.BoatGyro.CFrame=op.Hull.CFrame.Rotation
+ end
+ trackNoclip(op,op.Boat);trackNoclip(op,player.Character)
 end
 local function travelHold(op,root)
  if not op.TravelHold then
@@ -244,18 +279,7 @@ local function attach(op,who,zone,radius)
  assert(seat,'Choose a boat with a free passenger seat.')
  op.Target,op.Zone,op.Radius,op.Passenger=who,zone,radius,seat;op.Tried[who]=true;op.ConfirmedAt=nil
  save(op,seat,'Disabled',false);save(op,seat,'CanTouch',true);save(op,seat,'CanCollide',false);save(op,seat,'CollisionGroup','Default')
- for _,object in ipairs(op.Boat:GetDescendants())do
-  if object:IsA('BodyPosition')then save(op,object,'MaxForce',Vector3.zero)
-  elseif object:IsA('BodyVelocity')and object~=op.BoatHold then save(op,object,'MaxForce',Vector3.zero)
-  elseif object:IsA('BodyGyro')then save(op,object,'MaxTorque',Vector3.zero)
-  elseif object:IsA('LinearVelocity')then save(op,object,'MaxForce',0)
-  elseif object:IsA('AlignPosition')then save(op,object,'Enabled',false)
-  elseif object:IsA('AlignOrientation')then save(op,object,'Enabled',false)end
- end
  phase(op,'Approach','Travelling to '..who.Name,150)
- if not op.BoatHold then
-  local hold=Scope:New('BodyVelocity',op.Hull);hold.Name='WinterBoatWaterHold';hold.MaxForce=Vector3.new(1e9,1e9,1e9);hold.Velocity=Vector3.zero;op.BoatHold=hold
- end
  trackNoclip(op,op.Boat);trackNoclip(op,player.Character)
 end
 local function nextPickup(op)
@@ -279,6 +303,20 @@ local function step(op,dt)
  local _,hum,root=body(player);assert(root and hum,'Your character is unavailable.')
  assert(player.Character==op.Character,'Your character changed; boat travel was cancelled.')
  assert(os.clock()<=op.Deadline,'Timed out: '..api.Status)
+ if root.Position.Y<op.WaterFloor then
+  if op.Boat and hum.SeatPart==op.Driver then align(op,op.Driver,op.Driver.CFrame)
+  else
+   if tween then tween:Cancel();tween=nil end
+   root.CFrame=CFrame.new(root.Position.X,op.WaterFloor+4,root.Position.Z)*root.CFrame.Rotation
+   root.AssemblyLinearVelocity=Vector3.zero;root.AssemblyAngularVelocity=Vector3.zero
+  end
+  if root.Position.Y<op.WaterFloor-3 then
+   hum.Sit=false;pcall(hum.ChangeState,hum,Enum.HumanoidStateType.Jumping)
+   root.CFrame=CFrame.new(root.Position.X,op.WaterFloor+12,root.Position.Z)
+   root.AssemblyLinearVelocity=Vector3.zero
+   error('Driver seat replication pulled the character underwater; recovered and stopped boat travel.')
+  end
+ end
  if hum.SeatPart and hum.SeatPart~=op.Driver then
   hum.Sit=false
   if os.clock()>=(op.NextUnseat or 0)then op.NextUnseat=os.clock()+.25;pcall(hum.ChangeState,hum,Enum.HumanoidStateType.Jumping)end
@@ -330,12 +368,14 @@ local function step(op,dt)
  elseif op.Phase=='Board'then
   assert(op.Boat.Parent and op.Driver.Parent,'Boat disappeared.')
   assert(not op.Driver.Occupant or op.Driver.Occupant==hum,'The boat driver seat is occupied.')
-  if hum.SeatPart==op.Driver and op.Driver.Occupant==hum then phase(op,'Choose','Finding a populated safe zone',5);return end
-  if op.TravelHold then op.TravelHold:Destroy();op.TravelHold=nil end
+  if hum.SeatPart==op.Driver and op.Driver.Occupant==hum then
+   if op.TravelHold then op.TravelHold:Destroy();op.TravelHold=nil end
+   phase(op,'Choose','Finding a populated safe zone',5);return
+  end
+  travelHold(op,root)
   trackNoclip(op,player.Character)
   if moveRoot(op,root,op.Driver.CFrame*CFrame.new(0,2,0))then op.Driver:Sit(hum)end
  elseif op.Phase=='Choose'then
-  restore(op);op.Saved={}
   local who,zone,radius,count=pickTarget(op);op.Candidates=count
   if not who then api.Stop('Finished: '..api.Completed..' confirmed zone exits; no remaining eligible player in a detected safe zone');return end
   attach(op,who,zone,radius)
@@ -430,7 +470,7 @@ function api.CanStart(ignoreTarget)
 end
 function api.Start()
  assert(not api.Active,'A boat workflow is already active.');local ok,why=api.CanStart();assert(ok,why)
- generation+=1;local op={Generation=generation,Character=player.Character,RequestedType=boatName(api.BoatType),Before={},Tried={},Saved={},Captured={},Reserved={},DocksVisited={}};operation=op;api.Active=true;api.Completed=0;api.LastPassengers={}
+ generation+=1;local op={Generation=generation,Character=player.Character,RequestedType=boatName(api.BoatType),Before={},Tried={},Saved={},Captured={},Reserved={},DocksVisited={},WaterFloor=waterFloor()};operation=op;api.Active=true;api.Completed=0;api.LastPassengers={}
  for _,boat in ipairs(folder()and folder():GetChildren()or{})do op.Before[boat]=true end
  local boat=ownedBoat()
  local _,hum,root=body(player)

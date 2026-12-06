@@ -1,14 +1,14 @@
 -- Full Loader -> saved profile -> team menu -> spawn -> running bounty integration.
 local Runtime=require('./runtime');local fs,luau=require('@lune/fs'),require('@lune/luau')
 local sources={}
-for _,name in ipairs({'WinterSoul.lua','Monody.lua','MonodyCatalog.lua','MonodyRuntime.lua','ModuleInfo.lua','Scope.lua','Capture.lua','Startup.lua','FruitPreferences.lua','FeatureRuntime.lua','modules/ui/entrance.lua','modules/supplied/bounty.lua','modules/supplied/gravity_bounty.lua','modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua'})do sources[name]=fs.readFile(name)end
+for _,name in ipairs({'App.lua','Modes.lua','Session.lua','Launcher.lua','modes/kit.lua','modes/gravity.lua','WinterSoul.lua','Monody.lua','MonodyCatalog.lua','MonodyRuntime.lua','ModuleInfo.lua','Scope.lua','Capture.lua','Startup.lua','FruitPreferences.lua','FeatureRuntime.lua','modules/ui/entrance.lua','modules/supplied/bounty.lua','modules/supplied/gravity_bounty.lua','modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua'})do sources[name]=fs.readFile(name)end
 local loader=fs.readFile('Loader.lua');local release=assert(loader:match('local release%s*=%s*"(%x+)"'))
 for _,kind in ipairs({'Kit','Gravity'})do
  local rt=Runtime.new();local e=rt.Env
  for _,name in ipairs({'tostring','tonumber','type','assert','error','pcall','xpcall','pairs','ipairs','next','select','table','math','string','coroutine','setmetatable','getmetatable','rawget','rawset','warn','print','debug'})do if e[name]==nil then e[name]=getfenv()[name]end end
  e.getfenv=function()return e end;e.loadstring=function(source,name)return luau.load(source,{debugName=name,environment=e})end
  e.game.IsLoaded=function()return true end;e.tick=function()return 1700000000+e.os.clock()end
- e._G.WinterSoulConfig={Images={Rain='rbxassetid://1',Room='rbxassetid://2',Night='rbxassetid://3',HomePortrait='rbxassetid://4',Snowflake='rbxassetid://5'}}
+ e._G.WinterSoulConfig={Mode=kind=='Kit'and'kit'or'gravity',Images={Rain='rbxassetid://1',Room='rbxassetid://2',Night='rbxassetid://3',HomePortrait='rbxassetid://4',Snowflake='rbxassetid://5'}}
  e.game.HttpGet=function(_,url)local path=assert(url:match('/'..release..'/(.+)$'));return assert(sources[path],'Uncached test source: '..path)end
  local function obj(class,name,parent)local x=e.Instance.new(class,parent);x.Name=name;return x end
  local p=rt.Services.Players.LocalPlayer;local flags=kind=='Kit'and{['AutoBounty/Auto bounty']=true,['AutoBounty/Join team']='Marines'}or{['AutoBountyGravity/Gravity bounty']=true,['AutoBountyGravity/Gravity join team']='Marines'}

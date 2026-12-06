@@ -75,7 +75,7 @@ assert((targetRoot.Position-crowded.Position).Magnitude>=747 and(betaRoot.Positi
 assert(second.Disabled==true,'The extra VehicleSeat must restore its original disabled state after the Beast Hunter group run')
 assert(not hull:FindFirstChild('WinterBoatWaterHold'),'Stop must release the temporary water hold')
 -- A failed second pickup must not abandon later eligible players in the same zone.
-local gamma=obj('Player','Gamma',S.Players);local _,gammaHum,gammaRoot=character(gamma,520)
+local gamma=obj('Player','Gamma',S.Players);local _,gammaHum,gammaRoot=character(gamma,450)
 S.Players.GetPlayers=function()return{me,near,target,beta,gamma}end
 targetHum.SeatPart=nil;passenger.Occupant=nil;targetRoot.CFrame=e.CFrame.new(500,20,0)
 betaHum.SeatPart=nil;second.Occupant=nil;betaRoot.CFrame=e.CFrame.new(510,20,0)

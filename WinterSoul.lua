@@ -608,7 +608,8 @@ function Window:SetMinimized(minimized)
 end
 local function configPath(self)
     local player=Players.LocalPlayer
-    return 'WinterSoul/config-'..tostring(player and player.UserId or 0)..'-'..tostring(game.GameId or 0)..'.json'
+    local key=self.Options.ProfileKey;local suffix=type(key)=='string'and key:match('^[%w_-]+$')and('-'..key)or''
+    return 'WinterSoul/config-'..tostring(player and player.UserId or 0)..'-'..tostring(game.GameId or 0)..suffix..'.json'
 end
 local function savedNumber(value)local n=tonumber(value);return n and n==n and math.abs(n)<1e15 and n or 0 end
 local criticalBountyFlags={['AutoBounty/Auto bounty']=true,['AutoBounty/Join team']=true,['AutoBountyGravity/Gravity bounty']=true,['AutoBountyGravity/Gravity join team']=true}
@@ -622,16 +623,24 @@ local function readSavedConfig(self)
             if not best or at>savedNumber(best.SavedAt)or(at==savedNumber(best.SavedAt)and revision>savedNumber(best.SavedRevision))then best,chosen=data,path end
         end
     end
+    if not best and self.Options.ProfileKey then
+        local legacy='WinterSoul/config-'..Players.LocalPlayer.UserId..'-'..tostring(game.GameId or 0)..'.json'
+        for _,path in ipairs({legacy,(legacy:gsub('WinterSoul/','WinterSoul-'))})do
+            local ok,data=pcall(function()local raw=readfile(path);assert(#raw<=524288);return game:GetService('HttpService'):JSONDecode(raw)end)
+            if ok and type(data)=='table'and data.Version==1 and data.UserId==Players.LocalPlayer.UserId and data.GameId==game.GameId then best=data;break end
+        end
+    end
     if best then self.ConfigStoragePath=chosen;self.ConfigRevision=savedNumber(best.SavedRevision)end
     return best
 end
 function Window:ReadSavedConfig()return readSavedConfig(self)end
-function Window:SaveConfig()
+function Window:SaveConfig(overrides)
     if self.TeleportPending then return false,'Rejoin is pending.'end
     if type(writefile)~='function'then return false,'This runtime cannot save files.'end
     local flags,owners={},{}
     for flag,control in pairs(self.FlagMap)do
         local value=control.Get and control:Get()
+        if type(overrides)=='table'and type(overrides[flag])==type(value)then value=overrides[flag]end
         if type(value)=='boolean'or type(value)=='string'or(type(value)=='number'and value==value and math.abs(value)<1e15)then
             if not((flag=='WindowWidth'and not self.PreferredWidth)or(flag=='WindowHeight'and not self.PreferredHeight))then flags[flag]=value;owners[flag]=control.Page.Name end
         end

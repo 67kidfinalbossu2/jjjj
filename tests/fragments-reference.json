@@ -1,0 +1,38 @@
+{
+  "url": "https://raw.githubusercontent.com/ProjectSpooky/67kaitunbydarling/main/tiki_kaitun.lua.txt",
+  "referenceSHA256": "3e103b339550d1e0096d0032dc22b6dfd548dc60943220fba0cc8db192306597",
+  "blocks": [
+    {
+      "function": "findTarget",
+      "sha256": "d1f9e9abeea51280208546cfbeaca66bfbe05611b31c82d3c60828d1e31cb828"
+    },
+    {
+      "function": "attack",
+      "sha256": "ff0e68b4100afd6d5ba109f521e0454fa64565e32ca81af79d75160dc9ea0577"
+    },
+    {
+      "function": "protection",
+      "sha256": "1e92049c9e94f2a90cf1f155b248ba72981075f9587e553c6763c2b5895f4aed"
+    },
+    {
+      "function": "fight",
+      "sha256": "4df789db6346fcceea641e8f268327ec1b94656d08fa534580a9d4db3f2f8fc6"
+    },
+    {
+      "function": "maintenance",
+      "sha256": "9ab2258b6289995d594d36d4fcd28cf00a30bb41d0461e14b5c81a08e1a5bfe4"
+    },
+    {
+      "function": "scanPots",
+      "sha256": "cd9e7dd62dd6e2eaf8c1087dc0f3c9cd5dc3a72fb5953b4df8c4db85c4ca9591"
+    },
+    {
+      "function": "attackVase",
+      "sha256": "51d08c57d0ca9df47c1a4cb0b2280306a138d8b806d2572bd94351aa9e046beb"
+    },
+    {
+      "function": "useSkill",
+      "sha256": "84ed2dd65417b6207c26888155a723b79399fdf6619093a1329fa16265917539"
+    }
+  ]
+}

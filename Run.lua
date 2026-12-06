@@ -18,15 +18,7 @@ images.HomePortrait=images.HomePortrait or images.Room
 if not images.Snowflake and type(getAsset)=="function"then images.Snowflake=getAsset(folder.."/assets/snowflake-icon.png")end
 -- The avatar is resolved from LocalPlayer in Roblox. No username is hardcoded.
 local Soul=loadstring(readfile(folder.."/WinterSoul.lua"),"WinterSoul")()
-local catalog=loadstring(readfile(folder.."/MonodyCatalog.lua"),"MonodyCatalog")()
-local create=loadstring(readfile(folder.."/Monody.lua"),"WinterSoulMonody")()
-local createRuntime=loadstring(readfile(folder.."/MonodyRuntime.lua"),"WinterSoulRuntime")()
-local window=create(Soul,images,catalog,function(w)
-    return createRuntime(w,{Folder=folder,Asset=function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end;assert(getAsset,"Supply WinterSoulConfig.Images.Companion or enable local image support.");return getAsset(folder.."/assets/"..file)end})
-end,{Preview=false,IntroFactory=config.CinematicIntro~=false and loadstring(readfile(folder.."/modules/ui/entrance.lua"),"WinterSoulIntro")()or nil,IntroPack=function()return readfile(folder.."/assets/intro/winter-intro.bin")end})
-window:EnableAutoConfig(function()if window.MonodyRuntime then
- window.MonodyRuntime:RestoreKeybinds()
- local ok,why=pcall(window.MonodyRuntime.RestoreFruitPreferences,window.MonodyRuntime)
- if not ok then window:Notify('Visual fruits',tostring(why):sub(1,150))end
-end end)
-return window
+local function read(path)return readfile(folder..'/'..path)end
+local function load(path)local fn,why=loadstring(read(path),'WinterSoul/'..path);assert(fn,why);return fn()end
+return load('App.lua')({Load=load,Read=function(path)return readfile(path)end,Fetch=read,Soul=Soul,Images=images,Config=config,Release='local-workspace',Session=(getgenv and getgenv())or _G,
+ Asset=function(file)assert(getAsset,'Enable local asset support.');return getAsset(folder..'/assets/'..file)end})

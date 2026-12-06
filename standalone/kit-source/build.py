@@ -25,6 +25,17 @@ def build():
     change('if not Settings.AntiSeat or not character', 'if not STATE.Running or not Settings.AntiSeat or not character')
     change('controller.PerformanceStatus=performance.Status', 'controller.TryV4=tryActivateV4\ncontroller.TryV3=tryActivateV3\ncontroller.PerformanceStatus=performance.Status')
     change('controller.CanAttack=canAttackCurrentTarget', '''controller.CanAttack=canAttackCurrentTarget
+controller.SetPassiveOwner=function(enabled)
+STATE.PassivesOwned=enabled==true
+kenAttempt,lastBusoAttempt=-math.huge,-math.huge
+refreshSkillKeepers()
+if enabled then fireBuso();pcall(tryInstinct);if Settings.AutoPvPOnDeath then task.spawn(enablePvP)end end
+end
+controller.SetCoordinatorResume=function(enabled,settings)
+coordinatorResumeEnabled=enabled==true;coordinatorResumeSettings=enabled and table.clone(settings or Settings)or nil
+writeRunIntent(STATE.Running)
+if enabled then queueTeleportResume()end
+end
 controller.IsEligible=kitTargetBeforePolicy
 controller.CanBoard=canKitBoard
 controller.GetTargetFilter=function()return kitTargetPolicy end

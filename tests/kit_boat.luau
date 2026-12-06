@@ -1,4 +1,4 @@
-local Runtime=require('./runtime');local fs=require('@lune/fs')
+local Runtime=require('./runtime');local fs,luau=require('@lune/fs'),require('@lune/luau')
  local rt=Runtime.new();local e=rt.Env;e.tick=function()return 1700000000+e.os.clock()end
  local random=table.clone(math);random.random=function(a,b)if b then return a elseif a then return 1 else return .4 end end;e.math=random
  local function obj(kind,name,parent)local o=e.Instance.new(kind,parent);o.Name=name;return o end
@@ -33,6 +33,7 @@ local Runtime=require('./runtime');local fs=require('@lune/fs')
   local remote=obj('RemoteEvent',name,net);remote.FireServer=function(_,...)packet(name,...)end
  end
  local remotes=obj('Folder','Remotes',rt.Services.ReplicatedStorage);local comm=obj('RemoteEvent','CommE',remotes)
+ local commF=obj('RemoteFunction','CommF_',remotes)
  comm.OnClientEvent=obj('BindableEvent','CombatEvents').Event;comm.FireServer=function()end
  local pg=me:FindFirstChildOfClass('PlayerGui');obj('ScreenGui','Main',pg)
  local targets={}
@@ -49,6 +50,7 @@ local Runtime=require('./runtime');local fs=require('@lune/fs')
  end
  players.GetPlayers=function()return {me,targets[1].Player,targets[2].Player}end
  e.Scope=rt:Run(fs.readFile('Scope.lua')).new()
+ local queued={};e.queueonteleport=function(source)queued[#queued+1]=source end
  local m=rt:Run(fs.readFile('modules/supplied/bounty.lua'))
  for _,key in ipairs({'AutoInstinct','AutoV4','AutoBuso','AutoServerHop','LowEffects','GraphicsFlags'})do m.SetOption(key,false)end
  m.SetOption('MeleeInterval',.25) -- requested timing in both comparison runs
@@ -70,7 +72,6 @@ local dealerRoot=obj('Part','HumanoidRootPart',dealer);dealerRoot.CFrame=e.CFram
 local luxury=obj('Model','Luxury Boat Dealer',npcs);local luxuryRoot=obj('Part','HumanoidRootPart',luxury);luxuryRoot.CFrame=dealerRoot.CFrame
 local requested={}
 local boats=obj('Folder','Boats',rt.Services.Workspace);local ship,driver,passenger,second;local purchases=0
-local commF=obj('RemoteFunction','CommF_',remotes)
 commF.InvokeServer=function(_,command,kind)
  if command~='BuyBoat'then return true end
  requested[#requested+1]=kind
@@ -96,6 +97,10 @@ hum.ChangeState=function(_,state)
  if state==e.Enum.HumanoidStateType.Jumping and hum.SeatPart then hum.SeatPart.Occupant=nil;hum.SeatPart=nil end
 end
 local b=rt:Run(fs.readFile('modules/pvp/boat_workflow.lua'))
+local hakiRequests,kenRequests=0,0
+local nativeInvoke=commF.InvokeServer
+commF.InvokeServer=function(self,command,...)if command=='Buso'then hakiRequests+=1;return true end;return nativeInvoke(self,command,...)end
+comm.FireServer=function(_,command,value)if command=='Ken'and value==true then kenRequests+=1 end end
 local combo=rt:Run(fs.readFile('modules/pvp/kit_boat.lua'));combo.Configure(m,b);combo.PreferredBoat='Miracle'
 m.SetOption('AutoServerHop',true);m.SetOption('ResumeAfterHop',true)
 local function step(n)
@@ -109,11 +114,22 @@ assert(combo.CanStart());combo.Start();step(20)
 assert(combo.Phase=='Hunt'and m.State.Target==targets[1].Player and purchases==0,'Outside combat must happen before buying a boat')
 assert(#packets>0,'The original Kit engine must actually attack the outside player')
 assert(not m.Settings.AutoServerHop and not m.Settings.ResumeAfterHop)
+local resumePath='WinterSoul-Kit-Resume-'..me.UserId..'.json'
+local function replayQueue()
+ local env=table.clone(e);local globals={};env._G=globals;env.getgenv=function()return globals end
+ local calls=0;env.game=table.clone(e.game);env.game.HttpGet=function(_,url)assert(url:find('/main/Loader.lua',1,true));calls+=1;return'return true'end
+ env.loadstring=function(source)return function()return true end end
+ luau.load(queued[1],{environment=env})()
+ return calls,globals
+end
+local persisted=rt.Services.HttpService:JSONDecode(rt.Files[resumePath]);assert(persisted.Enabled and persisted.Settings.ResumeAfterHop and #queued==1,'The coordinator must retain portable resume intent while the original engine is temporarily stopped')
 assert(m.IsEligible(targets[2].Player),'The original core would accept this unflagged player; geometry must narrow it')
 targets[1].Humanoid.Health=0
 waitFor(function()return combo.Phase=='Extract'end,'Expected boat stage after outside players were exhausted')
 local before=#packets
 waitFor(function()return b.Status:find('confirmation: Beta',1,true)~=nil end,'Expected native passenger handshake')
+assert(rt.Services.HttpService:JSONDecode(rt.Files[resumePath]).Enabled,'Boat handoff must not clear the resume intent')
+local reloads,resumed=replayQueue();assert(reloads==1 and resumed.WinterSoulResumeBounty and resumed.WinterSoulResumeBountyTeam==m.Settings.Team,'The queued callback must actually reload Kit during boat handoff')
 assert(not m.State.Running and #packets==before and purchases==1 and b.MaxPassengers==1 and b.StrictBoatType,'Kit movement and attacks must be stopped during boat travel')
 assert(requested[1]=='Miracle'and requested[2]=='Dinghy'and #requested==2,'Miracle must be tried once before the small-boat fallback')
 targets[2].Humanoid.SeatPart=passenger;passenger.Occupant=targets[2].Humanoid
@@ -143,16 +159,25 @@ combo.Start();waitFor(function()return b.Status:find('confirmation: Gamma',1,tru
 assert(b.BoatType=='Miracle'and #requested==requestsBefore and purchases==1,'An owned Miracle must be reused without buying the fallback')
 combo.Stop();ship.Name='Dinghy'
 combo.Start();assert(combo.Phase=='Extract');hum.Health=1000;step(5)
-assert(not combo.Active and not b.Active and not m.State.Running and combo.Status:find('Low health',1,true))
-assert(m.Settings.AutoServerHop and m.Settings.ResumeAfterHop and m.GetTargetFilter()==nil)
+assert(combo.Active and combo.Phase=='Recover'and not b.Active and not m.State.Running and combo.Status:find('Low health',1,true))
+combo.Stop();assert(m.Settings.AutoServerHop and m.Settings.ResumeAfterHop and m.GetTargetFilter()==nil)
 hum.Health=12000;targets[1].Humanoid.Health=12000
 combo.Start();step(5)
 local nativeStop=b.Stop;b.Stop=function(...)nativeStop(...);error('Injected cleanup failure')end
 combo.Stop();b.Stop=nativeStop
 assert(not m.State.Running and m.GetTargetFilter()==nil and m.Settings.AutoServerHop and combo.Status:find('Cleanup warning',1,true),'A cleanup error must not skip the remaining restoration')
 combo.Start();local previousCharacter=me.Character;me.Character=nil;step(5)
-assert(not combo.Active and not b.Active and not m.State.Running and m.GetTargetFilter()==nil,'Character loss must stop all stages')
-me.Character=previousCharacter
+assert(combo.Active and combo.Phase=='Respawn'and not b.Active and not m.State.Running,'Character loss must pause all stages without disabling the selected mode')
+me.Character=previousCharacter;step(20);assert(combo.Active and combo.Phase=='Hunt'and m.State.Running and m.Settings.AutoBuso and m.Settings.AutoInstinct,'A live character must resume with Haki and Ken enabled')
+local busoBefore,kenBefore=hakiRequests,kenRequests;hum.Health=0;step(5);assert(combo.Active and combo.Phase=='Respawn')
+for _,tool in ipairs(char:GetChildren())do if tool:IsA('Tool')then tool.Parent=bag end end
+char=obj('Model','RespawnedLocal',rt.Services.Workspace);hum=obj('Humanoid','Humanoid',char);hum.Health=12000;hum.MaxHealth=12000
+root=obj('Part','HumanoidRootPart',char);root.CFrame=e.CFrame.new(0,40,0)
+hum.GetState=function()return e.Enum.HumanoidStateType.Running end;hum.GetStateEnabled=function()return true end;hum.SetStateEnabled=function()end;hum.ChangeState=function()end
+hum.EquipTool=function(_,tool)for _,item in ipairs(char:GetChildren())do if item:IsA('Tool')then item.Parent=bag end end;tool.Parent=char end
+me.Character=char;e.task.spawn(function()me.CharacterAdded:Fire(char)end);step(25)
+assert(combo.Active and combo.Phase=='Hunt'and m.State.Running and hakiRequests>busoBefore and kenRequests>kenBefore,'A genuinely new character must resume and request Haki and Ken: '..tostring(combo.Active)..' / '..combo.Phase..' / '..combo.Status..' / '..tostring(m.State.Running)..' / '..hakiRequests..':'..busoBefore..' / '..kenRequests..':'..kenBefore)
+combo.Stop();assert(not rt.Services.HttpService:JSONDecode(rt.Files[resumePath]).Enabled,'Off must clear portable resume intent');assert(replayQueue()==0,'An old queued callback must not re-enable a stopped bounty')
 targets[1].Root.CFrame=e.CFrame.new(500,40,0);targets[2].Root.CFrame=e.CFrame.new(510,40,0);targets[2].Humanoid.Health=12000
 gammaRoot.CFrame=e.CFrame.new(520,40,0);gamma:SetAttribute('PvpDisabled',false)
 local nativeStart=b.Start;b.Start=function()nativeStart();b.Stop('Injected pickup failure')end

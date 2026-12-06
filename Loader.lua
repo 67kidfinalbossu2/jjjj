@@ -14,7 +14,7 @@ if prior and not prior.Destroyed then
     for flag,name in pairs(resumes)do
         if session[flag]then queued=true;if prior.ConfigReady then if flag=='WinterSoulResumeGravityBounty'then restoreGravity(prior)end;session[flag]=nil;local control=prior:ResolveControl(name);if control then control:Set(true)end end end
     end
-    if queued then return prior end
+    if queued and prior.MonodyRuntime then return prior end
     prior:Destroy()
 end
 session.WinterSoulBooting=true
@@ -74,37 +74,8 @@ end
 if not images.Snowflake and type(getAsset)=="function" and type(writefile)=="function" and type(isfile)=="function" and type(makefolder)=="function" and type(isfolder)=="function" then
     images.Snowflake=image("snowflake-icon.png")
 end
-local Soul = load("WinterSoul.lua")
-local catalog = load("MonodyCatalog.lua")
-local create = load("Monody.lua")
-local createRuntime = load("MonodyRuntime.lua")
-local window = create(Soul, images, catalog, function(window)
-    return createRuntime(window, {Folder = "WinterSoul", Read = read, StartupFactory=load("Startup.lua"), FruitFactory=load("FruitPreferences.lua"), Asset = function(file) if file=="companion-winter.png" and images.Companion then return images.Companion end; return image(file) end})
-end, {Preview = false,IntroFactory=config.CinematicIntro~=false and load("modules/ui/entrance.lua")or nil,IntroPack=function()return fetch("assets/intro/winter-intro.bin")end})
-
-window.Release=release:sub(1,12)
-local global=(getgenv and getgenv())or _G
-window.MonodyRuntime:PrepareStartup(global)
-local migrate=window.Options.MigrateConfig
-window.Options.MigrateConfig=function(saved)
-    migrate(saved)
-    -- A hop snapshot is newer than the general profile; restore it before enabling this mode.
-    if global.WinterSoulResumeGravityBounty or global.WinterSoulResumeBounty then
-        saved.Flags['AutoBountyGravity/Gravity bounty']=nil;saved.Flags['AutoBounty/Auto bounty']=nil
-    end
-end
-window:EnableAutoConfig(function()
-if window.MonodyRuntime then
- window.MonodyRuntime:RestoreKeybinds()
- local ok,why=pcall(window.MonodyRuntime.RestoreFruitPreferences,window.MonodyRuntime)
- if not ok then window:Notify('Visual fruits',tostring(why):sub(1,150))end
-end
-if global.WinterSoulResumeBountyTeam then window.MonodyRuntime.Globals.WinterSoulKitInitialTeam=global.WinterSoulResumeBountyTeam;global.WinterSoulResumeBountyTeam=nil end
-for flag,name in pairs({WinterSoulResumeTiki='Tiki Kaitun',WinterSoulResumeBounty='Auto bounty',WinterSoulResumeGravityBounty='Gravity bounty'})do
- if global[flag] then if flag=='WinterSoulResumeGravityBounty'then restoreGravity(window)end;global[flag]=nil;local control=window:ResolveControl(name);if control then control:Set(true)end end
-end
-end)
-return window
+return load('App.lua')({Load=load,Read=read,Fetch=fetch,Soul=load('WinterSoul.lua'),Images=images,Config=config,Release=release,Session=session,
+ Asset=function(file)if file=='companion-winter.png'and images.Companion then return images.Companion end;return image(file)end})
 
 end)
 session.WinterSoulBooting=nil

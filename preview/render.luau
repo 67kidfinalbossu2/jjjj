@@ -13,7 +13,16 @@ local leader=rt.Env.Instance.new('Folder',player);leader.Name='leaderstats';stat
 local Soul=rt:Run(fs.readFile('WinterSoul.lua'),'WinterSoul')
 local create=rt:Run(fs.readFile('Monody.lua'),'WinterSoulMonody')
 local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'),'MonodyCatalog')
-local window=create(Soul,{Snowflake='/assets/snowflake-icon.png',Rain='/assets/rain.png',Room='/assets/room.png',Night='/assets/night.png',HomePortrait='/assets/home-portrait.png',Avatar=fs.isFile('assets/avatar.png') and '/assets/avatar.png' or '/assets/room.png'},catalog,nil,{Preview=true,ScriptCatalog=rt:Run(fs.readFile('ScriptCatalog.lua'))})
+local modes=rt:Run(fs.readFile('Modes.lua'));local launcher=rt:Run(fs.readFile('Launcher.lua'))
+local images={Snowflake='/assets/snowflake-icon.png',Rain='/assets/rain.png',Room='/assets/room.png',Night='/assets/night.png',HomePortrait='/assets/home-portrait.png',Avatar=fs.isFile('assets/avatar.png')and'/assets/avatar.png'or'/assets/room.png'}
+local window;local showPicker,openMode
+openMode=function(id)
+ local mode=modes.ById[id];assert(mode and not mode.Soon)
+ window=create(Soul,images,modes.Catalog(catalog,id),nil,{Preview=true,ModeId=id,ModeName=mode.Name,Title='Winter Soul ('..mode.Name..')',ProfileKey=id,EmptyMode=id=='hvh',OnChangeMode=function()showPicker()end,ScriptCatalog=rt:Run(fs.readFile('ScriptCatalog.lua'))})
+ rt.Env.advance(3.2)
+end
+showPicker=function()window=launcher(Soul,images,modes,openMode)end
+showPicker()
 rt.Env.advance(3.2)
 for _,a in ipairs(request.actions or {}) do
     local target=a.id and rt.Instances[tonumber(a.id)]

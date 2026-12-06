@@ -30,6 +30,8 @@ function api.Stop(reason)
   local ok,why=pcall(fn,...);if not ok then errors[#errors+1]=label..': '..tostring(why)end
  end
  if old then
+  if kit.SetCoordinatorResume then cleanup('Resume cleanup',kit.SetCoordinatorResume,false)end
+  if kit.SetPassiveOwner then cleanup('Haki cleanup',kit.SetPassiveOwner,false)end
   cleanup('Boat cleanup',boat.Stop,'Kit + boat stopped');cleanup('Kit cleanup',kit.Stop)
   cleanup('Target filter',kit.SetTargetFilter,old.Filter)
   for name,value in pairs(old.KitSettings)do kit.Settings[name]=value end
@@ -86,9 +88,27 @@ local function choose(s)
 end
 local function tick(s)
  local char,hum=body(player)
- assert(char and char==s.Character,'Your character changed; restart the Kit + boat test after respawning.')
+ if not char or char~=s.Character then
+  if api.Phase~='Respawn' then boat.Stop('Waiting for respawn');kit.Stop();s.Target=nil;s.EmptyAt=nil;s.Failures=0;status('Respawn','Waiting for your character to respawn')end
+  if not char then s.ReadyAt=nil;return end
+  s.Character=char;s.ReadyAt=os.clock()+.5
+ end
+ if api.Phase=='Respawn'then
+  s.ReadyAt=s.ReadyAt or os.clock()+.5
+  if os.clock()<s.ReadyAt or hum.Health<math.min(tonumber(kit.Settings.ReturnAtHP)or hum.Health,hum.MaxHealth or hum.Health)then return end
+  local ok=api.CanStart();if not ok then return end
+  s.Attempted={};s.BoatType=api.PreferredBoat
+  kit.Settings.AutoBuso=true;kit.Settings.AutoInstinct=true
+  if kit.SetPassiveOwner then kit.SetPassiveOwner(true)end
+  choose(s);return
+ end
+ if api.Phase=='Recover'then
+  if hum.Health>=math.min(tonumber(kit.Settings.ReturnAtHP)or hum.Health,hum.MaxHealth or hum.Health)then choose(s)end
+  return
+ end
  if api.Phase~='Hunt'and hum.Health<=(tonumber(kit.Settings.RetreatAtHP)or 0)then
-  api.Stop('Low health during boat travel; heal before restarting the test.');return
+  if s.Target then s.Attempted[s.Target]=nil end
+  boat.Stop('Recovering health');kit.Stop();status('Recover','Low health; waiting to recover before restarting');return
  end
  if api.Phase=='Hunt'then
   assert(kit.State.Running,'Kit stopped; the combined test was stopped.')
@@ -148,12 +168,15 @@ function api.Start()
  assert(not api.Active,'Kit + boat is already running.')
  local ok,why=api.CanStart();assert(ok,why)
  local s={Character=player.Character,Done={},Attempted={},Failures=0,BoatType=api.PreferredBoat,KitSettings={},BoatSettings={},Filter=kit.GetTargetFilter()}
- for _,name in ipairs({'AutoServerHop','ResumeAfterHop','SafeZoneCheck'})do s.KitSettings[name]=kit.Settings[name]end
+ for _,name in ipairs({'AutoServerHop','ResumeAfterHop','SafeZoneCheck','AutoBuso','AutoInstinct'})do s.KitSettings[name]=kit.Settings[name]end
  for _,name in ipairs({'BoatType','Mode','Target','MaxPassengers','TargetFilter','StrictBoatType'})do s.BoatSettings[name]=boat[name]end
  session=s;api.Active=true;api.Extractions=0
  local success,reason=pcall(function()
+  if kit.SetCoordinatorResume then kit.SetCoordinatorResume(true,s.KitSettings)end
   kit.Stop();boat.Stop('Movement handed to Kit + boat')
   kit.Settings.AutoServerHop=false;kit.Settings.ResumeAfterHop=false;kit.Settings.SafeZoneCheck=true
+  kit.Settings.AutoBuso=true;kit.Settings.AutoInstinct=true
+  if kit.SetPassiveOwner then kit.SetPassiveOwner(true)end
   kit.SetTargetFilter(function(who)return session==s and api.Active and allowed(s,who,true)and(not s.Filter or s.Filter(who)==true)end)
   status('Choose','Checking players outside safe zones first');choose(s)
  end)

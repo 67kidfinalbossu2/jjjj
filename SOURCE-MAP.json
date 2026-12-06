@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "276b66210629c81a3170294c5eaeff66d2ac4f89f4e825231b870b44f74e572d",
+    "moduleSha256": "426bde15dae1ab0da97a6b215ebc455db1c7cb55b994477239a314191c880d1c",
     "originalCoreSha256": "0328642431330fa493cb7049761df4122f9f62df7052ec8df0e43d35a8da79d8",
     "build": "standalone/kit-source/build.py",
     "restoration": "Exact supplied hunt, target checks, movement, attacks, retreat, scan and hop. Winter adapts ownership, queue destination and optional passive lifecycle only; seven original algorithm spans are byte checked and a side-by-side gameplay trace is compared.",
@@ -167,7 +167,7 @@
     "integration": "Transcoded every source video frame into full-resolution two-row JPEG sheets and soundtrack to MP3 for executor asset registration. Supplied Winter Soul / by Darling branding retained; white Skip; no loading UI; all Winter controls hidden until completion/skip."
   },
   "gravity_bounty": {
-    "moduleSha256": "ea0931b49fd6b10a4012ebbea242efcb16ca665ca7907cdaaa171f84c0183cb3",
+    "moduleSha256": "b38e0689615cd5fbfebfb7fad0e096e0884a108e41685d3ce59e77b2c741e599",
     "reference": "Working standalone native Gravity controller; server hop adapted from the supplied Sweet-Bounty-fixed.lua flow",
     "adaptation": "Uses the actual shared Kitsune target scan, hunt, hop and nearby TweenTo core with its original attack workers disabled. Native Gravity transport and separate fair skill rotation own long-distance transfers/combat. Private session/config namespace, bounded target absence grace, equip-first preparation and farming-owned V4. Saved Auto Ken and team preference; team-first, cancellable character/tool readiness startup with coalesced requests and a 20-second bound.",
     "nativeTransportSha256": "d8640a3d977e0187015a41da84492521728d416c323daa0e47b397f4a9a585cb",
@@ -200,8 +200,8 @@
   "boat_workflow": {
     "reference": "User-supplied Downloads/message.txt",
     "referenceSHA256": "8e43af8424b945e00fd6211d3772206aa66ac934fef83267f48f1618ed0d6cf3",
-    "moduleSha256": "b60c490c6262bb017c2eb03fb4a3116290988abed05951755c1410795494e20e",
-    "adaptation": "Native BuyBoat command IDs, piloted boat selection, passenger-seat alignment and confirmed attachment; finite zone exit and observed movement, cancellation/restoration. Original external UI, void coordinates and direct target writes excluded.",
+    "moduleSha256": "0683e7c64dc18ad614d8f5916b74c8f2e0d59b965c5a26701da43d6f285ad620",
+    "adaptation": "Native BuyBoat command IDs, piloted boat selection, passenger-seat alignment and confirmed attachment; finite zone exit and observed movement, cancellation/restoration. Original external UI, void coordinates and direct target writes excluded. Upright rigid transforms use predicted seat heights; pre-boarding position/orientation holds, native-force suppression and above-water dealer/root routes restore on Stop.",
     "dockReference": {
       "url": "https://github.com/black73634/BLACK-HUB/blob/main/README.md",
       "downloadSHA256": "1bc3a9d7504a5c77fe7c5eb77ab5580fe0e8a4185c56e068d1418a699cee5d0c",
@@ -210,7 +210,41 @@
   },
   "kit_boat": {
     "path": "modules/pvp/kit_boat.lua",
-    "moduleSha256": "5638e74ee4426c7325125b7d02cf9a3029f59e095c335e1b1af5dea31a85d08a",
+    "moduleSha256": "84453d5cd9ca3a23d8d0afd900b093f22fe3e490283b5afd0ebe0dac0de6cc2e",
     "behavior": "Integrated Kit tab: outside-first original combat, free Dinghy default, optional Miracle with fallback, one PvP-enabled passenger per 700-stud boat trip, ten-second exhaustion hop through original Kit resume flow. Separate boat panel is selected-player transport only."
+  },
+  "launcher": {
+    "entry": "Loader.lua",
+    "app": "App.lua",
+    "selector": "Launcher.lua",
+    "definitions": "Modes.lua",
+    "session": "Session.lua",
+    "modeEntries": [
+      "modes/pvp.lua",
+      "modes/kit.lua",
+      "modes/gravity.lua",
+      "modes/fragments.lua",
+      "modes/hvh.lua",
+      "modes/dungeons.lua"
+    ],
+    "selection": "Flat per-user/game mode JSON, read-back verified; Soon choices rejected. Mode-specific profiles have separate file suffixes.",
+    "hvh": "UI shell only; no combat controls or automation.",
+    "farm": "Soon; no executable entry."
+  },
+  "fragmentsReference": {
+    "url": "https://raw.githubusercontent.com/ProjectSpooky/67kaitunbydarling/main/tiki_kaitun.lua.txt",
+    "archive": "references/tiki-kaitun-v3.luau",
+    "sha256": "3e103b339550d1e0096d0032dc22b6dfd548dc60943220fba0cc8db192306597",
+    "proof": "tests/fragments_reference.py",
+    "unchangedFunctions": [
+      "findTarget",
+      "attack",
+      "protection",
+      "fight",
+      "maintenance",
+      "scanPots",
+      "attackVase",
+      "useSkill"
+    ]
   }
 }

@@ -353,6 +353,8 @@ return function(runtime,window,config)
      local combo=runtime:Load('modules/pvp/kit_boat.lua');local boat=runtime:Load('modules/pvp/boat_workflow.lua')
      if combo.Active then combo.Stop('Restart requested')end
      combo.Configure(m,boat);combo.ServerHop=true
+     m.SetOption('AutoInstinct',true);m.SetOption('AutoBuso',true)
+     local kenControl=window:ResolveControl('Auto Ken');if kenControl then kenControl:Set(true,true);window:SyncFeatureState('Auto Ken',true)end
      local boatControl=window:ResolveControl('Bounty boat');combo.PreferredBoat=boatControl and boatControl:Get()or'Dinghy'
      combo.OnStatus=function(text)if not window.Destroyed then window:LogAutomation('bounty','INFO',text)end end
      combo.OnStopped=function(text)

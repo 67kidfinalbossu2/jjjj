@@ -22,7 +22,7 @@ return true
 end
 local instLast = 0
 local function tryInstinct()
-if not STATE.Running or not Settings.AutoInstinct then return false end
+if not(STATE.Running or STATE.PassivesOwned)or not Settings.AutoInstinct then return false end
 local char = LocalPlayer.Character
 if not char then return false end
 local hum = char:FindFirstChildOfClass("Humanoid")
@@ -36,6 +36,7 @@ pcall(function() if CommE then CommE:FireServer("Ken", true) end end)
 return true
 end
 local skillKeeper,lastBusoAttempt,busoPending=nil,-math.huge,false
+local busoCharacter
 local function busoActive(char)
 local marker=char:FindFirstChild('HasBuso')
 if char:GetAttribute('HasBuso')==true then return true end
@@ -43,18 +44,20 @@ if marker then return not marker:IsA('BoolValue')or marker.Value==true end
 return false
 end
 fireBuso=function()
-if not Settings.AutoBuso or busoPending or tick()-lastBusoAttempt<2 then return end
 local char=LocalPlayer.Character
+if char~=busoCharacter then busoCharacter=char;busoPending=false;lastBusoAttempt=-math.huge end
+if not Settings.AutoBuso or busoPending or tick()-lastBusoAttempt<2 then return end
 local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 or busoActive(char)or not CommF then return end
 lastBusoAttempt=tick();busoPending=true
 task.spawn(function()
 local ok,reason=pcall(function()CommF:InvokeServer('Buso')end)
-busoPending=false
+if busoCharacter==char then busoPending=false end
 if not ok then recordLog('Haki','Auto Buso request failed: '..tostring(reason))end
 end)
 end
 local kenGlobal,kenAttempt,kenKeyHeld=nil,-math.huge,false
+local kenCharacter
 local function observationManager()
 if not kenGlobal then
 local module=ReplicatedStorage:FindFirstChild('Global')
@@ -76,13 +79,15 @@ pcall(function()VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game
 end
 end
 tryInstinct=function()
-if not STATE.Running or not Settings.AutoInstinct then return false end
+if not(STATE.Running or STATE.PassivesOwned)or not Settings.AutoInstinct then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 then return false end
 local disabled=char:FindFirstChild('KenDisabled')
 if char:GetAttribute('KenDisabled')==true or(disabled and(not disabled:IsA('BoolValue')or disabled.Value==true))then return false end
 local manager=observationManager()
-if observationActive(manager,char)then return true end
+local fresh=kenCharacter~=char;kenCharacter=char
+if fresh then kenAttempt=-math.huge end
+if not fresh and observationActive(manager,char)then return true end
 if tick()-kenAttempt<2 then return false end
 kenAttempt=tick()
 if manager and type(manager.setActive)=='function'and CommE then
@@ -156,7 +161,7 @@ return pcall(function()CommE:FireServer('ActivateAbility')end)
 end
 local function refreshSkillKeepers()
 if skillKeeper then skillKeeper:Disconnect();skillKeeper=nil end
-if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV3 and not Settings.AutoV4)then return end
+if not(STATE.Running or STATE.PassivesOwned)or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV3 and not Settings.AutoV4)then return end
 local elapsed=0
 skillKeeper=ownedConnect(RunService.Heartbeat,function(dt)
 elapsed=elapsed+dt;if elapsed<.5 then return end;elapsed=0

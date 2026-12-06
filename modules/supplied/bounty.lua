@@ -725,7 +725,7 @@ return true
 end
 local instLast = 0
 local function tryInstinct()
-if not STATE.Running or not Settings.AutoInstinct then return false end
+if not(STATE.Running or STATE.PassivesOwned)or not Settings.AutoInstinct then return false end
 local char = LocalPlayer.Character
 if not char then return false end
 local hum = char:FindFirstChildOfClass("Humanoid")
@@ -739,6 +739,7 @@ pcall(function() if CommE then CommE:FireServer("Ken", true) end end)
 return true
 end
 local skillKeeper,lastBusoAttempt,busoPending=nil,-math.huge,false
+local busoCharacter
 local function busoActive(char)
 local marker=char:FindFirstChild('HasBuso')
 if char:GetAttribute('HasBuso')==true then return true end
@@ -746,18 +747,20 @@ if marker then return not marker:IsA('BoolValue')or marker.Value==true end
 return false
 end
 fireBuso=function()
-if not Settings.AutoBuso or busoPending or tick()-lastBusoAttempt<2 then return end
 local char=LocalPlayer.Character
+if char~=busoCharacter then busoCharacter=char;busoPending=false;lastBusoAttempt=-math.huge end
+if not Settings.AutoBuso or busoPending or tick()-lastBusoAttempt<2 then return end
 local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 or busoActive(char)or not CommF then return end
 lastBusoAttempt=tick();busoPending=true
 task.spawn(function()
 local ok,reason=pcall(function()CommF:InvokeServer('Buso')end)
-busoPending=false
+if busoCharacter==char then busoPending=false end
 if not ok then recordLog('Haki','Auto Buso request failed: '..tostring(reason))end
 end)
 end
 local kenGlobal,kenAttempt,kenKeyHeld=nil,-math.huge,false
+local kenCharacter
 local function observationManager()
 if not kenGlobal then
 local module=ReplicatedStorage:FindFirstChild('Global')
@@ -779,13 +782,15 @@ pcall(function()VirtualInputManager:SendKeyEvent(false,Enum.KeyCode.E,false,game
 end
 end
 tryInstinct=function()
-if not STATE.Running or not Settings.AutoInstinct then return false end
+if not(STATE.Running or STATE.PassivesOwned)or not Settings.AutoInstinct then return false end
 local char=LocalPlayer.Character;local hum=char and char:FindFirstChildOfClass('Humanoid')
 if not hum or hum.Health<=0 then return false end
 local disabled=char:FindFirstChild('KenDisabled')
 if char:GetAttribute('KenDisabled')==true or(disabled and(not disabled:IsA('BoolValue')or disabled.Value==true))then return false end
 local manager=observationManager()
-if observationActive(manager,char)then return true end
+local fresh=kenCharacter~=char;kenCharacter=char
+if fresh then kenAttempt=-math.huge end
+if not fresh and observationActive(manager,char)then return true end
 if tick()-kenAttempt<2 then return false end
 kenAttempt=tick()
 if manager and type(manager.setActive)=='function'and CommE then
@@ -859,7 +864,7 @@ return pcall(function()CommE:FireServer('ActivateAbility')end)
 end
 local function refreshSkillKeepers()
 if skillKeeper then skillKeeper:Disconnect();skillKeeper=nil end
-if not STATE.Running or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV3 and not Settings.AutoV4)then return end
+if not(STATE.Running or STATE.PassivesOwned)or(not Settings.AutoInstinct and not Settings.AutoBuso and not Settings.AutoV3 and not Settings.AutoV4)then return end
 local elapsed=0
 skillKeeper=ownedConnect(RunService.Heartbeat,function(dt)
 elapsed=elapsed+dt;if elapsed<.5 then return end;elapsed=0
@@ -935,6 +940,18 @@ Notify("Killed: " .. old.DisplayName, true)
 end
 end
 local teleportBootstrapQueued=false
+local coordinatorResumeEnabled=false
+local coordinatorResumeSettings
+local flatResumePath='WinterSoul-Kit-Resume-'..tostring(LocalPlayer.UserId)..'.json'
+local nativeIntentWriter=writeRunIntent
+writeRunIntent=function(enabled)
+nativeIntentWriter(enabled)
+local saved={};for key,value in pairs(Settings)do if type(value)=='number'or type(value)=='string'or type(value)=='boolean'then saved[key]=value end end
+for key,value in pairs(coordinatorResumeSettings or{})do saved[key]=value end
+local active=(enabled or coordinatorResumeEnabled)and saved.ResumeAfterHop==true
+if type(writefile)=='function'then pcall(writefile,flatResumePath,HttpService:JSONEncode({Enabled=active,Settings=saved,UserId=LocalPlayer.UserId}))end
+if active and type(PersistBountyProfile)=='function'then pcall(PersistBountyProfile,'Kit',true)end
+end
 local function queueTeleportResume()
 saveConfig(true)
 writeRunIntent(STATE.Running)
@@ -942,13 +959,18 @@ if teleportBootstrapQueued then return true end
 local queue=queue_on_teleport or queueonteleport or(syn and syn.queue_on_teleport)or(fluxus and fluxus.queue_on_teleport)
 if type(queue)~='function'then recordLog('Hop','Automatic reload requires teleport queue support.');return false end
 if type(readfile)~='function'or type(writefile)~='function'then return false end
-local script=string.format([[local ok,wanted=pcall(readfile,%q)
-if not ok or wanted~='1'then return end
-local e=(getgenv and getgenv())or _G
+local script=string.format([[local e=(getgenv and getgenv())or _G
 local parsed,data=pcall(function()return game:GetService('HttpService'):JSONDecode(readfile(%q))end)
-if parsed and type(data)=='table'and type(data.Settings)=='table'then e.WinterSoulResumeBountyTeam=data.Settings.Team end
+if parsed and type(data)=='table'then
+ if data.Enabled~=true then return end
+ e.WinterSoulResumeBountyTeam=data.Settings and data.Settings.Team
+else
+ local ok,wanted=pcall(readfile,%q);if not ok or wanted~='1'then return end
+ local okConfig,native=pcall(function()return game:GetService('HttpService'):JSONDecode(readfile(%q))end)
+ if okConfig and type(native)=='table'and type(native.Settings)=='table'then e.WinterSoulResumeBountyTeam=native.Settings.Team end
+end
 e.WinterSoulResumeBounty=true
-loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()]],runIntentPath,configPath)
+loadstring(game:HttpGet(%q))()]],flatResumePath,runIntentPath,configPath,WinterSoulBootstrapURL or'https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua')
 local ok,reason=pcall(queue,script)
 if ok then teleportBootstrapQueued=true;recordLog('Hop','Sweet Bounty queued to reload and resume in the destination server.')
 else recordLog('Hop','Could not queue automatic reload: '..tostring(reason))end
@@ -1926,6 +1948,17 @@ controller.TryV4=tryActivateV4
 controller.TryV3=tryActivateV3
 controller.PerformanceStatus=performance.Status
 controller.CanAttack=canAttackCurrentTarget
+controller.SetPassiveOwner=function(enabled)
+STATE.PassivesOwned=enabled==true
+kenAttempt,lastBusoAttempt=-math.huge,-math.huge
+refreshSkillKeepers()
+if enabled then fireBuso();pcall(tryInstinct);if Settings.AutoPvPOnDeath then task.spawn(enablePvP)end end
+end
+controller.SetCoordinatorResume=function(enabled,settings)
+coordinatorResumeEnabled=enabled==true;coordinatorResumeSettings=enabled and table.clone(settings or Settings)or nil
+writeRunIntent(STATE.Running)
+if enabled then queueTeleportResume()end
+end
 controller.IsEligible=kitTargetBeforePolicy
 controller.CanBoard=canKitBoard
 controller.GetTargetFilter=function()return kitTargetPolicy end

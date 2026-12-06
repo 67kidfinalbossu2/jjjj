@@ -36,13 +36,13 @@ return function(scope,services,hooks,environment)
    local good,why=pcall(function()
     if not wait(version,8,function()return not hooks.Ready or hooks.Ready()end)then return end
     if hooks.Ready and not hooks.Ready()then error('Gravity flight has not finished; rejoin cancelled',0)end
-    local queue=env.queue_on_teleport or(env.syn and env.syn.queue_on_teleport)
+    local queue=env.queue_on_teleport or env.queueonteleport or(env.syn and env.syn.queue_on_teleport)or(env.fluxus and env.fluxus.queue_on_teleport)
     if type(queue)=='function'and type(env.readfile)=='function'and type(env.writefile)=='function'then
      local token=tostring(services.HttpService:GenerateGUID(false))..':'..version;write(token)
      queue(string.format([[local ok,value=pcall(readfile,%q)
 if not ok or value~=%q then return end
 pcall(writefile,%q,'0')
-loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()]],intent,token,intent))
+loadstring(game:HttpGet(%q))()]],intent,token,intent,env.WinterSoulBootstrapURL or'https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))
     end
     for attempt=1,2 do
      if not valid(version)then return end

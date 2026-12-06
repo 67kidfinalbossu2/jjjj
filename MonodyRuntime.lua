@@ -90,7 +90,15 @@ return function(window,config)
         env.getSkinsMod=function() return self:Load('modules/visuals/skins_system.lua') end
         env.getMikaModule=function() return self:Load('modules/ai/mika.lua') end
         env.getClientTweaks=function() return self:Load('modules/misc/client_tweaks.lua') end
+        env.WinterSoulBootstrapURL=config.LoaderURL or'https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'
         env.SaveConfigProfile=function() return self:Save() end
+        env.PersistBountyProfile=function(mode,enabled)
+            if window.Destroyed or window.TeleportPending then return false end
+            local name=mode=='Gravity'and'Gravity bounty'or'Auto bounty'
+            local control=window:ResolveControl(name)
+            local flag=control and control.Options.Flag or(mode=='Gravity'and'AutoBountyGravity/Gravity bounty'or'AutoBounty/Auto bounty')
+            return window:SaveConfig({[flag]=enabled==true})
+        end
         env.TriggerAutoSave=env.SaveConfigProfile
         env.ApplyTheme=function(name) window:SetTheme(name=='Light' and 'Light' or 'Dark') end
         env.ResetTheme=function() window:SetTheme('Dark') end
@@ -149,7 +157,7 @@ return function(window,config)
         if path=='modules/supplied/tiki.lua'then
             local real=base.getgenv and base.getgenv()or {}
             globals.TikiKaitunResume=real.TikiKaitunResume;real.TikiKaitunResume=nil
-            globals.TikiKaitunSource="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeTiki=true;loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()"
+            globals.TikiKaitunSource="local e=(getgenv and getgenv())or _G;e.WinterSoulResumeTiki=true;loadstring(game:HttpGet("..string.format('%q',config.LoaderURL or'https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua').."))()"
             local intent='WinterSoul-Tiki-Resume-'..game:GetService('Players').LocalPlayer.UserId..'.txt'
             env.TikiResumeIntent=function(value)if type(base.writefile)=='function'then pcall(base.writefile,intent,value and'1'or'0')end end
             local queue=base.queue_on_teleport or base.queueonteleport or(base.syn and base.syn.queue_on_teleport)
@@ -422,6 +430,7 @@ return function(window,config)
         if not self.RejoinController then
             local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
             local factory=compile(read(folder..'/Rejoin.lua'),'WinterSoulRejoin',base)()
+            local rejoinEnv=setmetatable({WinterSoulBootstrapURL=config.LoaderURL},{__index=base})
             local hooks={}
             hooks.Pause=function()
                 window:SaveConfig()
@@ -461,7 +470,7 @@ return function(window,config)
                 self.RejoinApplying=nil;window.ConfigLoading=false;window:_queueConfigSave()
                 window:Notify('Rejoin',message..' · previous controls restored')
             end
-            self.RejoinController=factory(scope,{Players=game:GetService('Players'),TeleportService=game:GetService('TeleportService'),HttpService=game:GetService('HttpService')},hooks,base)
+            self.RejoinController=factory(scope,{Players=game:GetService('Players'),TeleportService=game:GetService('TeleportService'),HttpService=game:GetService('HttpService')},hooks,rejoinEnv)
         end
         local ok,message=self.RejoinController.Start()
         window:Notify('Rejoin',message or self.RejoinController.Status)

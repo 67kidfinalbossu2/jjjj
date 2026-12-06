@@ -4043,6 +4043,7 @@ adapter.ClearResumeIntent=function()
     if type(writefile)=='function'then pcall(writefile,resumeFile,'{"Enabled":false}')end
 end
 adapter.QueueResume=function()
+    if options.Winter and type(PersistBountyProfile)=='function'then pcall(PersistBountyProfile,'Gravity',true)end
     if not settings.ResumeAfterHop then return end
     local queue=queue_on_teleport or queueonteleport or(syn and syn.queue_on_teleport)or(fluxus and fluxus.queue_on_teleport)
     if type(queue)~='function'or type(readfile)~='function'or type(writefile)~='function'then
@@ -4060,11 +4061,11 @@ local g=(getgenv and getgenv())or _G
 if data.Winter then
  g.WinterSoulResumeGravityConfig=data.Config;g.WinterSoulResumeGravityStats=data.Stats
  g.WinterSoulResumeGravityBounty=true
- loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'))()
+ loadstring(game:HttpGet(%q))()
 else
  g.GravityBountyConfig=data.Config;g.GravityBountyResumeStats=data.Stats;g.GravityBountyResume=true
  loadstring(game:HttpGet('https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/standalone/Gravity-Bounty.lua'))()
-end]],resumeFile,resumeFile)
+end]],resumeFile,resumeFile,WinterSoulBootstrapURL or'https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua')
     queue(script);adapter.ResumeQueued=true;engine:Log('Automatic reload and resume queued for the next server.')
 end
 function app.RestoreSession(config,resumeStats)

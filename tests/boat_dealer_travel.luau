@@ -35,7 +35,7 @@ local function scenario(place,delayed)
   assert(buys==0 and root.CFrame==stopped and not api.Active,'Late streaming results must not revive a stopped route')
  else
   step(5);assert(buys==1 and tweens>=2,'Once the dealer loads its actual position must get a final approach tween before purchase')
-  assert((destination-(streamPoint+e.Vector3.new(40,0,5))).Magnitude<1,'The final destination must use the loaded dealer, not the scouting point')
+  assert((destination-e.Vector3.new(streamPoint.X+40,math.max(12,streamPoint.Y),streamPoint.Z+5)).Magnitude<1,'The final destination must use the loaded dealer, not the scouting point')
   api.Stop()
  end
  assert(root.CanCollide and not root:FindFirstChild('WinterBoatDealerHold')and seatedEnabled,'Stop must restore collisions, travel hold and the original seating state')
