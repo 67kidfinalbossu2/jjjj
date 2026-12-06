@@ -3,7 +3,7 @@ local catalog = {{["Id"]="Home",["Name"]="Home",["Icon"]="house",["Controls"]={{
 
 -- Stable internal IDs keep the original callback routing intact.
 local function item(kind,name,feature,key,default,extra)
- local out={Kind=kind,Name=name,Feature=feature,Key=key,Default=default,Section=({dragon_pose='Dragon',dragon='Dragon',gravity='Gravity',pain='Pain',bounty='Auto Bounty kit',gravity_bounty='Auto Bounty Gravity',tiki='Tiki Kaitun',dungeon='Dungeon',soru='Flashstep',buddha='Skins',graphics='Graphics'})[feature]or feature}
+ local out={Kind=kind,Name=name,Feature=feature,Key=key,Default=default,Section=({dragon_pose='Dragon',dragon='Dragon',gravity='Gravity',pain='Pain',bounty='Auto Bounty kit',kit_boat='Boat extraction',npc_aura='Combat support',gravity_bounty='Auto Bounty Gravity',tiki='Tiki Kaitun',dungeon='Dungeon',soru='Flashstep',buddha='Skins',graphics='Graphics'})[feature]or feature}
  for k,v in pairs(extra or {})do out[k]=v end;return out
 end
 local function toggle(n,f,k,d)return item('Toggle',n,f,k,d==true)end
@@ -22,16 +22,16 @@ local op={Id='OpStuff',Name='Op Stuff',Controls={
  toggle('Pain sequence','pain','enabled'),slider('Pain range','pain','MaxDistance',60,10,500),toggle('Pain targets players','pain','TargetPlayers',true),toggle('Pain targets NPCs','pain','TargetNPCs'),
 }}
 local bounty={Id='AutoBounty',Name='Auto Bounty kit',Controls={
- choice('Bounty boat','kit_boat','boat',{'Dinghy','Miracle'}),toggle('Auto bounty','bounty','enabled'),toggle('Bounty Auto V3','bounty','AutoV3',true),toggle('Bounty Auto V4','bounty','AutoV4',true),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
+ toggle('Use boat for safe-zone targets','kit_boat','use_boat'),choice('Bounty boat','kit_boat','boat',{'Dinghy','Miracle'}),toggle('Auto bounty','bounty','enabled'),toggle('Bounty Auto V3','bounty','AutoV3',true),toggle('Bounty Auto V4','bounty','AutoV4',true),toggle('Auto Ken','bounty','AutoInstinct'),button('Disable Ken','bounty','ken_off'),button('Skip target','bounty','skip'),button('Hop server','bounty','hop'),button('Bounty status','bounty','status'),
  toggle('Bounty Kitsune sequence','bounty','KitOneShot'),choice('Join team','bounty','Team',{'Pirates','Marines'}),
- slider('Travel speed','bounty','TweenSpeed',185,50,700,10),slider('Approach speed','bounty','FarSpeed',185,50,700,5),slider('Close-range speed','bounty','NearSpeed',250,50,700,5),slider('Target range','bounty','MaxDist',30000,100,30000,100),slider('Minimum level','bounty','MinLevel',2000,1,2800),slider('Minimum bounty','bounty','MinBounty',2500000,0,30000000,100000),
+ slider('Travel speed','bounty','TweenSpeed',185,50,700,5),slider('Approach speed','bounty','FarSpeed',185,50,700,5),slider('Close-range speed','bounty','NearSpeed',250,50,700,5),slider('Target range','bounty','MaxDist',30000,100,30000,100),slider('Minimum level','bounty','MinLevel',2000,1,2800),slider('Minimum bounty','bounty','MinBounty',2500000,0,30000000,100000),
  slider('Retreat health','bounty','RetreatAtHP',4000,100,15000,100),slider('Return health','bounty','ReturnAtHP',9000,200,15000,100),
  toggle('Bounty ESP','bounty','ESPEnabled',true),toggle('Server hop','bounty','AutoServerHop',true),slider('No target timeout','bounty','NoTargetTimeout',20,5,120),
  toggle('Resume bounty after hop','bounty','ResumeAfterHop',true),toggle('Bounty webhook','bounty','WebhookEnabled'),input('Bounty webhook URL','bounty','WebhookURL'),slider('Bounty report interval','bounty','WebhookInterval',300,60,3600,60),button('Send bounty report','bounty','report'),
 }}
 local tiki={Id='TikiKaitun',Name='Tiki Kaitun',Controls={
  toggle('Tiki Kaitun','tiki','enabled'),toggle('Tiki Auto V4','tiki','AutoV4',true),choice('Tiki weapon','tiki','weapon',{'Sword','Melee','Blox Fruit','Gun'}),slider('Tiki travel speed','tiki','TweenSpeed',250,100,300,10),
- button('Tiki status','tiki','status'),button('Arena diagnostics','tiki','diagnostics'),toggle('Tiki webhook','tiki','WebhookEnabled'),input('Tiki webhook URL','tiki','WebhookURL'),slider('Tiki report minutes','tiki','WebhookIntervalMinutes',60,1,1440),button('Save Tiki settings','tiki','save'),
+ toggle('Tiki gun aura','npc_aura','tiki'),toggle('Tiki fruit fast attack','npc_aura','tiki_fruit'),button('Tiki status','tiki','status'),button('Arena diagnostics','tiki','diagnostics'),toggle('Tiki webhook','tiki','WebhookEnabled'),input('Tiki webhook URL','tiki','WebhookURL'),slider('Tiki report minutes','tiki','WebhookIntervalMinutes',60,1,1440),button('Save Tiki settings','tiki','save'),
 }}
 for _,tab in ipairs(catalog)do
  local kept={}
@@ -200,7 +200,20 @@ for _,tab in pairs(tabs)do
 end
 tabs.Developers={Id='Developers',Name='Developers',Icon='code',Controls={button('Copy UI Tool','developers','Copy UI Tool'),button('Dex','developers','Dex'),button('Cobalt','developers','Cobalt'),button('Infinite Yield','developers','Infinite Yield')}}
 for _,entry in ipairs(tabs.Developers.Controls)do entry.Section='Developer tools'end
-local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','AutoBountyGravity','Macro','Players','Streaming','TikiKaitun','Dungeon','Teleport','FFlags','Skins','Fruits','Shop','Visuals','WaifuAI','ScriptHub','Developers','Keybinds','HUD','Music','Config','Themes'}
+tabs.Farm={Id='Farm',Name='Farm',Controls={
+ toggle('Auto farm','farm','enabled'),choice('Farm method','farm','method',{'Level quest','Nearest NPCs','Selected NPC','Bones','Cake enemies'}),input('Farm NPC','farm','target',''),choice('Farm weapon','farm','weapon',{'Melee','Sword','Blox Fruit','Gun'}),
+ slider('Farm travel speed','farm','speed',250,50,500,10),slider('Farm range','farm','range',80,20,200,5),toggle('Farm gun aura','npc_aura','farm'),toggle('Farm fruit fast attack','npc_aura','farm_fruit'),toggle('Guitar M1 route','npc_aura','guitar',true),button('Farm status','farm','status')
+}}
+tabs.HopServer={Id='HopServer',Name='Hop Server',Controls={
+ choice('Search event','hop_search','event',{'Dropped fruits','Pirate raid','Factory','Elite hunters','Mirage island','Kitsune island','Prehistoric island','Four-hour servers','Legendary Sword Dealer','Full moon','Near full moon','Dough King','Darkbeard'}),
+ slider('Report age limit (minutes)','hop_search','age',10,1,120,1),toggle('Current sea only','hop_search','same_sea',true),button('Refresh event reports','hop_search','refresh'),button('Join newest matching server','hop_search','join'),button('Cancel server search','hop_search','cancel'),button('Search status','hop_search','status')
+}}
+for _,entry in ipairs(tabs.Farm.Controls)do entry.Section='Farming'end
+tabs.HopServer.Controls[#tabs.HopServer.Controls+1]={Kind='Button',Name='Join selected report',Feature='hop_search',Key='join_selected'}
+for _,entry in ipairs(tabs.HopServer.Controls)do entry.Section='Event search'end
+local dungeonGun=toggle('Dungeon gun aura','npc_aura','dungeon');dungeonGun.Section='Combat';table.insert(tabs.Dungeon.Controls,dungeonGun)
+local dungeonFruit=toggle('Dungeon fruit fast attack','npc_aura','dungeon_fruit');dungeonFruit.Section='Combat';table.insert(tabs.Dungeon.Controls,dungeonFruit)
+local order={'Home','OpStuff','Aimbot','Soru','Esp','PvP','AutoBounty','AutoBountyGravity','Macro','Players','Streaming','TikiKaitun','Dungeon','Farm','HopServer','Teleport','FFlags','Skins','Fruits','Shop','Visuals','WaifuAI','ScriptHub','Developers','Keybinds','HUD','Music','Config','Themes'}
 local ordered={};local seen={}
 for _,id in ipairs(order)do if tabs[id]then ordered[#ordered+1]=tabs[id];seen[id]=true end end
 for _,tab in ipairs(catalog)do if not seen[tab.Id]then ordered[#ordered+1]=tab end end

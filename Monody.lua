@@ -1,7 +1,7 @@
 -- Monody's actual control catalog rendered by Winter Soul.
 return function(Soul,images,catalog,runtimeFactory,options)
     options=options or {}
-    local w=Soul:CreateWindow({Name=game:GetService('Players').LocalPlayer.DisplayName,Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true,ProfileKey=options.ProfileKey,ModeId=options.ModeId,IntroFactory=options.IntroFactory,IntroPack=options.IntroPack})
+    local w=Soul:CreateWindow({Name=game:GetService('Players').LocalPlayer.DisplayName,Images=images,Theme='Dark',PreferencesPage='Config',ProfilePage='Home',Preview=options.Preview==true,ProfileKey=options.ProfileKey,ConfigSeed=options.ConfigSeed,ModeId=options.ModeId,BountyModes=options.BountyModes,SuppressInitialIntro=options.SuppressInitialIntro,IntroFactory=options.IntroFactory,IntroPack=options.IntroPack})
     w.ModeId=options.ModeId;w.Title=options.Title or'Winter Soul'
     if options.ModeName then w.Brand:FindFirstChild('Byline').Text=options.ModeName..' · by Darling'end
     w.Options.MigrateConfig=function(saved)
@@ -56,7 +56,7 @@ return function(Soul,images,catalog,runtimeFactory,options)
         local ok,err=pcall(function() runtime:Dispatch(tab,item,value) end)
         if w.Destroyed then return false end
         if not ok then
-            if item.Feature=='tiki'or item.Feature=='dungeon'or item.Feature=='bounty'or item.Feature=='gravity_bounty'then w:LogAutomation(item.Feature,'ERROR',err)end
+            if item.Feature=='tiki'or item.Feature=='dungeon'or item.Feature=='bounty'or item.Feature=='gravity_bounty'or item.Feature=='farm'or item.Feature=='hop_search'then w:LogAutomation(item.Feature,'ERROR',err)end
             if control and control.Set then local previous=featureValues[item.Name];if previous==nil then previous=item.Default end;control:Set(previous,true) end
             w:Notify('Feature unavailable',tostring(err):sub(1,170));return false
         end
@@ -141,6 +141,16 @@ return function(Soul,images,catalog,runtimeFactory,options)
                 end
                 if tab.Id=='Config'then
                     if options.OnChangeMode then page:CreateButton({Name='Change Winter Soul mode',Icon='layout-grid',Callback=options.OnChangeMode})end
+                    if options.OnCombine then
+                        local choices={'None'};for _,mode in ipairs(options.AvailableModes or{})do if mode.Id~=options.ModeId then choices[#choices+1]=mode.Name end end
+                        local selected=options.SecondaryMode;for _,mode in ipairs(options.AvailableModes or{})do if mode.Id==selected then selected=mode.Name;break end end
+                        local second=page:CreateDropdown({Name='Second mode',Options=choices,CurrentOption=selected or'None'})
+                        page:CreateButton({Name='Apply second mode',Icon='layers',Callback=function()
+                            local choice=second:Get();local id='None';for _,mode in ipairs(options.AvailableModes or{})do if mode.Name==choice then id=mode.Id;break end end
+                            options.OnCombine(id)
+                        end})
+                        page:CreateParagraph({Name='Combined modes',Content='Two modes share this window. Starting a movement automation pauses the previous one.'})
+                    end
                     page:CreateToggle({Name='Startup animation',AppearancePreference=true,CurrentValue=w.StartupAnimationEnabled~=false,Flag='StartupAnimation',Callback=function(v)w:SetStartupAnimation(v)end})
                     page:CreateSlider({Name='UI width',Min=320,Max=1400,Increment=10,CurrentValue=w.PreferredWidth or w.Width or 800,Flag='WindowWidth',Callback=function(v)w:SetDimensions(v,w.PreferredHeight)end})
                     page:CreateSlider({Name='UI height',Min=320,Max=1100,Increment=10,CurrentValue=w.PreferredHeight or w.Height or 720,Flag='WindowHeight',Callback=function(v)w:SetDimensions(w.PreferredWidth,v)end})
@@ -252,8 +262,13 @@ return function(Soul,images,catalog,runtimeFactory,options)
                     local boatStatus=page:CreateParagraph({Name='Boat run',Content='Ready · Choose a boat, then Start boat run.'})
                     if runtime and runtime.Globals then runtime.Globals.WinterSoulBoatStatus=function(text)boatStatus:Set(text)end end
                 end
-                local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty',AutoBountyGravity='gravity_bounty'}
+                local logChannels={TikiKaitun='tiki',Dungeon='dungeon',AutoBounty='bounty',AutoBountyGravity='gravity_bounty',Farm='farm',HopServer='hop_search'}
                 if logChannels[tab.Id]then page:CreateAutomationLog({Channel=logChannels[tab.Id]})end
+                if tab.Id=='HopServer'then
+                    local reports=page:CreateDropdown({Name='Matching server',Options={'None'},Callback=function(value)if runtime then runtime:Dispatch(tab,{Name='Matching server',Feature='hop_search',Key='selected'},value)end end})
+                    local summary=page:CreateParagraph({Name='Reports',Content='Refresh event reports to search.'})
+                    if runtime then runtime.Globals.WinterSoulEventResults=function(values,selected,text)reports:SetOptions(values,selected,false);summary:Set(text)end end
+                end
                 if tab.Id=='Music'then page:CreateMusicVisualizer(runtime and runtime:Music().Sound or nil)end
                 local section
                 for _,item in ipairs(tab.Controls) do

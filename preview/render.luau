@@ -15,13 +15,16 @@ local create=rt:Run(fs.readFile('Monody.lua'),'WinterSoulMonody')
 local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'),'MonodyCatalog')
 local modes=rt:Run(fs.readFile('Modes.lua'));local launcher=rt:Run(fs.readFile('Launcher.lua'))
 local images={Snowflake='/assets/snowflake-icon.png',Rain='/assets/rain.png',Room='/assets/room.png',Night='/assets/night.png',HomePortrait='/assets/home-portrait.png',Avatar=fs.isFile('assets/avatar.png')and'/assets/avatar.png'or'/assets/room.png'}
-local window;local showPicker,openMode
-openMode=function(id)
- local mode=modes.ById[id];assert(mode and not mode.Soon)
- window=create(Soul,images,modes.Catalog(catalog,id),nil,{Preview=true,ModeId=id,ModeName=mode.Name,Title='Winter Soul ('..mode.Name..')',ProfileKey=id,EmptyMode=id=='hvh',OnChangeMode=function()showPicker()end,ScriptCatalog=rt:Run(fs.readFile('ScriptCatalog.lua'))})
- rt.Env.advance(3.2)
+local window;local showPicker,openMode;local introPlayed=false;local primary,secondary
+openMode=function(id,extra,seed)
+ local mode=modes.ById[id];assert(mode and not mode.Soon);primary,secondary=id,extra
+ local other=extra and modes.ById[extra];local name=mode.Name..(other and(' + '..other.Name)or'')
+ window=create(Soul,images,modes.Catalog(catalog,id,extra),nil,{Preview=true,ModeId=id,ModeName=name,Title='Winter Soul ('..name..')',ProfileKey=id..(extra and('-'..extra)or''),ConfigSeed=seed,SuppressInitialIntro=introPlayed,SecondaryMode=extra,AvailableModes=modes.List,OnCombine=function(value)
+  if value=='None'then value=nil end;window:SaveConfig();local saved=window:ReadSavedConfig();window:Destroy();openMode(primary,value,saved)
+ end,OnChangeMode=function()showPicker()end,ScriptCatalog=rt:Run(fs.readFile('ScriptCatalog.lua'))})
+ introPlayed=true;rt.Env.advance(3.2)
 end
-showPicker=function()window=launcher(Soul,images,modes,openMode)end
+showPicker=function()window=launcher(Soul,images,modes,function(id)openMode(id)end)end
 showPicker()
 rt.Env.advance(3.2)
 for _,a in ipairs(request.actions or {}) do

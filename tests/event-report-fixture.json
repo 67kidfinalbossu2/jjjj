@@ -1,0 +1,18 @@
+{
+  "fruit": [
+    {
+      "timestamp": "2026-12-06T11:30:16.240472",
+      "placeId": "85211729168715",
+      "jobId": ".8838n0m8m280ZLQpkt50W0R0L6n6nhs2nQ6G7RZBZW32n36mF2345nQQY0R04j5BLYc4chZF2667p4tB2h38nBQtm.",
+      "players": "7/12",
+      "fruits": [
+        {
+          "sea": "Sea 1",
+          "nearbyPlayers": [],
+          "name": "Spring Fruit",
+          "position": "-1372, 28, 259"
+        }
+      ]
+    }
+  ]
+}

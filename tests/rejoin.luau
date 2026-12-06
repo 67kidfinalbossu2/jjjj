@@ -12,7 +12,7 @@ local function setup(mode)
  w:AddCleanup(function()bridge:Destroy()end)
  local tp=e.game:GetService('TeleportService');local same,public=0,0
  tp.TeleportToPlaceInstance=function(_,place,id,who)
-  assert(not running and id=='same-server'and who==player,'Movement must pause before sending the join')
+  assert(not running and id==(mode=='event'and'edffc082-228b-4bb4-b061-a2ab89033d6a'or'same-server')and who==player,'Movement must pause before sending the join')
   same+=1
   if mode=='raise'then error('Current instance unavailable')end
   if mode=='started'then player.OnTeleport:Fire(e.Enum.TeleportState.Started)end
@@ -59,3 +59,13 @@ draining.E.advance(7.5)
 assert(select(1,draining.Counts())==0 and not draining.W.TeleportPending and draining.Running())
 draining.W:Destroy()
 print('PASS active Gravity cleanup prevents early teleport and rolls back safely on timeout')
+
+local event=setup('event')
+assert(not event.B:Rejoin({PlaceId=1,JobId='malformed'})and event.Running()and not event.W.TeleportPending,'Invalid event IDs must fail before pausing controls')
+assert(event.B:Rejoin({PlaceId=85211729168715,JobId='edffc082-228b-4bb4-b061-a2ab89033d6a'}))
+assert(event.Saved().Flags.Running and not event.Running())
+event.E.advance(21)
+local selected,random=event.Counts();assert(selected==2 and random==0,'Event joins retry the selected destination twice without switching to random matchmaking')
+assert(event.Running()and not event.W.TeleportPending,'Failed event joins must restore the previous automation')
+event.W:Destroy()
+print('PASS event destination validation, two bounded selected-instance attempts, wanted config preservation and rollback')

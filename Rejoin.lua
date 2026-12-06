@@ -26,7 +26,11 @@ return function(scope,services,hooks,environment)
   while valid(version)and os.clock()<untilTime do if stop and stop()then return true end;scope.Task.wait(.1)end
   return valid(version)
  end
- function api.Start()
+ function api.Start(destination)
+  if destination then
+   if type(destination)~='table'or type(destination.PlaceId)~='number'or destination.PlaceId<=0 or destination.PlaceId%1~=0 or type(destination.JobId)~='string'or not destination.JobId:match('^%x%x%x%x%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%-%x%x%x%x%x%x%x%x%x%x%x%x$')then return false,'Invalid event server destination'end
+   destination={PlaceId=destination.PlaceId,JobId=destination.JobId}
+  end
   if api.Active then return false,'A rejoin is already pending'end
   api.Active=true;generation+=1;local version=generation
   local ok,value=pcall(hooks.Pause)
@@ -48,9 +52,10 @@ loadstring(game:HttpGet(%q))()]],intent,token,intent,env.WinterSoulBootstrapURL 
      if not valid(version)then return end
      expected=true;started=false;failure=nil
      local same=attempt==1 and #services.Players:GetPlayers()>1 and type(game.JobId)=='string'and game.JobId~=''
-     api.Status=same and'Rejoining current server'or'Rejoining through Roblox matchmaking'
+     api.Status=destination and('Joining selected event server · attempt '..attempt..'/2')or(same and'Rejoining current server'or'Rejoining through Roblox matchmaking')
      local sent,message=pcall(function()
-      if same then services.TeleportService:TeleportToPlaceInstance(game.PlaceId,game.JobId,player)
+      if destination then services.TeleportService:TeleportToPlaceInstance(destination.PlaceId,destination.JobId,player)
+      elseif same then services.TeleportService:TeleportToPlaceInstance(game.PlaceId,game.JobId,player)
       else services.TeleportService:Teleport(game.PlaceId,player)end
      end)
      if not sent then failure=tostring(message)end

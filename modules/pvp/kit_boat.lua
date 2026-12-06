@@ -1,11 +1,11 @@
 -- Experimental coordinator. Original Kit combat and native boat seating stay in their own modules.
 local players=game:GetService('Players');local player=players.LocalPlayer
 local run=game:GetService('RunService')
-local api={Active=false,Phase='Off',Status='Ready',Extractions=0,PreferredBoat='Dinghy',ServerHop=false}
+local api={Active=false,Phase='Off',Status='Ready',Extractions=0,PreferredBoat='Dinghy',ServerHop=true,BoatEnabled=false}
 local kit,boat,connection,session
 local function status(phase,text)
  api.Phase=phase;if api.Status==text then return end;api.Status=text
- if api.OnStatus then pcall(api.OnStatus,text)end
+ if api.OnStatus then pcall(api.OnStatus,text,phase)end
 end
 local function body(who)
  local char=who and who.Character;local hum=char and char:FindFirstChildOfClass('Humanoid');local root=char and char:FindFirstChild('HumanoidRootPart')
@@ -32,6 +32,7 @@ function api.Stop(reason)
  if old then
   if kit.SetCoordinatorResume then cleanup('Resume cleanup',kit.SetCoordinatorResume,false)end
   if kit.SetPassiveOwner then cleanup('Haki cleanup',kit.SetPassiveOwner,false)end
+  if kit.SetWaterGuard then cleanup('Water guard',kit.SetWaterGuard,false)end
   cleanup('Boat cleanup',boat.Stop,'Kit + boat stopped');cleanup('Kit cleanup',kit.Stop)
   cleanup('Target filter',kit.SetTargetFilter,old.Filter)
   for name,value in pairs(old.KitSettings)do kit.Settings[name]=value end
@@ -47,7 +48,7 @@ local function allowed(s,who,outside)
  local char,_,root=body(who)
  if not char or who==player or s.Done[who]==char or not boat.IsPvPEnabled(who)then return false end
  if outside then return not boat.ZoneAt(root.Position)and kit.IsEligible(who)==true end
- return s.Attempted[who]~=char and boat.ZoneAt(root.Position)~=nil and kit.CanBoard(who)==true
+ return api.BoatEnabled and(not s.Skipped[who]or s.Skipped[who]<=os.clock())and s.Attempted[who]~=char and boat.ZoneAt(root.Position)~=nil and kit.CanBoard(who)==true
 end
 local function nearest(s,outside)
  local _,_,root=body(player);local best,distance
@@ -66,7 +67,8 @@ local function hunt(s,preferred)
  status('Hunt','Hunting PvP-enabled players outside safe zones')
 end
 local function extract(s,who)
- s.Target=who;s.TargetCharacter=who.Character;s.Attempted[who]=who.Character
+ s.Target=who;s.TargetCharacter=who.Character
+ local attempt=s.Attempts[who];if not attempt or attempt.Character~=who.Character then attempt={Character=who.Character,Count=0};s.Attempts[who]=attempt end;attempt.Count+=1
  boat.BoatType=s.BoatType;boat.StrictBoatType=true;boat.Mode='Selected player';boat.Target=who.Name;boat.MaxPassengers=1
  boat.TargetFilter=function(candidate)return api.Active and session==s and candidate==s.Target and boat.IsPvPEnabled(candidate)and kit.CanBoard(candidate)end
  local ok,why=pcall(boat.Start)
@@ -79,8 +81,8 @@ local function choose(s)
  if outside then hunt(s,outside);return end
  local who=nearest(s,false)
  if not who then
-  if api.ServerHop then s.HopAt=os.clock()+10;status('Empty','No eligible players; changing server in 10 seconds')
-  else api.Stop('Finished: no remaining eligible PvP-enabled players; '..api.Extractions..' confirmed extractions.')end
+  if api.ServerHop then s.HopAt=os.clock()+10;status('Empty','No eligible players · boats '..(api.BoatEnabled and'on'or'off')..' · changing server in 10s')
+  else s.HopAt=nil;status('Empty','No eligible players · boats '..(api.BoatEnabled and'on'or'off')..' · server hop off; continuing scan')end
   return
  end
  kit.Stop()
@@ -111,7 +113,7 @@ local function tick(s)
   boat.Stop('Recovering health');kit.Stop();status('Recover','Low health; waiting to recover before restarting');return
  end
  if api.Phase=='Hunt'then
-  assert(kit.State.Running,'Kit stopped; the combined test was stopped.')
+  if not kit.State.Running then s.RetryAt=os.clock()+2;status('Recovery','Hunt interrupted; restarting in 2s');return end
   for who,killed in pairs(kit.State.Killed or{})do if killed then s.Done[who]=who.Character end end
   -- The filter is also checked inside Kit's original target validation on every attack.
   if nearest(s,true)or kit.State.TargetSuspended then s.EmptyAt=nil;return end
@@ -123,7 +125,7 @@ local function tick(s)
    if s.BoatType=='Miracle'and preparing and os.clock()>=s.BoatUntil then boat.Stop('Miracle did not become ready before the test deadline.')else return end
   end
   if boat.Completed==1 and boat.LastPassengers and boat.LastPassengers[1]==s.Target then
-   api.Extractions+=1;s.Failures=0;s.WaitUntil=os.clock()+10
+   api.Extractions+=1;s.Failures=0;s.WaitUntil=os.clock()+10;s.Attempted[s.Target]=s.TargetCharacter
    status('Release','Leaving the driver seat before resuming Kit')
   else
    local phase=boat.LastPhase
@@ -133,15 +135,28 @@ local function tick(s)
     status('Fallback','Miracle unavailable; switching to Dinghy');return
    end
    s.Failures+=1
-   if s.Failures>=3 then api.Stop('Stopped after three consecutive failed pickups: '..tostring(boat.Status));return end
-   status('Choose','Pickup failed: '..tostring(boat.Status));choose(s)
+   local attempt=s.Target and s.Attempts[s.Target]
+   if s.Target and s.Target.Character==s.TargetCharacter and boat.IsPvPEnabled(s.Target)and attempt and attempt.Count<2 then
+    s.RetryAt=os.clock()+1.5;s.RetryDeadline=os.clock()+20
+    status('Retry','Retry 2/2 · '..s.Target.Name..' · '..tostring(boat.Status));return
+   end
+   if s.Target then s.Skipped[s.Target]=os.clock()+60 end
+   status('Choose','Skipping '..tostring(s.Target and s.Target.Name or 'target')..' for 60s after two attempts · '..tostring(boat.Status));choose(s)
+  end
+ elseif api.Phase=='Retry'then
+  if not api.BoatEnabled or not s.Target or s.Target.Character~=s.TargetCharacter or not body(s.Target)or not boat.IsPvPEnabled(s.Target)then choose(s);return end
+  if allowed(s,s.Target,true)then hunt(s,s.Target);return end
+  if os.clock()>=s.RetryAt then
+   local ready=boat.CanStart()
+   if ready then extract(s,s.Target)
+   elseif os.clock()>=s.RetryDeadline then s.Skipped[s.Target]=os.clock()+60;choose(s)end
   end
  elseif api.Phase=='Fallback'then
   if not s.Target or s.Target.Character~=s.TargetCharacter or not body(s.Target)or not boat.IsPvPEnabled(s.Target)then choose(s);return end
   if allowed(s,s.Target,true)then hunt(s,s.Target);return end
   local ok=boat.CanStart()
   if ok then extract(s,s.Target)
-  elseif os.clock()>=s.FallbackUntil then api.Stop('Dinghy fallback could not start while the previous purchase was pending.')end
+  elseif os.clock()>=s.FallbackUntil then s.Skipped[s.Target]=os.clock()+60;choose(s)end
  elseif api.Phase=='Release'then
   if hum.SeatPart then
    hum.Sit=false
@@ -154,25 +169,27 @@ local function tick(s)
   elseif os.clock()>=s.WaitUntil then choose(s)end
  elseif api.Phase=='Empty'then
   if nearest(s,true)or nearest(s,false)then choose(s)
-  elseif os.clock()>=s.HopAt then
+  elseif api.ServerHop and s.HopAt and os.clock()>=s.HopAt then
    boat.Stop('Changing server');kit.Settings.AutoServerHop=true
    kit.Settings.ResumeAfterHop=s.KitSettings.ResumeAfterHop
    kit.Start();kit.Hop();s.HopDeadline=os.clock()+45
-   status('Hop','Changing server with the original Kit hop/resume flow')
+   status('Hop','No eligible targets · requesting original Kit server hop')
   end
  elseif api.Phase=='Hop'then
-  assert(os.clock()<s.HopDeadline,'Server hop did not finish; restart after checking teleport availability.')
+  if os.clock()>=s.HopDeadline then kit.Stop();s.RetryAt=os.clock()+5;status('Recovery','Server hop was not acknowledged; retrying after 5s')end
+ elseif api.Phase=='Recovery'then if os.clock()>=(s.RetryAt or 0)then choose(s)end
  elseif api.Phase=='Choose'then choose(s)end
 end
 function api.Start()
  assert(not api.Active,'Kit + boat is already running.')
  local ok,why=api.CanStart();assert(ok,why)
- local s={Character=player.Character,Done={},Attempted={},Failures=0,BoatType=api.PreferredBoat,KitSettings={},BoatSettings={},Filter=kit.GetTargetFilter()}
+ local s={Character=player.Character,Done={},Attempted={},Attempts={},Skipped={},Failures=0,BoatType=api.PreferredBoat,KitSettings={},BoatSettings={},Filter=kit.GetTargetFilter()}
  for _,name in ipairs({'AutoServerHop','ResumeAfterHop','SafeZoneCheck','AutoBuso','AutoInstinct'})do s.KitSettings[name]=kit.Settings[name]end
  for _,name in ipairs({'BoatType','Mode','Target','MaxPassengers','TargetFilter','StrictBoatType'})do s.BoatSettings[name]=boat[name]end
  session=s;api.Active=true;api.Extractions=0
  local success,reason=pcall(function()
   if kit.SetCoordinatorResume then kit.SetCoordinatorResume(true,s.KitSettings)end
+  if kit.SetWaterGuard then kit.SetWaterGuard(true)end
   kit.Stop();boat.Stop('Movement handed to Kit + boat')
   kit.Settings.AutoServerHop=false;kit.Settings.ResumeAfterHop=false;kit.Settings.SafeZoneCheck=true
   kit.Settings.AutoBuso=true;kit.Settings.AutoInstinct=true
@@ -184,8 +201,10 @@ function api.Start()
  if not api.Active then return end
  local elapsed=0;connection=Scope:Connect(run.Heartbeat,function(dt)
   elapsed+=dt;if elapsed<.2 then return end;elapsed=0
-  local healthy,message=pcall(tick,s);if not healthy then api.Stop(tostring(message))end
+  local healthy,message=pcall(tick,s);if not healthy and api.Active then pcall(boat.Stop,'Recovering workflow');pcall(kit.Stop);s.RetryAt=os.clock()+3;status('Recovery','Recovering in 3s · '..tostring(message):sub(1,180))end
  end)
 end
+function api.SetBoatEnabled(value)api.BoatEnabled=value==true;if session and not value and(api.Phase=='Extract'or api.Phase=='Retry'or api.Phase=='Fallback')then boat.Stop('Boat extraction disabled');status('Choose','Boat extraction disabled')end end
+function api.SetServerHop(value)api.ServerHop=value==true;if session then session.KitSettings.AutoServerHop=api.ServerHop;if api.Phase=='Empty'then session.HopAt=api.ServerHop and os.clock()+10 or nil end end end
 api.Destroy=function()api.Stop('Closed')end;Scope.Hooks[#Scope.Hooks+1]=api.Destroy
 return api

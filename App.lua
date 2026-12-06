@@ -16,10 +16,22 @@ return function(ctx)
   return show()
  end
  ctx.Create=function(mode)return ctx.Load('Session.lua')(ctx,mode)end
- open=function(id)
+ ctx.Combine=function(id)
+  if id=='None'then id=nil end
+  assert(not id or(id~=ctx.PrimaryMode and modes.ById[id]),'Choose a different second mode')
+  assert(not current or not current.TeleportPending,'Wait for the pending teleport before changing modes')
+  local seed
+  if current and not current.Destroyed then current:SaveConfig();seed=current:ReadSavedConfig();current:Destroy()end
+  local ok,result=pcall(open,ctx.PrimaryMode,id,seed)
+  if ok then return result end
+  local picker=show();picker:Notify('Could not combine modes',tostring(result):sub(1,160));return picker
+ end
+ open=function(id,secondary,seed)
+  ctx.PrimaryMode=id;ctx.SecondaryMode=secondary;ctx.ConfigSeed=seed
   local entry=ctx.Load('modes/'..id..'.lua')
   local window=entry(ctx)
-  local ok,why=selection.Save(id)
+  ctx.IntroPlayed=true
+  local ok,why=selection.Save(id,secondary)
   activate(window)
   if not ok then window:Notify('Mode selection',why)end
   return window
@@ -35,6 +47,6 @@ return function(ctx)
   end)
   return activate(picker)
  end
- local id=modes.Resolve(selection,session,ctx.Config)
- return id and open(id)or show()
+ local id,secondary=modes.Resolve(selection,session,ctx.Config)
+ return id and open(id,secondary)or show()
 end

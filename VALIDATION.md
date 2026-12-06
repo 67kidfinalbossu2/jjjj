@@ -1,8 +1,8 @@
-# Winter Soul validation — 2026-12-05
+# Winter Soul validation — 2026-12-06
 
 ## Current local checks
 
-- 53 Luau suites pass. All 122 production Lua sources compile.
+- 55 Luau suites pass. All 128 production Lua sources compile.
 - `full_review.luau`: native Mouse aim with executor hook APIs absent, lock-only resolution, delayed setup idempotence, native-data preservation, camlock master/active separation, movement handoff, invalid activation preflight, callback rollback, Tiki V4 charge/retry/transformation/stop/restart and shared module restoration.
 - `cinematic_intro.luau`: supplied 265-frame/29fps MOV timing and audio start, transparent preparation, white borderless Skip, seven-sheet cap, cached replay, natural completion, skip during playback/preparation, minimize, reduced motion, unload, malformed media pack and preparation timeout without late writes/objects.
 - `mobile_overlays.luau` and `original_fruits.luau`: portrait/landscape bounds, smaller floating lists, close placement, independent touch dragging, compact fruit geometry, original callbacks and teardown.
@@ -18,10 +18,10 @@ The separate Gravity source package also passes 27 controller scenarios, seven s
 
 ## Source preservation
 
-- `bounty_shared_core.py` verifies the exact current Kit core is embedded in both Gravity bundles, duplicate attack workers are gated off, and the original native Gravity transport appears unchanged in all three consumers. The included `standalone/gravity-source/build.py` reproduces those modules.
+- `bounty_shared_core.py` verifies the reviewed separate Gravity hunt core is embedded in both Gravity bundles, duplicate attack workers are gated off, and the original native Gravity transport appears unchanged in all three consumers. The included `standalone/gravity-source/build.py` reproduces those modules.
 
 
-- `source_parity.py` checks ten sensitive supplied spans, including Kitsune/Pain packets, Dragon casts and Tiki attacks.
+- `source_parity.py` checks nine sensitive supplied spans, including Kitsune/Pain packets, Dragon casts and Tiki attacks.
 - `gravity_source_parity.py` checks the subsequently supplied RJR native payload shapes, InFlight gating, coalescing, recovery interval, widget lifecycle, and removal of synthetic F/position-jump behavior. The old keyboard-loop proof is historical and no longer describes the current module.
 - `fruit_source_parity.py` checks both complete original fruit bodies after ownership/reopen normalization; their UI is handled separately.
 - `intro_source_parity.py` checks SHA-256 and sizes for all 88 supplied JPEG sheets and the soundtrack, the binary pack layout, and the complete original frame map. It also checks loading removal and the transparent white Skip style. `SOURCE-MAP.json` records source, pack and final module hashes.
@@ -153,3 +153,13 @@ Validation retains 51 Luau suites and 106 compiled Lua files. Added integrated e
 - Boat protection now starts before boarding. Dealer/root destinations stay above the water plane; boarding keeps the character hold until the native driver handshake succeeds. Boat motion stays upright regardless of target tilt and computes water clearance from predicted rigid-transformed seat positions. Position/orientation holds and cached native-force suppression cover the entire run. Physics corrections raise the whole group. Broken driver replication recovers the local character above water and aborts that trip. Native force/collision/seat state and watchers restore on Stop.
 
 Validation: **53 local Luau suites**, **122 production Lua files compiled**, **seven source-preservation checks**. New fixtures cover the first-run picker, disabled Soon choice, mobile card bounds, isolated page sets, empty HVH, persisted mode/theme/config and Config switching. Boat safety covers a submerged tilted craft before boarding, a tilted pickup target, native downward-force resets and deep rotated corrections. The real Kit/boat fixture covers new-character respawn, Haki/Ken requests, portable intent during transport, executable queued callbacks and Off cancellation. Full Loader Kit/Gravity saved-team/combat resume remains covered. Live game/network damage behavior is not established by local fixtures.
+
+## Optional Kit boats, mode composition, Farm and Hop Server — 2026-12-06
+
+Boat extraction is now opt-in; fresh Server hop defaults On. Kit's protected original movement/combat spans and default-off trace comparison still pass. The optional water guard corrects vertical height without cancelling/replacing the original tween. Boat upright/water holds refresh before physics, while expensive water lookup is cached. Failed captures get one retry then a 60-second player skip; exhaustion and unexpected errors keep the controller enabled. Empty hops remain bounded and retry after a failed acknowledgement.
+
+`kit_boat.luau` now checks default boat/hop values, water recovery, two attempts per failed target, continued scanning, respawn/Haki/Ken, Off and exhausted hop. `mode_launcher.luau` checks removal of HVH, active Farm/Hop entries, automation HUD/Keybind filters, suppressed switch intros, fresh-execution intro, separate composite profiles and the native Hop UI result callback. `farm_support.luau` covers the supplied Guitar routing/coalescing, generic gun position/head arguments, live quest data, one remaining NPC, pending confirmation, team/one-time-quest handling, death/resume, group suffixes, damage watchdog, NPC-only fruit/gun support, busy gates, reset and Farm/Tiki movement handoff.
+
+`event_servers.luau` checks a real encoded report, UTC conversion, malformed/stale/full/current/wrong-sea rejection, response caching, one outstanding request, cancellation generations, reset and selection. `rejoin.luau` additionally validates event destinations before pausing, two selected-instance attempts, saved wanted controls and failure rollback. Captured responses from all thirteen supplied endpoints were checked: every public job ID decoded successfully. Native preview snapshots render the new modes at 390×844.
+
+Validation: **55 local Luau suites**, **128 production Lua files compiled**, **seven source-preservation checks**. Live game damage, remote acceptance, NPC quest metadata, executor behavior and boat/network ownership still need in-game testing.

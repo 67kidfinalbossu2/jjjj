@@ -206,7 +206,9 @@ local function trackNoclip(op,model)
   op.NoclipLinks[#op.NoclipLinks+1]=Scope:Connect(run.PreSimulation or run.Stepped,function()
    if operation==op then
     applyNoclip(op)
-    if op.BoatHold and(op.Driver.Position.Y<op.WaterFloor or(op.Passenger and op.Passenger.Position.Y<op.WaterFloor))then align(op,op.Driver,op.Driver.CFrame)end
+    if os.clock()>=(op.NextWaterCheck or 0)then op.NextWaterCheck=os.clock()+1;op.WaterFloor=math.max(op.WaterFloor,waterFloor())end
+    if op.Hull then op.Hull.AssemblyLinearVelocity=Vector3.zero;op.Hull.AssemblyAngularVelocity=Vector3.zero end
+    if op.BoatHold and(op.Driver.CFrame.UpVector.Y<.98 or op.Driver.Position.Y<op.WaterFloor or(op.Passenger and op.Passenger.Position.Y<op.WaterFloor))then align(op,op.Driver,op.Driver.CFrame)end
    end
   end)
  end
@@ -236,8 +238,8 @@ protectBoat=function(op)
  for _,object in ipairs(op.Boat:GetDescendants())do mover(object)end
  if not op.MoverLink then op.MoverLink=Scope:Connect(op.Boat.DescendantAdded,mover);op.NoclipLinks=op.NoclipLinks or{} end
  if not op.BoatHold then
-  op.BoatHold=Scope:New('BodyPosition',op.Hull);op.BoatHold.Name='WinterBoatWaterHold';op.BoatHold.MaxForce=Vector3.new(1e9,1e9,1e9);op.BoatHold.Position=op.Hull.Position
-  op.BoatGyro=Scope:New('BodyGyro',op.Hull);op.BoatGyro.Name='WinterBoatUpright';op.BoatGyro.MaxTorque=Vector3.new(1e9,1e9,1e9);op.BoatGyro.CFrame=op.Hull.CFrame.Rotation
+  op.BoatHold=Scope:New('BodyPosition',op.Hull);op.BoatHold.Name='WinterBoatWaterHold';op.BoatHold.MaxForce=Vector3.new(1e9,1e9,1e9);op.BoatHold.P=60000;op.BoatHold.D=2000;op.BoatHold.Position=op.Hull.Position
+  op.BoatGyro=Scope:New('BodyGyro',op.Hull);op.BoatGyro.Name='WinterBoatUpright';op.BoatGyro.MaxTorque=Vector3.new(1e9,1e9,1e9);op.BoatGyro.P=90000;op.BoatGyro.D=2000;op.BoatGyro.CFrame=op.Hull.CFrame.Rotation
  end
  trackNoclip(op,op.Boat);trackNoclip(op,player.Character)
 end

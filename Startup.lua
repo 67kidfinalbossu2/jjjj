@@ -20,11 +20,14 @@ return function(scope,window,services,session,env)
  if saved and(saved.Version~=1 or saved.UserId~=player.UserId or saved.GameId~=game.GameId)then saved=nil end
  local flags=table.clone(saved and type(saved.Flags)=='table'and saved.Flags or{})
  local mode=window.Options and window.Options.ModeId
- if mode and mode~='kit'and mode~='gravity'then api.Done=true;api.Status='Mode has no bounty startup';return api end
- if mode=='kit'then flags['AutoBountyGravity/Gravity bounty']=nil end
- if mode=='gravity'then flags['AutoBounty/Auto bounty']=nil end
- if session.WinterSoulResumeGravityBounty and mode~='kit'then api.Mode='Gravity'
- elseif session.WinterSoulResumeBounty and mode~='gravity'then api.Mode='Kit'
+ local modes=window.Options and window.Options.BountyModes
+ local kitAllowed=modes and modes.kit or(not modes and(mode==nil or mode=='kit'))
+ local gravityAllowed=modes and modes.gravity or(not modes and(mode==nil or mode=='gravity'))
+ if not kitAllowed and not gravityAllowed then api.Done=true;api.Status='Mode has no bounty startup';return api end
+ if not gravityAllowed then flags['AutoBountyGravity/Gravity bounty']=nil end
+ if not kitAllowed then flags['AutoBounty/Auto bounty']=nil end
+ if session.WinterSoulResumeGravityBounty and gravityAllowed then api.Mode='Gravity'
+ elseif session.WinterSoulResumeBounty and kitAllowed then api.Mode='Kit'
  elseif flags['AutoBountyGravity/Gravity bounty']==true then api.Mode='Gravity'
  elseif flags['AutoBounty/Auto bounty']==true then api.Mode='Kit'end
  if not api.Mode then api.Done=true;api.Status='No bounty to resume';return api end

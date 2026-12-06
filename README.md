@@ -12,10 +12,13 @@ The first run opens the Winter Soul selector. It remembers the selected mode for
 | Winter Soul (Kit Bounty) | `modes/kit.lua` | `entries/kit.lua` |
 | Winter Soul (Gravity Bounty) | `modes/gravity.lua` | `entries/gravity.lua` |
 | Winter Soul (Fragments) | `modes/fragments.lua` | `entries/fragments.lua` |
-| Winter Soul (HVH) | `modes/hvh.lua` | `entries/hvh.lua` |
 | Winter Soul (Dungeons) | `modes/dungeons.lua` | `entries/dungeons.lua` |
+| Winter Soul (Farm) | `modes/farm.lua` | `entries/farm.lua` |
+| Winter Soul (Hop Server) | `modes/hop.lua` | `entries/hop.lua` |
 
-**HVH contains only the UI shell**, as requested. **Farm is marked Soon** and cannot launch or become the remembered mode. PvP keeps the existing combat/utilities UI; the dedicated bounty, Tiki and Dungeon tabs live in their own modes. `WinterSoulConfig.Mode` optionally chooses a mode explicitly. Direct script entries provide separate URLs while sharing the UI and lazy runtime.
+HVH has been removed. Farm now has a starter quest/NPC engine. Hop Server searches the thirteen supplied public event feeds. PvP retains the full combat/utilities UI. Dedicated bounties have no HUD or Keybinds; Fragments and Dungeons have no HUD.
+
+**Config → Second mode → Apply second mode** combines two modes in one window and remembers both. Each pair has its own profile, seeded from the current settings on first use. Newly added controls start with their defaults; existing pair profiles restore their saved values. Only one movement automation runs at a time: starting Farm, Tiki, Dungeon or a bounty hands movement over. PvP utilities can remain available beside an automation. Pick None to remove the second mode. Direct entries and `WinterSoulConfig.Mode` open a single explicit mode. The startup cinematic runs once per Loader execution, rather than on every mode switch.
 
 Fragments adapts the supplied [Tiki Kaitun source](https://raw.githubusercontent.com/ProjectSpooky/67kaitunbydarling/main/tiki_kaitun.lua.txt) to Winter controls. Eight farming/attack/protection/maintenance functions are compared byte-for-byte with the archived reference by `tests/fragments_reference.py`. The source's external interface is not opened.
 
@@ -39,7 +42,7 @@ The executor needs `loadstring`, HTTP support for remote loading, and compatible
 
 ## Current behavior
 
-- 27 lazy tabs, English text, account avatar/stats, horizontal tab scrolling, saved settings, 15 themes and touch dragging. Config includes UI width/height, automatic size reset and Close Winter Soul.
+- 29 catalog tabs (each mode loads its own subset), English text, account avatar/stats, horizontal tab scrolling, saved settings, 15 themes and touch dragging. Config includes UI width/height, automatic size reset and Close Winter Soul.
 - The supplied 9.14-second clip retains its full-resolution frames and soundtrack. Its loading caption and progress bar are removed. Skip is white and transparent with a 44px touch target. Preparation stays transparent; at most seven sheet labels are kept alive. Skip, replay, minimize, reduced motion, unload and bounded preparation failure clean up owned work.
 - Shared inside switches use a compact 52×28 track with a 64×44 hit area. Floating actions and persistent On/Off controls have separate behavior. A failed synchronous callback restores the previous value.
 - Mobile pose/player lists use a smaller floating panel. Fruit storage and gacha have compact header/content layouts and independent touch dragging; their original quantity, replication and gacha logic is preserved.
@@ -147,11 +150,11 @@ Gravity V4 now reserves attacks/tracking until transformation confirmation, with
 
 Bounty active state and team changes save immediately. If PC nested file writes fail, Winter uses `WinterSoul-config-<UserId>-<GameId>.json` and restores the newer valid profile automatically. Files are local to the executor/device; this is not cross-device synchronization.
 
-Boat actions: **Find and extract players** selects PvP-enabled candidates automatically. **Leviathan boat test** selects Beast Hunter and automatic search; the ship must be available/unlocked and real passenger seats limit capacity. Group movement uses stable headings and lower speed; completion requires all confirmed passengers outside the zone. Both buttons keep bounty activation manual.
+Kit's **Use boat for safe-zone targets** switch is Off by default. **Server hop** is On by default and remains editable. Outside targets use the original Kit combat/tween; optional boat extraction uses Dinghy by default, with a selectable Miracle and Dinghy fallback. A failed pickup gets one retry, then that player is skipped for 60 seconds while scanning continues. Empty scans remain enabled; with hopping enabled, ten seconds of exhaustion requests the original Kit hop. Character and transport water guards preserve horizontal travel while correcting unsafe height. This reduces the observed failure modes; it does not establish live network reliability.
 
-### Kit bounty + boat experiment
+Farm offers Level quest, Nearest NPCs, Selected NPC, Bones and Cake enemies, with weapon/speed/range controls, optional NPC-only fruit fast attack and gun aura. Quest selection reads the game's current Quests/GuideModule instead of an old level ceiling. Fragments and Dungeons retain their supplied engines and gain equipped-gun/fruit support switches. Set the original engine's weapon to Gun for gun aura; the support helper never fights it for equipment. The supplied Guitar M1 route is available for gun farming. See [FARM-REVIEW.md](FARM-REVIEW.md) for source decisions and limits.
 
-In PvP, use **Start Kit bounty + boat**, **Stop Kit bounty + boat**, and **Kit bounty + boat status**. The test hunts eligible outside players first, prefers Miracle with Dinghy fallback, and transports one PvP-enabled safe-zone player at a time 700 studs beyond the zone before handing combat back to the original Kit engine. It respects native protection, disables server hopping during the test, and restores prior settings when stopped. Low health, character loss, stalled movement and repeated failed pickups stop safely. Ordinary Start boat run stays separate. Live server seating/network behavior may differ from the local fixtures.
+Hop Server lets you refresh reports, select a validated result, or join the newest matching report. Public reports can be stale or inaccurate even after filtering. The client validates decoded server IDs, age, supported place IDs, capacity and current sea; requests are cached and coalesced. Joins reuse the pause/save/queue/restore lifecycle and retry the selected instance twice. Search cancellation discards pending HTTP results, rather than cancelling a teleport already sent to Roblox.
 
 ## Kit tab integration and free boat default — 2026-12-05
 

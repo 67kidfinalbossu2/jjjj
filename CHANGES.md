@@ -1,3 +1,10 @@
+# Latest update — 2026-12-06
+
+- Kit boat extraction is optional; server hopping defaults On. Added vertical water recovery and stronger upright boat holds while preserving the original Kit tween calculation. Failed pickups retry once then skip; recoverable errors keep scanning. Logs include phase and retry/recovery warnings.
+- Removed HVH and HUD/Keybind pages from dedicated bounties; Fragments/Dungeons have no HUD. Startup cinematic plays once per script execution. Config can combine two remembered modes in one shared window with exclusive movement ownership.
+- Added a Farm starter using current quest/NPC data and optional equipped-gun/NPC fruit support in Farm, Tiki and Dungeons, including the supplied GuitarShoot routing. The full legacy hubs are not executed.
+- Added Hop Server for thirteen public event categories with decoded/validated results, filtering/caching, selection, bounded joins and failure restoration.
+
 # Winter Soul — feature integration
 
 - 23 lazy tabs. **Op Stuff** sits before Aimbot and contains Dragon poses, Dragon targeting/M1/Z, Gravity TP, Pain, and the relocated Kitsune sequence.

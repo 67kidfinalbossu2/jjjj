@@ -1,7 +1,7 @@
 local Runtime=require('./runtime');local fs=require('@lune/fs')
 local rt=Runtime.new();local e=rt.Env;local Soul=rt:Run(fs.readFile('WinterSoul.lua'));local catalog=rt:Run(fs.readFile('MonodyCatalog.lua'))
 local ids={};local byId={};for _,tab in ipairs(catalog)do ids[#ids+1]=tab.Id;byId[tab.Id]=tab end
-assert(table.concat(ids,',')=='Home,OpStuff,Aimbot,Soru,Esp,PvP,AutoBounty,AutoBountyGravity,Macro,Players,Streaming,TikiKaitun,Dungeon,Teleport,FFlags,Skins,Fruits,Shop,Visuals,WaifuAI,ScriptHub,Developers,Keybinds,HUD,Music,Config,Themes')
+assert(table.concat(ids,',')=='Home,OpStuff,Aimbot,Soru,Esp,PvP,AutoBounty,AutoBountyGravity,Macro,Players,Streaming,TikiKaitun,Dungeon,Farm,HopServer,Teleport,FFlags,Skins,Fruits,Shop,Visuals,WaifuAI,ScriptHub,Developers,Keybinds,HUD,Music,Config,Themes')
 assert(byId.Players.Name=='Player List'and byId.Dungeon.Name=='Dungeons')
 assert(#byId.Fruits.Controls==3 and byId.Fruits.Controls[1].Feature=='fruit_original')
 local boatActions={};for _,c in ipairs(byId.PvP.Controls)do boatActions[c.Name]=true end

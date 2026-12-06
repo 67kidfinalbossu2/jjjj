@@ -17,7 +17,7 @@ def build():
     a=source.index('local teleportBootstrapQueued=false');b=source.index('local function cancelServerHop()',a)
     source=source[:a]+(ROOT/'teleport_adapter.luau').read_text()+source[b:]
     change('\nloadConfig()\n', "\nloadConfig()\nSettings.MeleeInterval=.25 -- Darling: fixed Kit melee interval.\nlocal initialTeam=getgenv().WinterSoulKitInitialTeam\nif initialTeam=='Pirates'or initialTeam=='Marines'then Settings.Team=initialTeam end\n")
-    change('local function stopAutoBounty()', (ROOT/'target_policy.luau').read_text()+'\n'+(ROOT/'target_recovery.luau').read_text()+'\n'+(ROOT/'post_kill_policy.luau').read_text()+'\nlocal antiSeat\nlocal function stopAutoBounty()')
+    change('local function stopAutoBounty()', (ROOT/'water_guard.luau').read_text()+'\n'+(ROOT/'target_policy.luau').read_text()+'\n'+(ROOT/'target_recovery.luau').read_text()+'\n'+(ROOT/'post_kill_policy.luau').read_text()+'\nlocal antiSeat\nlocal function stopAutoBounty()')
     change('STATE.Running = false\nSTATE.Killed', 'STATE.Running = false\nresetKitPostKill()\nif antiSeat then antiSeat.Refresh()end\nrefreshSkillKeepers();releaseKenKey()\nSTATE.Killed')
     change('STATE.Running = true\nqueueTeleportResume()', 'STATE.Running = true\nresetKitPostKill()\nif antiSeat then antiSeat.Refresh()end\nrefreshSkillKeepers()\nif Settings.AutoV4 then pcall(tryActivateV4)end\nqueueTeleportResume()')
     change('local antiSeat=(function()', 'antiSeat=(function()')
@@ -25,6 +25,7 @@ def build():
     change('if not Settings.AntiSeat or not character', 'if not STATE.Running or not Settings.AntiSeat or not character')
     change('controller.PerformanceStatus=performance.Status', 'controller.TryV4=tryActivateV4\ncontroller.TryV3=tryActivateV3\ncontroller.PerformanceStatus=performance.Status')
     change('controller.CanAttack=canAttackCurrentTarget', '''controller.CanAttack=canAttackCurrentTarget
+controller.SetWaterGuard=setKitWaterGuard
 controller.SetPassiveOwner=function(enabled)
 STATE.PassivesOwned=enabled==true
 kenAttempt,lastBusoAttempt=-math.huge,-math.huge

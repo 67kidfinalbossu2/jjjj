@@ -101,7 +101,7 @@ local hakiRequests,kenRequests=0,0
 local nativeInvoke=commF.InvokeServer
 commF.InvokeServer=function(self,command,...)if command=='Buso'then hakiRequests+=1;return true end;return nativeInvoke(self,command,...)end
 comm.FireServer=function(_,command,value)if command=='Ken'and value==true then kenRequests+=1 end end
-local combo=rt:Run(fs.readFile('modules/pvp/kit_boat.lua'));combo.Configure(m,b);combo.PreferredBoat='Miracle'
+local combo=rt:Run(fs.readFile('modules/pvp/kit_boat.lua'));combo.Configure(m,b);combo.PreferredBoat='Miracle';assert(combo.ServerHop and not combo.BoatEnabled);combo.SetBoatEnabled(true);combo.SetServerHop(false)
 m.SetOption('AutoServerHop',true);m.SetOption('ResumeAfterHop',true)
 local function step(n)
  for _=1,n do e.advance(.05);rt.Services.RunService.Heartbeat:Fire(.05);rt.Services.RunService.Stepped:Fire(0,.05)end
@@ -111,6 +111,14 @@ local function waitFor(predicate,label)
  error(label..': '..combo.Status..' / '..b.Status)
 end
 assert(combo.CanStart());combo.Start();step(20)
+root.CFrame=e.CFrame.new(1200,40,0);rt.Services.RunService.Heartbeat:Fire(.001)
+local originalTween=assert(m.State.TweenObj,'The real original Kit tween must exist for this check')
+root.CFrame=e.CFrame.new(root.Position.X,-40,root.Position.Z);rt.Services.RunService.Stepped:Fire(0,.05)
+assert(root.Position.Y>=8,'Owned Kit travel must recover above water')
+assert(originalTween==m.State.TweenObj,'Water safety must preserve the original tween object')
+local travelPart=assert(m.State.PartTele);local x,z=travelPart.Position.X,travelPart.Position.Z
+travelPart.CFrame=e.CFrame.new(x,-50,z);rt.Services.RunService.Stepped:Fire(0,.05)
+assert(travelPart.Position.Y>=8 and travelPart.Position.X==x and travelPart.Position.Z==z and originalTween==m.State.TweenObj,'Water recovery must preserve original horizontal travel and its tween')
 assert(combo.Phase=='Hunt'and m.State.Target==targets[1].Player and purchases==0,'Outside combat must happen before buying a boat')
 assert(#packets>0,'The original Kit engine must actually attack the outside player')
 assert(not m.Settings.AutoServerHop and not m.Settings.ResumeAfterHop)
@@ -145,7 +153,7 @@ root.CFrame=targets[2].Root.CFrame;step(20);assert(#packets>before,'Original att
 targets[2].Humanoid.Health=0
 waitFor(function()return combo.Phase=='Extract'end,'Expected next single-passenger run')
 gamma:SetAttribute('PvpDisabled',true)
-waitFor(function()return not combo.Active end,'PvP disabling must prevent the later capture')
+waitFor(function()return combo.Phase=='Empty'end,'PvP disabling must prevent the later capture');assert(combo.Active,'An empty server must keep scanning when hop is disabled');combo.Stop()
 assert(combo.Extractions==1 and not m.State.Running and not b.Active and m.GetTargetFilter()==nil)
 assert(m.Settings.AutoServerHop and m.Settings.ResumeAfterHop and b.MaxPassengers==nil and b.StrictBoatType==nil,'Stop must restore scoped preferences and boat settings')
 assert(not m.State.HopQueued and gammaRoot.Position==e.Vector3.new(520,40,0))
@@ -181,11 +189,15 @@ combo.Stop();assert(not rt.Services.HttpService:JSONDecode(rt.Files[resumePath])
 targets[1].Root.CFrame=e.CFrame.new(500,40,0);targets[2].Root.CFrame=e.CFrame.new(510,40,0);targets[2].Humanoid.Health=12000
 gammaRoot.CFrame=e.CFrame.new(520,40,0);gamma:SetAttribute('PvpDisabled',false)
 local nativeStart=b.Start;b.Start=function()nativeStart();b.Stop('Injected pickup failure')end
-combo.Start();waitFor(function()return not combo.Active end,'Expected the consecutive-failure circuit breaker');b.Start=nativeStart
-assert(combo.Status:find('three consecutive',1,true)and not m.State.Running and not b.Active and m.GetTargetFilter()==nil)
+local attempts={}
+b.Start=function()local name=b.Target;attempts[name]=(attempts[name]or 0)+1;nativeStart();b.Stop('Injected pickup failure')end
+combo.Start();waitFor(function()return combo.Phase=='Empty'end,'Expected bounded retry and skip after failed pickups');b.Start=nativeStart
+assert(combo.Active and not m.State.Running and not b.Active and m.GetTargetFilter()~=nil)
+assert(attempts.Alpha==2 and attempts.Beta==2 and attempts.Gamma==2,'Each failed pickup must have exactly two attempts')
+step(40);assert(combo.Active and combo.Phase=='Empty','Failed pickups must not turn the bounty off');combo.Stop()
 -- Integrated Kit starts without a dealer requirement and hops once after exhaustion.
 for _,who in ipairs({targets[1].Player,targets[2].Player,gamma})do who:SetAttribute('PvpDisabled',true)end
-combo.ServerHop=true;combo.PreferredBoat='Dinghy'
+combo.ServerHop=true;combo.SetBoatEnabled(false);combo.PreferredBoat='Dinghy'
 local nativeHop=m.Hop;local hops=0;m.Hop=function()hops+=1;assert(m.State.Running and m.Settings.ResumeAfterHop and m.Settings.AutoServerHop)end
 local requestsAtEmpty=#requested;combo.Start();assert(combo.Phase=='Empty'and combo.Active)
 step(190);assert(hops==0 and #requested==requestsAtEmpty,'No target must not buy boats or hop early')

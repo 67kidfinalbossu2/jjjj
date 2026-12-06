@@ -64,7 +64,7 @@
         "bytes": 5855
       }
     ],
-    "moduleSha256": "591f6c08e93d0c5ac2e8b3c249128aafe56fb74cdf00900924f5fc53dffee9d5"
+    "moduleSha256": "8f8620fe48ffbadb979df8a17ebb00c49107d87ab048e8810ea7a8e62164e90b"
   },
   "dragon": {
     "sha256": "77aeeae9956ffa6d8380f9ae745bc81ced1eabea4d9074743a5d704afed49a9b",
@@ -90,7 +90,7 @@
         "bytes": 74159
       }
     ],
-    "moduleSha256": "426bde15dae1ab0da97a6b215ebc455db1c7cb55b994477239a314191c880d1c",
+    "moduleSha256": "4b12dbabaafa34644ee92b24d60f8a6e8ce071e32d7e5a62be33a9339e785be5",
     "originalCoreSha256": "0328642431330fa493cb7049761df4122f9f62df7052ec8df0e43d35a8da79d8",
     "build": "standalone/kit-source/build.py",
     "restoration": "Exact supplied hunt, target checks, movement, attacks, retreat, scan and hop. Winter adapts ownership, queue destination and optional passive lifecycle only; seven original algorithm spans are byte checked and a side-by-side gameplay trace is compared.",
@@ -200,7 +200,7 @@
   "boat_workflow": {
     "reference": "User-supplied Downloads/message.txt",
     "referenceSHA256": "8e43af8424b945e00fd6211d3772206aa66ac934fef83267f48f1618ed0d6cf3",
-    "moduleSha256": "0683e7c64dc18ad614d8f5916b74c8f2e0d59b965c5a26701da43d6f285ad620",
+    "moduleSha256": "c3ca2b4105b0085adb4e97931827e8e74c6c80e3f5459683bf0072fcabe43887",
     "adaptation": "Native BuyBoat command IDs, piloted boat selection, passenger-seat alignment and confirmed attachment; finite zone exit and observed movement, cancellation/restoration. Original external UI, void coordinates and direct target writes excluded. Upright rigid transforms use predicted seat heights; pre-boarding position/orientation holds, native-force suppression and above-water dealer/root routes restore on Stop.",
     "dockReference": {
       "url": "https://github.com/black73634/BLACK-HUB/blob/main/README.md",
@@ -210,8 +210,8 @@
   },
   "kit_boat": {
     "path": "modules/pvp/kit_boat.lua",
-    "moduleSha256": "84453d5cd9ca3a23d8d0afd900b093f22fe3e490283b5afd0ebe0dac0de6cc2e",
-    "behavior": "Integrated Kit tab: outside-first original combat, free Dinghy default, optional Miracle with fallback, one PvP-enabled passenger per 700-stud boat trip, ten-second exhaustion hop through original Kit resume flow. Separate boat panel is selected-player transport only."
+    "moduleSha256": "3eac250aa6f566ebe7c1d4901aaebdfa5307711158ae68a1f54b7e753ac6070d",
+    "behavior": "Original Kit tween/combat with owned vertical water guard. Boat transport opt-in, Dinghy default, Miracle fallback, two pickup attempts then 60s skip, continuous scanning and default-on ten-second exhaustion hop."
   },
   "launcher": {
     "entry": "Loader.lua",
@@ -224,12 +224,13 @@
       "modes/kit.lua",
       "modes/gravity.lua",
       "modes/fragments.lua",
-      "modes/hvh.lua",
-      "modes/dungeons.lua"
+      "modes/dungeons.lua",
+      "modes/farm.lua",
+      "modes/hop.lua"
     ],
-    "selection": "Flat per-user/game mode JSON, read-back verified; Soon choices rejected. Mode-specific profiles have separate file suffixes.",
-    "hvh": "UI shell only; no combat controls or automation.",
-    "farm": "Soon; no executable entry."
+    "selection": "Version-2 per-user/game primary + optional secondary mode JSON; Version-1 compatible. Single and composite profiles have separate suffixes. One movement owner per shared window.",
+    "farm": "Live Quests/GuideModule starter with optional NPC-only fruit burst and supplied GuitarShoot support.",
+    "intro": "Once per Loader execution; switching or combining modes skips the cinematic without changing the saved animation preference."
   },
   "fragmentsReference": {
     "url": "https://raw.githubusercontent.com/ProjectSpooky/67kaitunbydarling/main/tiki_kaitun.lua.txt",
@@ -246,5 +247,37 @@
       "attackVase",
       "useSkill"
     ]
+  },
+  "farm_sources": {
+    "FarmAuroraX.lua": {
+      "bytes": 707755,
+      "sha256": "c547a8d6068fce7096bb78373cb230f069a2339f5991ea4e70ac8538f0b83919",
+      "execution": "Reviewed reference only; full hub is not included or executed."
+    },
+    "DevxBananaCat.lua": {
+      "bytes": 1116235,
+      "sha256": "a2ebb08501f3811ad02d35452d285eda5b0a2ccaeef0c87a5d10ea97f1f24692",
+      "execution": "Reviewed reference only; full hub is not included or executed."
+    },
+    "TeddyHub_desofuscado_1.lua": {
+      "bytes": 771665,
+      "sha256": "5714ecbe1978fc331be251983341aae528b63e99ea5f8994d14bf86f8a93086e",
+      "execution": "Reviewed reference only; full hub is not included or executed."
+    },
+    "QuantumOnyxPremium.lua": {
+      "bytes": 417534,
+      "sha256": "a82b5791256a665841bb81514a0e459f177700619b64054b6629c9680da37c8b",
+      "execution": "Reviewed reference only; full hub is not included or executed."
+    },
+    "modules": {
+      "modules/farm/farm_controller.lua": "be0392cf2ed70373f89c99988750d7b3bdbac1800cd3eace1d073ae1220a5c39",
+      "modules/farm/gun_shoot.lua": "a543341595873d31f0e9f1b3e166d8dd7018afeb627dd14150aca3b0d0c7f09e",
+      "modules/farm/npc_aura.lua": "deb127732e31e258cc59630efd1be551ad126af5eb7cd87b98b70affb62843a8"
+    }
+  },
+  "event_servers": {
+    "path": "modules/utility/event_servers.lua",
+    "moduleSha256": "b55b6c8e896dbe3a02e8d03693525f7a819767c3ab94d4f7ad2725da4703071a",
+    "reference": "QuantumOnyxPremium.lua lines 235-278 public job-ID decoder; thirteen supplied JSON feeds. Strict UUID/place/age/capacity checks, cache/coalescing, cancellation generations, Rejoin lifecycle."
   }
 }

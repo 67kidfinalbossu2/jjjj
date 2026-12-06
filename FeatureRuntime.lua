@@ -62,6 +62,7 @@ return function(runtime,window,config)
   window:_later(1,tick)
  end
  local function enabled(name,value)
+  if name=='farm'then local r=(runtime.Modules or{})['modules/farm/farm_controller.lua'];if r then r.Value.SetEnabled(value)end;return end
   if name=='kit_boat'then local record=runtime.Modules['modules/pvp/kit_boat.lua'];if record and not value then record.Value.Stop('Movement handed to another feature')end;return end
   if name=='dragon_fury'then local record=runtime.Modules['modules/pvp/dragon_fury.lua'];if record then record.Value.SetEnabled(value)end;return end
   local m=get(name)
@@ -81,6 +82,7 @@ return function(runtime,window,config)
   return api.DragonList
  end
  local function stopOthers(name)
+  local farm=(runtime.Modules or{})['modules/farm/farm_controller.lua'];if farm and farm.Value.Enabled and name~='farm'then farm.Value.SetEnabled(false)end
   local combo=(runtime.Modules or{})['modules/pvp/kit_boat.lua'];if combo and combo.Value.Active and name~='kit_boat'then combo.Value.Stop('Movement handed to '..name)end
   local boats=runtime.Modules and runtime.Modules['modules/pvp/boat_workflow.lua'];if boats and boats.Value.Active then boats.Value.Stop('Movement handed to '..name)end
   local fly=runtime.Modules and runtime.Modules['modules/mobility/movement_engine.lua']
@@ -101,6 +103,7 @@ return function(runtime,window,config)
   movementOwner=name
  end
  if runtime.Globals then runtime.Globals.WinterSoulClaimMovement=function()
+  local farm=(runtime.Modules or{})['modules/farm/farm_controller.lua'];if farm then farm.Value.SetEnabled(false)end
   local combo=(runtime.Modules or{})['modules/pvp/kit_boat.lua'];if combo and combo.Value.Active then combo.Value.Stop('Movement handed to another feature')end
   local boats=runtime.Modules and runtime.Modules['modules/pvp/boat_workflow.lua'];if boats and boats.Value.Active then boats.Value.Stop('Movement handed to another feature')end
   local fly=runtime.Modules and runtime.Modules['modules/mobility/movement_engine.lua']
@@ -114,8 +117,8 @@ return function(runtime,window,config)
  end end
  function api:Reset()
   movementOwner=nil
-  for _,path in ipairs({'modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua','modules/pvp/boat_push.lua','modules/pvp/dragon_fury.lua','modules/pvp/race_v4.lua','modules/visuals/equipment_visibility.lua'})do
-   local record=runtime.Modules and runtime.Modules[path];if record and record.Value.Destroy then pcall(record.Value.Destroy)end
+  for _,path in ipairs({'modules/farm/npc_aura.lua','modules/farm/farm_controller.lua','modules/utility/event_servers.lua','modules/pvp/kit_boat.lua','modules/pvp/boat_workflow.lua','modules/pvp/boat_push.lua','modules/pvp/dragon_fury.lua','modules/pvp/race_v4.lua','modules/visuals/equipment_visibility.lua'})do
+   local record=runtime.Modules and runtime.Modules[path];if record and record.Value.Destroy then pcall(record.Value.Stop or record.Value.Destroy)end
   end
   for name,m in pairs(modules)do
    if name=='bounty'or name=='buddha'or name=='pain'then if m.Stop then pcall(m.Stop)end
@@ -127,7 +130,8 @@ return function(runtime,window,config)
   local f,key=item.Feature,item.Key
   if f=='kit_boat'then
    local m=runtime:Load('modules/pvp/kit_boat.lua')
-   if key=='boat'then m.PreferredBoat=value
+   if key=='use_boat'then m.SetBoatEnabled(value)
+   elseif key=='boat'then m.PreferredBoat=value
    elseif key=='start'then
     local k=get('bounty');local b=runtime:Load('modules/pvp/boat_workflow.lua')
     if m.Active then m.Stop('Restart requested')end
@@ -140,6 +144,13 @@ return function(runtime,window,config)
    elseif key=='stop'then m.Stop()
    elseif key=='status'then window:Notify('Kit bounty + boat',m.Status..' · Extractions: '..m.Extractions)end
    return
+  end
+  if f=='npc_aura'then return runtime:Load('modules/farm/npc_aura.lua').Set(key,value)end
+  if f=='hop_search'then return runtime:Load('modules/utility/event_servers.lua').Dispatch(key,value,window)end
+  if f=='farm'then
+   local m=runtime:Load('modules/farm/farm_controller.lua')
+   if key=='enabled'and value then if runtime.Globals.WinterSoulClaimMovement then runtime.Globals.WinterSoulClaimMovement()end;stopOthers('farm')end
+   m.Dispatch(key,value,window);return
   end
   if f=='race_v4'then runtime:Load('modules/pvp/race_v4.lua').SetEnabled(value);return end
   if f=='equipment_visibility'then runtime:Load('modules/visuals/equipment_visibility.lua').Set(key,value);return end
@@ -352,11 +363,13 @@ return function(runtime,window,config)
      assert(fruit and tostring(fruit.Value):lower():find('kitsune',1,true),'Auto Bounty currently requires Kitsune.')
      local combo=runtime:Load('modules/pvp/kit_boat.lua');local boat=runtime:Load('modules/pvp/boat_workflow.lua')
      if combo.Active then combo.Stop('Restart requested')end
-     combo.Configure(m,boat);combo.ServerHop=true
+     combo.Configure(m,boat)
+     local useBoat=window:ResolveControl('Use boat for safe-zone targets');combo.SetBoatEnabled(useBoat and useBoat:Get()or false)
+     local hopControl=window:ResolveControl('Server hop');combo.SetServerHop(not hopControl or hopControl:Get())
      m.SetOption('AutoInstinct',true);m.SetOption('AutoBuso',true)
      local kenControl=window:ResolveControl('Auto Ken');if kenControl then kenControl:Set(true,true);window:SyncFeatureState('Auto Ken',true)end
      local boatControl=window:ResolveControl('Bounty boat');combo.PreferredBoat=boatControl and boatControl:Get()or'Dinghy'
-     combo.OnStatus=function(text)if not window.Destroyed then window:LogAutomation('bounty','INFO',text)end end
+     combo.OnStatus=function(text,phase)if not window.Destroyed then local warning=phase=='Retry'or phase=='Recovery'or phase=='Fallback';window:LogAutomation('bounty',warning and'WARN'or'INFO',phase..' · '..text)end end
      combo.OnStopped=function(text)
       if movementOwner=='kit_boat'then movementOwner=nil end
       if not window.Destroyed then local c=window:ResolveControl('Auto bounty');if c then c:Set(false,true)end;window:SyncFeatureState('Auto bounty',false);window:Notify('Bounty',text)end
@@ -378,7 +391,9 @@ return function(runtime,window,config)
   elseif f=='bounty'then
    if key=='ken_off'then m.DisableKen();window:ResolveControl('Auto Ken'):Set(false,true)elseif key=='skip'then m.Skip()elseif key=='hop'then m.Hop()elseif key=='report'then local ok,msg=m.SendReport();window:Notify('Bounty',tostring(msg or ok))
    elseif key=='status'then local s=m.GetSession();window:Notify('Bounty',string.format('%s · net %s',m.State.Running and 'Running'or'Stopped',tostring(s.Net or s.NetChange or 0))..' · V4: '..tostring(m.State.V4Status or'Off'))
-   elseif key=='Team'then m.SetTeam(value)else m.SetOption(key,value)end
+   elseif key=='Team'then m.SetTeam(value)
+   elseif key=='AutoServerHop'then local r=(runtime.Modules or{})['modules/pvp/kit_boat.lua'];if r and r.Value.Active then r.Value.SetServerHop(value)else m.SetOption(key,value)end
+   else m.SetOption(key,value)end
   elseif f=='tiki'then
    if key=='AutoV4'then m.SetAutoV4(value)
    elseif key=='weapon'then m.SetWeapon(value)

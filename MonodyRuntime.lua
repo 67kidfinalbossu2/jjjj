@@ -90,6 +90,12 @@ return function(window,config)
         env.getSkinsMod=function() return self:Load('modules/visuals/skins_system.lua') end
         env.getMikaModule=function() return self:Load('modules/ai/mika.lua') end
         env.getClientTweaks=function() return self:Load('modules/misc/client_tweaks.lua') end
+        env.IsAutomationRunning=function(owner)
+            local path=({tiki='modules/supplied/tiki.lua',dungeon='modules/supplied/dungeon.lua',farm='modules/farm/farm_controller.lua'})[owner]
+            local record=path and self.Modules[path];if not record then return false end
+            local m=record.Value
+            if owner=='tiki'then return m.Config.Enabled==true elseif owner=='dungeon'then return m.GetLogStatus().Running==true else return m.Enabled==true end
+        end
         env.WinterSoulBootstrapURL=config.LoaderURL or'https://raw.githubusercontent.com/67kidfinalbossu2/jjjj/main/Loader.lua'
         env.SaveConfigProfile=function() return self:Save() end
         env.PersistBountyProfile=function(mode,enabled)
@@ -103,6 +109,12 @@ return function(window,config)
         env.ApplyTheme=function(name) window:SetTheme(name=='Light' and 'Light' or 'Dark') end
         env.ResetTheme=function() window:SetTheme('Dark') end
         env.RejoinServer=function()return self:Rejoin()end
+        env.JoinEventServer=function(place,id)return self:Rejoin({PlaceId=place,JobId=id})end
+        env.GetAutomationTarget=function(owner)
+            local path=owner=='dungeon'and'modules/supplied/dungeon.lua'or owner=='farm'and'modules/farm/farm_controller.lua'
+            local record=path and self.Modules[path];if not record then return end
+            return record.Value.GetCombatTarget and record.Value.GetCombatTarget()or(record.Value.State and record.Value.State.Target)
+        end
         env.FormatNumber=function(n) return tostring(n or '—') end
         env.espControls={};env.espConfig={};env.UI_TOGGLES={};env.UI_SLIDERS={};env.UI_CHOICES={};env.UI_INPUTS={}
         env.SetFFlags1=function(v) return env.getClientTweaks().SetFFlags1(v) end
@@ -426,7 +438,7 @@ return function(window,config)
         end
         return self.Features:RestoreGravityResume(savedConfig,stats)
     end
-    function runtime:Rejoin()
+    function runtime:Rejoin(destination)
         if not self.RejoinController then
             local scope=Scope.new();self.Scopes[#self.Scopes+1]=scope
             local factory=compile(read(folder..'/Rejoin.lua'),'WinterSoulRejoin',base)()
@@ -472,7 +484,7 @@ return function(window,config)
             end
             self.RejoinController=factory(scope,{Players=game:GetService('Players'),TeleportService=game:GetService('TeleportService'),HttpService=game:GetService('HttpService')},hooks,rejoinEnv)
         end
-        local ok,message=self.RejoinController.Start()
+        local ok,message=self.RejoinController.Start(destination)
         window:Notify('Rejoin',message or self.RejoinController.Status)
         return ok,message
     end

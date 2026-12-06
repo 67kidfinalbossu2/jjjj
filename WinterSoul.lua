@@ -614,7 +614,7 @@ end
 local function savedNumber(value)local n=tonumber(value);return n and n==n and math.abs(n)<1e15 and n or 0 end
 local criticalBountyFlags={['AutoBounty/Auto bounty']=true,['AutoBounty/Join team']=true,['AutoBountyGravity/Gravity bounty']=true,['AutoBountyGravity/Gravity join team']=true}
 local function readSavedConfig(self)
-    if type(readfile)~='function'then return end
+    if type(readfile)~='function'then return self.Options.ConfigSeed end
     local best,chosen
     for _,path in ipairs({configPath(self),(configPath(self):gsub('WinterSoul/','WinterSoul-'))})do
         local ok,data=pcall(function()local raw=readfile(path);assert(#raw<=524288);return game:GetService('HttpService'):JSONDecode(raw)end)
@@ -623,6 +623,7 @@ local function readSavedConfig(self)
             if not best or at>savedNumber(best.SavedAt)or(at==savedNumber(best.SavedAt)and revision>savedNumber(best.SavedRevision))then best,chosen=data,path end
         end
     end
+    if not best and type(self.Options.ConfigSeed)=='table'then best=self.Options.ConfigSeed end
     if not best and self.Options.ProfileKey then
         local legacy='WinterSoul/config-'..Players.LocalPlayer.UserId..'-'..tostring(game.GameId or 0)..'.json'
         for _,path in ipairs({legacy,(legacy:gsub('WinterSoul/','WinterSoul-'))})do
@@ -1674,7 +1675,7 @@ function WinterSoul:CreateWindow(options)
     w:_connect(Workspace:GetPropertyChangedSignal("CurrentCamera"),bindCamera);bindCamera()
     w:_bindStats(player)
     w:_connect(w.Gui.Destroying,function() if not w.Destroyed then w:Destroy() end end)
-    w:ReplayEntrance()
+    if options.SuppressInitialIntro then w:_finishEntrance()else w:ReplayEntrance()end
     if options.BackgroundBlur~=0 then
         w.Blur=new("BlurEffect",game:GetService("Lighting"),{Name="WinterSoulBlur",Size=not w.EntrancePending and w.ReducedMotion and (options.BackgroundBlur or 8) or 0})
         if not w.EntrancePending then w:_tween(w.Blur,{Size=options.BackgroundBlur or 8},.7)end
